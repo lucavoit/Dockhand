@@ -46,6 +46,8 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
   becomes a new page, so your own pages stay as they are.
 - **Double and long press.** Every key, button and knob has one action to begin with; add a second for
   pressing twice and a third for holding (see [Double and long press](#double-and-long-press)).
+- **Carousel key.** One key takes turns showing up to eight actions, and a press runs the one you see
+  (see [Carousel keys](#carousel-keys)).
 - **Themes.** Six colors, a font and a look (Modern, Glass or Cartoon) for the whole deck, or for one page. Make one
   from a picture, or open a Base16 scheme or a classic Winamp skin. Any key can still have its own look (see [Themes](#themes)).
   Halloween, Christmas, New Year and Easter have moving themes that can come and go by date.
@@ -250,6 +252,7 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `deck.page` | key/button | `page`: a name, `next`, `previous`, `home` (the profile's `startPage`; set it by right-clicking the page), `back` |
 | `deck.brightness` | knob | `step`; press turns the screen off/on |
 | `deck.multi` | key/button | `steps: [{ action, settings, delayMs }]` |
+| `deck.carousel` | key | Its entries are in `carousel` (see [Carousel keys](#carousel-keys)). |
 | `deck.toggle` | key/button | `on`, `off` (each `{ action, settings }`), `onLabel`, `offLabel`, `onIcon`, `offIcon` |
 | `info.clock` | key | `format`, `dateFormat` |
 | `info.stats` | key | `metric` (cpu, ram, gpu, temperature, disk, download, upload), `display` (ring, graph), `drive`, `interval`, `label`, `color`. Press opens Task Manager. |
@@ -369,6 +372,30 @@ can't be one. What the key shows stays as it is.
 500, default 300), `longMs` (350 to 1000, default 500), `marks` (two dots and a dash on keys that have
 more presses; `"marks"` on a key overrides it), `progress` (a frame fills while you hold a key) and
 `showRan`.
+
+## Carousel keys
+
+```jsonc
+{ "action": "deck.carousel", "carousel": {
+    "items": [ { "action": "toggl.timer" }, { "action": "media.nowPlaying" }, { "action": "info.timer", "settings": { "mode": "countdown", "minutes": 5 } } ],
+    "seconds": 6, "turn": "knob", "attention": true } }
+```
+
+One key shows its `items` in turn, up to eight, and a press runs the one on show. The dots at the bottom
+tell which one that is. An item is an action with its settings, as on a key, and keeps running while another one shows.
+
+- `seconds` is how long each one shows (default 6). With 0 it only turns by hand. After a press or a
+  turn by hand it stays for at least 10 seconds.
+- If it turned by itself less than 0.4 s before your press, the action you were aiming at runs, not the new one.
+- `turn` is how you turn it by hand: `knob` (default) is the big knob, which then doesn't do its own action on
+  that page; `long` is a long press; `none` is neither. With several carousels on a page, the knob turns the
+  first. A long press action of the key wins over turning.
+- With `attention`, an item that needs you comes to the front with an amber frame and stays until you
+  press or turn: a countdown that ended, or a live state set to pulse.
+- A double or long press and the key's look belong to the key, whichever item shows.
+
+In the editor, put the *Carousel* tile on a key. What the key did becomes the first entry, and tiles
+you click or drop on it from then on are added. A carousel can't hold another carousel, and doesn't turn in a key group.
 
 ## Key groups
 
@@ -603,6 +630,8 @@ Decisions that shape the code, and why. New ones get added here.
 | **The load test runs the real app on a deck in memory** (`Dockhand loadtest`) | The same measurement works in CI and on any PC, without a deck and without touching the one that is there. It counts processor time rather than elapsed time, so other work on the machine changes little. | Timing single functions, which says nothing about a program that mostly waits. |
 | **Double and long press are added per control, and only those controls wait** (`double`, `long`) | A press can't be told from the first half of a double press before the time is up, so waiting is the price of having one. Controls without extras never pay it, and *Run without waiting* turns it off where running both is fine. | Telling presses apart everywhere, which delays every key. |
 | **One state machine decides what a press was** (`PressSorter`) | It gets the time with every call and has no timers of its own, so every rule is tested without waiting, and actions don't look for double presses themselves (the timer used to). | A timer in each action. |
+| **A carousel key is a list on the key, not an action that wraps others** (`carousel`) | Every entry is a real key of its own that stays on, so a countdown goes on out of sight and pictures are ready when it turns. The editor can use the same list as for menus. | An action with actions in its settings, like `deck.multi`, which can't show them. |
+| **When a carousel turns is decided in one place** (`CarouselTurner`) | Like `PressSorter` it gets the time with every call, so the rules for presses right after a turn are tested without waiting. | A timer per key. |
 | **A knob's release within 20 ms of its press is a bounce** (`KnobFilter`) | Otherwise a bouncing contact would end a long press as it starts. | Taking the first release. |
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
 

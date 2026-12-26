@@ -286,7 +286,7 @@ public sealed partial class EditorSession : IDisposable
     private bool Fits(Slot slot, Control target) =>
         slot.Action.Length == 0 || Catalog.Registry.Get(slot.Action) is not { } reg || Catalog.For(target).Contains(reg);
 
-    private static Slot Clone(Slot slot) =>
+    internal static Slot Clone(Slot slot) =>
         JsonSerializer.Deserialize<Slot>(JsonSerializer.Serialize(slot, ProfileJson.Options), ProfileJson.Options)!;
 
     public void SetTitle(Control control, string? title)

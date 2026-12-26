@@ -52,6 +52,7 @@ public static class DeckActionsRegistration
         services.AddDeckAction<BrightnessKnobAction>("deck.brightness", "Brightness", "Deck", "Turn to change brightness, press to turn the screen off.", ActionPlacement.Knob);
         services.AddDeckAction<MultiAction>("deck.multi", "Multi action", "Deck", "Runs several actions in order.");
         services.AddDeckAction<ToggleAction>("deck.toggle", "Toggle", "Deck", "Alternates between two actions.");
+        services.AddDeckAction<CarouselAction>(KeyCarousel.ActionId, "Carousel", "Deck", "Several actions take turns on one key. A press runs the one you see.", ActionPlacement.Screen);
 
         // Info
         services.AddDeckAction<ClockAction>("info.clock", "Clock", "Info", "Time and date.", ActionPlacement.Screen);

@@ -211,9 +211,14 @@ public sealed class ActionCatalogView : IDisposable
     /// <summary>Finds out what a key shows and in which style, and hands both on.</summary>
     private T Draw<T>(Slot slot, KeyStyle? deckStyle, Profile? profile, int place, int keys, Func<Action<KeyCanvas>, KeyStyle?, T> make)
     {
+        // A carousel shows its first entry, as it does when its page opens.
+        var entries = KeyCarousel.Of(slot)?.SlotsOn(slot) ?? [];
+        if (entries.Count > 0)
+            slot = entries[0];
         var style = Themes.ForKey(deckStyle, slot, place, keys);
         void Marks(KeyCanvas c)
         {
+            CarouselAction.DrawDots(c, entries.Count, 0);
             if (PressMarks.Shows(slot, profile?.Presses))
                 PressMarks.Draw(c, slot);
         }

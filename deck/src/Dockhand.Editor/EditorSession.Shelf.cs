@@ -12,6 +12,9 @@ public enum KeyPart
     Picture = 1,
     Press = 2,
     Both = Picture | Press,
+
+    /// <summary>Neither: the tile goes into the key's carousel, next to what is there.</summary>
+    Carousel = 4,
 }
 
 /// <summary>What the shelf does to the profile: tiles put on a control, and into menus.</summary>
@@ -48,12 +51,24 @@ public sealed partial class EditorSession
     /// </summary>
     public bool Assign(Control control, string actionId, KeyPart part)
     {
+        if (part == KeyPart.Carousel)
+            return AddToCarousel(control, int.MaxValue, actionId);
+        // A carousel is the display and the press at once, and so is what replaces one.
+        if (actionId == KeyCarousel.ActionId || CarouselOf(control) is not null)
+            part = KeyPart.Both;
         if (WhyNot(actionId, control, part) is not null)
             return false;
         Used(actionId);
         if (!HasScreen(control))
             part = KeyPart.Both;
         var slot = SlotOf(control) is { } old ? Clone(old) : new Slot();
+        if (actionId == KeyCarousel.ActionId)
+        {
+            if (CarouselOf(control) is null)
+                StartCarousel(slot, control);
+            return Put(control, slot);
+        }
+        slot.Carousel = null;
         if (part == KeyPart.Picture)
         {
             if (slot.Display?.Action != actionId)

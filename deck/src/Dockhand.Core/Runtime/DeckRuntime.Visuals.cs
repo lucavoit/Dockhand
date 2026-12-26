@@ -73,9 +73,9 @@ public sealed partial class DeckRuntime
     }
 
     /// <summary>Sends a key's new picture, or leaves that to the movement it is in.</summary>
-    private void Present(DeckSession session, string page, int key, SKPicture picture, bool cache, string? state = null, SceneFace? scene = null)
+    private void Present(DeckSession session, string page, int key, SKPicture picture, bool cache, string? state = null, SceneFace? scene = null, KeyTurn? turn = null)
     {
-        var face = scene is null ? new KeyFace(picture, state, cache) : KeyFace.On(scene, state, cache);
+        var face = (scene is null ? new KeyFace(picture, state, cache) : KeyFace.On(scene, state, cache)) with { Turn = turn };
         if (!_animator.Show(key, face))
             Upload(session, page, key, KeyAnimator.Draw(session.Model, face.Picture), cache);
     }

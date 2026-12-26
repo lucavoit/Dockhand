@@ -76,7 +76,12 @@ internal sealed partial class Inspector
 
         _refreshPreview = null;
         if (menu.Show == DeckMenu.Own)
-            BuildEntries(name);
+            BuildEntries(new EntryList(name, () => _session.MenuOf(name)?.Entries ?? [],
+                (entries, field) => _session.ChangeMenu(name, m => m with { Entries = entries.Count == 0 ? null : entries }, field))
+            {
+                Hint = "Drag tiles from below into this list, or click one to add it at the end.",
+                Preview = () => _session.MenuOf(name) is { } now ? _session.Catalog.Preview(name, now, _session.StyleBehind(name)) : null,
+            });
         else if (menu.Show == "app")
         {
             var lists = _session.Catalog.AppLists.ToList();
@@ -165,30 +170,44 @@ internal sealed partial class Inspector
             }));
     }
 
+    /// <summary>
+    /// A list of actions to edit: where it comes from and goes to. <c>Write</c> gets the name of the field for
+    /// edits that belong to one undo step while typing.
+    /// </summary>
+    private sealed record EntryList(string Key, Func<IReadOnlyList<Slot>> Read, Action<List<Slot>, string?> Write)
+    {
+        public required string Hint { get; init; }
+
+        /// <summary>A picture of the whole, or null if there is none.</summary>
+        public Func<byte[]?>? Preview { get; init; }
+    }
+
     private StackPanel? _entryRows;
     private Border? _entryHint;
     private Action<int, int>? _moveEntry;
     private Action? _showEntries;
 
     /// <summary>
-    /// The entries of a menu. Tiles are dragged in from the shelf, the grips sort, and a click opens
+    /// The entries of a menu or a carousel. Tiles are dragged in from the shelf, the grips sort, and a click opens
     /// an entry's name and settings below it.
     /// </summary>
-    private void BuildEntries(string name)
+    private void BuildEntries(EntryList list)
     {
+        if (_openEntryOf != list.Key)
+            (_openEntryOf, _openEntry) = (list.Key, -1);
         var card = Section("Entries");
         var preview = new Image { MaxWidth = 290, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -8, 0, -14), Name = "MenuPreview" };
         var rows = new StackPanel { Spacing = 4, Name = "MenuEntries" };
         var hint = new Border
         {
             Name = "MenuEntryHint", Padding = new Thickness(12, 10), CornerRadius = new CornerRadius(10), BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
-            Child = new TextBlock { Text = "Drag tiles from below into this list, or click one to add it at the end.", Foreground = Ui.Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+            Child = new TextBlock { Text = list.Hint, Foreground = Ui.Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
         };
-        List<Slot> Entries() => [.. _session.MenuOf(name)?.Entries ?? []];
+        List<Slot> Entries() => [.. list.Read()];
 
         void ShowPreview()
         {
-            var png = _session.MenuOf(name) is { } menu ? _session.Catalog.Preview(name, menu, _session.StyleBehind(name)) : null;
+            var png = list.Preview?.Invoke();
             preview.IsVisible = png is not null;
             preview.Source = png is null ? null : new Bitmap(new MemoryStream(png));
         }
@@ -198,7 +217,7 @@ internal sealed partial class Inspector
             var open = entries.ElementAtOrDefault(_openEntry);
             edit(entries);
             _openEntry = open is null ? -1 : entries.IndexOf(open); // it stays open when it moves
-            _session.ChangeMenu(name, m => m with { Entries = entries.Count == 0 ? null : entries });
+            list.Write(entries, null);
             Show();
         }
         void Show()
@@ -212,7 +231,7 @@ internal sealed partial class Inspector
             {
                 var index = i;
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
-                var grip = Grip(name, index, entries.Count, rows, to => Change(l => (l[index], l[to]) = (l[to], l[index])));
+                var grip = Grip(list.Key, index, entries.Count, rows, to => Change(l => (l[index], l[to]) = (l[to], l[index])));
                 var head = Ui.Button("", "ghost", "Change this entry's name and settings");
                 head.HorizontalAlignment = HorizontalAlignment.Stretch;
                 head.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -242,7 +261,7 @@ internal sealed partial class Inspector
                 }
                 rows.Children.Add(row);
                 if (index == _openEntry)
-                    rows.Children.Add(EntryForm(name, index, entries[i], () =>
+                    rows.Children.Add(EntryForm(list, index, entries[i], () =>
                     {
                         if (Entries().ElementAtOrDefault(index) is { } now)
                             head.Content = EntryView(now);
@@ -260,19 +279,20 @@ internal sealed partial class Inspector
         card.Children.Add(preview);
     }
 
-    /// <summary>Adds an entry to the open menu and opens its settings. False for actions that need a key.</summary>
+    /// <summary>Adds an entry to the open menu or carousel and opens its settings. False for actions that need a key.</summary>
     public bool AddEntry(int index, string actionId)
     {
-        if (_session.FillingMenu is not { } menu || !_session.InsertEntry(menu, index, actionId))
+        var target = _session.Selected;
+        if (_session.FillingMenu is { } menu ? !_session.InsertEntry(menu, index, actionId) : !_session.FillingCarousel || !_session.AddToCarousel(target, index, actionId))
             return false;
-        _openEntry = Math.Min(index, _session.MenuOf(menu)!.Entries!.Count - 1);
+        _openEntry = Math.Min(index, (_session.FillingMenu is { } filled ? _session.MenuOf(filled)!.Entries! : _session.CarouselOf(target)!.Items).Count - 1);
         _showEntries?.Invoke();
         // Long menus: bring the new entry into view, once it is laid out.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _entryRows?.Children.OfType<Grid>().ElementAtOrDefault(_openEntry)?.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background);
         return true;
     }
 
-    /// <summary>Moves an entry of the open menu before the one at <paramref name="before"/>.</summary>
+    /// <summary>Moves an entry of the open menu or carousel before the one at <paramref name="before"/>.</summary>
     public void MoveEntry(int from, int before)
     {
         if (before != from && before != from + 1)
@@ -327,23 +347,21 @@ internal sealed partial class Inspector
     }
 
     /// <summary>The same form a key with this action has.</summary>
-    private Border EntryForm(string name, int index, Slot entry, Action changed)
+    private Border EntryForm(EntryList list, int index, Slot entry, Action changed)
     {
         var form = new StackPanel { Spacing = 14, Name = "MenuEntryForm" };
         var fields = _session.Catalog.Fields(entry.Action);
         var editor = new SettingsEditor(fields, entry.Settings);
         void Set(Action<Slot> edit)
         {
-            _session.ChangeMenu(name, m =>
+            List<Slot> entries = [.. list.Read()];
+            if (index < entries.Count)
             {
-                List<Slot> entries = [.. m.Entries ?? []];
-                if (index >= entries.Count)
-                    return m;
-                var copy = new Slot { Action = entries[index].Action, Title = entries[index].Title, Settings = entries[index].Settings };
+                var copy = EditorSession.Clone(entries[index]);
                 edit(copy);
                 entries[index] = copy;
-                return m with { Entries = entries };
-            }, $"entry {index}");
+                list.Write(entries, $"entry {index}");
+            }
             changed();
         }
         if (fields.All(f => f.Key != "label"))
@@ -352,7 +370,7 @@ internal sealed partial class Inspector
             title.TextChanged += (_, _) =>
             {
                 var value = string.IsNullOrWhiteSpace(title.Text) ? null : title.Text;
-                if (!_building && value != _session.MenuOf(name)?.Entries?.ElementAtOrDefault(index)?.Title)
+                if (!_building && value != list.Read().ElementAtOrDefault(index)?.Title)
                     Set(e => e.Title = value);
             };
             form.Children.Add(Field("Name", title, null));

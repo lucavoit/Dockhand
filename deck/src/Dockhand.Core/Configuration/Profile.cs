@@ -240,6 +240,10 @@ public sealed class Slot
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Menu { get; set; }
 
+    /// <summary>With the action <see cref="KeyCarousel.ActionId"/>: the actions that take turns on this key.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public KeyCarousel? Carousel { get; set; }
+
     /// <summary>What pressing twice quickly does; null = nothing of its own.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtraPress? Double { get; set; }
@@ -295,7 +299,7 @@ public sealed class Slot
     /// <summary>Identity used to decide whether a key's action must be re-created after an edit.</summary>
     internal string Fingerprint => Action + "\u0001" + Title + "\u0001" + (Settings?.GetRawText() ?? "") + "\u0001" + StyleKey(Style)
         + "\u0001" + Menu + "\u0001" + Display?.Fingerprint + "\u0001" + Indicator + "\u0001" + LiveLook.KeyOf(Live)
-        + "\u0001" + Double?.Fingerprint + "\u0001" + Long?.Fingerprint + "\u0001" + PressAtOnce + "\u0001" + Marks;
+        + "\u0001" + Double?.Fingerprint + "\u0001" + Carousel?.Fingerprint + "\u0001" + Long?.Fingerprint + "\u0001" + PressAtOnce + "\u0001" + Marks;
 
     internal static string StyleKey(KeyStyle? style) =>
         style is null || style.IsEmpty ? "" : $"{style.Preset}|{style.Font}|{style.TextColor}|{style.TextSize}|{style.IconSize}|{style.Background}";

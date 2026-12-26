@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Dockhand.Core.Configuration;
 using Dockhand.Core.Rendering;
 using Dockhand.Core.Rendering.Scenes;
 using Dockhand.Device;
@@ -12,8 +13,14 @@ internal sealed record KeyFace(SKPicture Picture, string? State = null, bool Cac
     /// <summary>In a holiday theme: the key over its piece of the scene, which goes on moving while the key rests.</summary>
     public SceneFace? Scene { get; init; }
 
+    /// <summary>Which entry of a carousel it shows, or null.</summary>
+    public KeyTurn? Turn { get; init; }
+
     public static KeyFace On(SceneFace scene, string? state, bool cache) => new(scene.At(SceneFace.Now), state, cache) { Scene = scene };
 }
+
+/// <summary>An entry of a carousel. When another one of the same carousel follows, it slides in.</summary>
+internal sealed record KeyTurn(object Carousel, int At, int Direction);
 
 /// <summary>
 /// Moves key pictures: a pressed key, a page change, a key that changes state. It always ends on the newest
@@ -36,6 +43,7 @@ internal sealed class KeyAnimator : IDisposable
 
     private readonly object _gate = new();
     private readonly Func<DeckConnection?> _deck;
+    private readonly Func<bool> _slides;
     private readonly Action<int, byte[]> _frame;
     private readonly Action<int, KeyFace, byte[]> _rest;
     private readonly Timer _timer;
@@ -49,7 +57,7 @@ internal sealed class KeyAnimator : IDisposable
     private readonly Dictionary<int, SKPicture> _moment = new();
 
     /// <summary>One key: pressed (<see cref="From"/> is null) or changing from another picture.</summary>
-    private sealed record Move(string Kind, SKPicture? From, long Start);
+    private sealed record Move(string Kind, SKPicture? From, long Start, int Direction = 1);
 
     private sealed class Change(string kind, int pictures, int direction, Dictionary<int, SKPicture> before)
     {
@@ -65,8 +73,10 @@ internal sealed class KeyAnimator : IDisposable
     /// <param name="deck">The deck to move keys on, or null while nothing may move (asleep, screensaver, none connected).</param>
     /// <param name="frame">Takes a picture on the way.</param>
     /// <param name="rest">Takes the picture a key ends on.</param>
-    public KeyAnimator(Func<DeckConnection?> deck, Action<int, byte[]> frame, Action<int, KeyFace, byte[]> rest)
+    /// <param name="slides">False if a carousel changes without a movement.</param>
+    public KeyAnimator(Func<DeckConnection?> deck, Action<int, byte[]> frame, Action<int, KeyFace, byte[]> rest, Func<bool>? slides = null)
     {
+        _slides = slides ?? (() => true);
         _deck = deck;
         _frame = frame;
         _rest = rest;
@@ -91,6 +101,13 @@ internal sealed class KeyAnimator : IDisposable
                 Run();
             if (_pokes.ContainsKey(key) && face.Scene is not null)
                 return _deck() is not null;
+            if (before?.Turn is { } was && face.Turn is { } turn && ReferenceEquals(was.Carousel, turn.Carousel) && was.At != turn.At)
+            {
+                if (_deck() is null || !_slides())
+                    return false;
+                Begin(key, new Move(MotionSettings.Slide, Still(before), Stopwatch.GetTimestamp(), turn.Direction));
+                return true;
+            }
             if (before?.State is null || face.State is null || before.State == face.State || _deck() is null)
                 return false;
             Begin(key, new Move("fade", Still(before), Stopwatch.GetTimestamp()));
@@ -291,7 +308,7 @@ internal sealed class KeyAnimator : IDisposable
         _frame(key, KeyRenderer.Render(model, c =>
         {
             if (move.From is { } from)
-                KeyMotion.Change(c.Canvas, move.Kind, _ => from, _ => now, p, 0, 1, 1, 1);
+                KeyMotion.Change(c.Canvas, move.Kind, _ => from, _ => now, p, 0, 1, 1, move.Direction);
             else
                 KeyMotion.Press(c.Canvas, move.Kind, now, p);
         }));
