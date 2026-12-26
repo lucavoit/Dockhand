@@ -1,0 +1,19 @@
+name: Spike window layouts
+# Only for the spike branch. Not meant for main.
+on:
+  push:
+    branches: [claude/project-thread-jtjumx]
+permissions:
+  contents: read
+jobs:
+  spike:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: deck/global.json
+      - run: dotnet publish spikes/window-layouts -c Release -r win-x64 --self-contained -o out
+      - run: out/WindowLayouts.exe list
+      - run: out/WindowLayouts.exe test
