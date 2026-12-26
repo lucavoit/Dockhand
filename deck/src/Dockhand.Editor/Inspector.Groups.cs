@@ -30,23 +30,36 @@ internal sealed partial class Inspector
 
         var (columns, rows) = (group.Columns, group.Rows);
         var card = Section($"Group of {group.Count} keys ({columns} \u00D7 {rows})",
-            "These keys show one picture together. Each key still does its own action.");
+            group.TakesPart ? "These keys show one picture together. You choose what a press does." : "These keys show one picture together. Each key still does its own action.");
+        var (pictures, open) = (group.Pictures, _session.PictureAt(group));
+        if (pictures.Count > 1)
+        {
+            card.Children.Add(PictureRows(group, pictures, open));
+            BuildAddPicture(card, group, pictures.Count);
+        }
         var fields = SettingsSchema.ForSettings(typeof(GroupOptions));
-        var editor = new SettingsEditor(fields, JsonSerializer.SerializeToElement<GroupOptions>(group, ProfileJson.Options));
+        var editor = new SettingsEditor(fields, JsonSerializer.SerializeToElement<GroupOptions>(group.Showing(open), ProfileJson.Options));
         foreach (var field in fields)
         {
-            if (field.Key == "text" && group.Show != GroupOptions.TextKind || field.Key == "image" && group.Show != GroupOptions.ImageKind)
+            if (field.Key == "text" && pictures[open].Show != GroupOptions.TextKind || field.Key == "image" && pictures[open].Show != GroupOptions.ImageKind)
                 continue;
-            card.Children.Add(FieldEditor(editor, field, v => _session.SetGroupOptions(group, v)));
+            if (field.Key == "gap") // from here on it is about the whole group
+                AddFitting();
+            card.Children.Add(FieldEditor(editor, field, v => _session.SetPictureOptions(group, open, v)));
         }
 
-        var fitting = GroupLayouts.For(group.Show, columns, rows).Select(l => l.Label).ToList();
-        if (fitting.Count > 0)
-            card.Children.Add(new TextBlock
-            {
-                Text = $"Layouts made for {columns} \u00D7 {rows}: {string.Join(", ", fitting)}.",
-                Foreground = MainWindow.Faint, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-            });
+        void AddFitting()
+        {
+            var fitting = GroupLayouts.For(pictures[open].Show, columns, rows).Select(l => l.Label).ToList();
+            if (fitting.Count > 0)
+                card.Children.Add(Note($"Layouts made for {columns} \u00D7 {rows}: {string.Join(", ", fitting)}."));
+            BuildGroupPress(card, control, group, open);
+            if (pictures.Count > 1)
+                BuildGroupTurning(card, control, group, pictures);
+            else
+                BuildAddPicture(card, group, pictures.Count);
+            card.Children.Add(Ui.Label("All keys of the group"));
+        }
 
         if (_session.SelectedSlot is { } slot && (slot.Action.Length > 0 || slot.Menu is not null))
         {

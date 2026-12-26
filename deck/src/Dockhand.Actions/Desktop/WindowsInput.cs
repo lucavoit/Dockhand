@@ -15,6 +15,8 @@ public static class WindowsInput
         ["backspace"] = 0x08, ["delete"] = 0x2E, ["del"] = 0x2E, ["insert"] = 0x2D, ["home"] = 0x24, ["end"] = 0x23,
         ["pageup"] = 0x21, ["pagedown"] = 0x22, ["left"] = 0x25, ["up"] = 0x26, ["right"] = 0x27, ["down"] = 0x28,
         ["printscreen"] = 0x2C, ["capslock"] = 0x14,
+        // The keys beside the letters, by their place on a US keyboard, as programs count them.
+        ["`"] = 0xC0, ["/"] = 0xBF, [";"] = 0xBA, ["="] = 0xBB, [","] = 0xBC, ["-"] = 0xBD, ["."] = 0xBE, ["["] = 0xDB, ["\\"] = 0xDC, ["]"] = 0xDD, ["'"] = 0xDE,
         ["volumemute"] = VolumeMute, ["volumedown"] = VolumeDown, ["volumeup"] = VolumeUp,
         ["medianext"] = MediaNext, ["mediaprevious"] = MediaPrevious, ["mediastop"] = MediaStop, ["mediaplaypause"] = MediaPlayPause,
     };
@@ -54,23 +56,36 @@ public static class WindowsInput
 
     // ---- mouse ----
 
-    public enum MouseButton { Left, Right, Middle }
+    public enum MouseButton { Left, Right, Middle, Back, Forward }
+
+    /// <summary>Marks Dockhand's own mouse events, so that they never open the ring.</summary>
+    public const int OwnMark = 0x446B4864;
 
     public static void Click(MouseButton button, int times = 1)
     {
-        var (down, up) = button switch
-        {
-            MouseButton.Right => (0x0008u, 0x0010u),
-            MouseButton.Middle => (0x0020u, 0x0040u),
-            _ => (0x0002u, 0x0004u),
-        };
         var inputs = new List<Input>();
         for (var i = 0; i < times; i++)
         {
-            inputs.Add(Mouse(down));
-            inputs.Add(Mouse(up));
+            inputs.Add(Button(button, up: false));
+            inputs.Add(Button(button, up: true));
         }
         Send(inputs);
+    }
+
+    /// <summary>Presses a button and leaves it down; the user's own release ends it.</summary>
+    public static void Press(MouseButton button) => Send([Button(button, up: false)]);
+
+    private static Input Button(MouseButton button, bool up)
+    {
+        var (down, data) = button switch
+        {
+            MouseButton.Right => (0x0008u, 0),
+            MouseButton.Middle => (0x0020u, 0),
+            MouseButton.Back => (0x0080u, 1),
+            MouseButton.Forward => (0x0080u, 2),
+            _ => (0x0002u, 0),
+        };
+        return Mouse(up ? down << 1 : down, data: data);
     }
 
     /// <summary>Scrolls by whole notches; positive is up (or right with <paramref name="horizontal"/>).</summary>
@@ -88,7 +103,7 @@ public static class WindowsInput
     private static Input Mouse(uint flags, int dx = 0, int dy = 0, int data = 0) => new()
     {
         Type = 0,
-        Data = new InputUnion { Mouse = new MouseInput { X = dx, Y = dy, MouseData = unchecked((uint)data), Flags = flags } },
+        Data = new InputUnion { Mouse = new MouseInput { X = dx, Y = dy, MouseData = unchecked((uint)data), Flags = flags, ExtraInfo = OwnMark } },
     };
 
     private static Input Scan(ushort vk, bool up)

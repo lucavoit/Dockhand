@@ -15,22 +15,22 @@ public sealed class CaptureMenu(ShareNotClient client) : ChoiceMenu
     /// <summary>Long enough for the menu to leave the screen, so it isn't in the picture.</summary>
     internal static readonly TimeSpan MenuGone = TimeSpan.FromMilliseconds(500);
 
-    private List<Choice>? _choices;
+    private List<MenuChoice>? _choices;
     private readonly List<Action> _work = [];
 
     protected override string EmptyText => "Every entry of this menu is hidden";
 
-    protected override IReadOnlyList<Choice> Choices => _choices ??= Fill();
+    protected override IReadOnlyList<MenuChoice> Choices => _choices ??= Fill();
 
-    private List<Choice> Fill()
+    private List<MenuChoice> Fill()
     {
         var installed = client.IsInstalled;
         client.CheckRecording();
         var tool = installed ? "sharenot" : "windows";
-        var choices = new List<Choice>();
+        var choices = new List<MenuChoice>();
         void Add(MenuEntry entry, string? label, string note, Action work)
         {
-            choices.Add(new Choice(label ?? entry.Name, entry.Color, () => note, (canvas, x, y, size) => canvas.Icon(entry.Icon, x, y, size, entry.Color)));
+            choices.Add(new MenuChoice(label ?? entry.Name, entry.Color, () => note, (canvas, x, y, size) => canvas.Icon(entry.Icon, x, y, size, entry.Color)));
             _work.Add(work);
         }
         // Always first, whatever the profile says: it is what the menu is opened for then.
@@ -94,15 +94,15 @@ public sealed class LatestCaptureEntries : IMenuEntries
 /// <summary>What to do with the newest capture.</summary>
 public sealed class LatestCaptureMenu(ShareNotClient client) : ChoiceMenu
 {
-    private List<Choice>? _choices;
+    private List<MenuChoice>? _choices;
     private List<CaptureTools.Tool> _tools = [];
     private bool _hidden;
 
     protected override string EmptyText => _hidden ? "Every entry for this capture is hidden" : client.IsInstalled ? "ShareNot has no capture yet" : "ShareNot was not found on this PC";
 
-    protected override IReadOnlyList<Choice> Choices => _choices ??= Fill();
+    protected override IReadOnlyList<MenuChoice> Choices => _choices ??= Fill();
 
-    private List<Choice> Fill()
+    private List<MenuChoice> Fill()
     {
         if (client.LatestPath() is not { } path)
             return [];
@@ -110,7 +110,7 @@ public sealed class LatestCaptureMenu(ShareNotClient client) : ChoiceMenu
         var picked = MenuPick.Arrange(Picks, CaptureTools.All, t => t.Id).Where(t => t.Entry.ForVideo || !video).ToList();
         _tools = [.. picked.Select(t => t.Entry)];
         _hidden = picked.Count == 0;
-        return [.. picked.Select(t => new Choice(t.Label ?? (video && t.Entry.Id == "edit" ? "Trim" : t.Entry.Name), CaptureTools.Green, () => "",
+        return [.. picked.Select(t => new MenuChoice(t.Label ?? (video && t.Entry.Id == "edit" ? "Trim" : t.Entry.Name), CaptureTools.Green, () => "",
             (canvas, x, y, size) => canvas.Icon(t.Entry.Icon, x, y, size, CaptureTools.Green)))];
     }
 

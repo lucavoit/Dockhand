@@ -44,6 +44,8 @@ public sealed class PressStats
 
     public void Count(string page, Control control, string action)
     {
+        if (action.Length == 0)
+            return; // a key of a group with nothing on it
         lock (_gate)
         {
             var id = Id(page, control);

@@ -322,15 +322,15 @@ public sealed class MenuTests : IDisposable
         // They can be renamed, but not deleted; a second one of the kind can.
         File.WriteAllText(path, """{ "pages": { "main": {} } }""");
         var document = new ProfileDocument(path);
-        document.RenameMenu("Songs", "Music");
+        document.RenameMenu("Songs", "Player");
         document.SetMenu("Work", new DeckMenu { Show = "toggl" });
-        Assert.Throws<InvalidOperationException>(() => document.DeleteMenu("music"));
+        Assert.Throws<InvalidOperationException>(() => document.DeleteMenu("player"));
         Assert.Throws<InvalidOperationException>(() => document.DeleteMenu("Toggl"));
         document.DeleteMenu("Work");
         document.Save();
-        Assert.Equal(["Capture=capture", "Glance=glance", "Latest capture=latestCapture", "Music=media", "Pages=pages", "Toggl=toggl"], Seen(new ProfileDocument(path).Profile));
+        Assert.Equal(["Capture=capture", "Glance=glance", "Latest capture=latestCapture", "Pages=pages", "Player=media", "Toggl=toggl"], Seen(new ProfileDocument(path).Profile));
 
-        static IEnumerable<string> Seen(Profile profile) => profile.Menus.Select(m => $"{m.Key}={m.Value.Show}").Order(StringComparer.OrdinalIgnoreCase);
+        static IEnumerable<string> Seen(Profile profile) => profile.Menus.Where(m => m.Value.Preset is null).Select(m => $"{m.Key}={m.Value.Show}").Order(StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -341,7 +341,7 @@ public sealed class MenuTests : IDisposable
               "a": { "knobs": [ { "action": "media.volume", "popup": { "show": "toggl", "look": "dial", "seconds": 3, "items": [ { "id": "1", "name": "Web Shop" } ] } }, null, { "popup": { "show": "media", "seconds": 2 } } ] },
               "b": { "knobs": [ { "popup": { "show": "toggl", "look": "dial", "seconds": 3, "items": [ { "id": "1", "name": "Web Shop" } ] } } ] } } }
             """);
-        Assert.Equal(["Songs", "Toggl", "Songs 2", "Capture", "Latest capture", "Pages", "Glance"], profile.Menus.Keys);
+        Assert.Equal(["Songs", "Toggl", "Songs 2", "Capture", "Latest capture", "Pages", "Glance", "Everywhere", "Code", "Browser", "Music"], profile.Menus.Keys);
         Assert.Equal(("Toggl", "Songs 2", "Toggl"), (profile.Pages["a"].Knobs[0]!.Menu, profile.Pages["a"].Knobs[2]!.Menu, profile.Pages["b"].Knobs[0]!.Menu));
         var toggl = profile.FindMenu("TOGGL")!;
         Assert.Equal(("toggl", "dial", 0, 3, "Web Shop"), (toggl.Show, toggl.Look, toggl.Knob, toggl.Seconds, Assert.Single(toggl.Items!).Name));
@@ -774,7 +774,7 @@ public sealed class MenuTests : IDisposable
         Assert.Equal("Menu", session.SlotOf(Control.Key(1))!.Menu);
         session.Undo();
         Assert.Null(session.SlotOf(Control.Key(1)));
-        Assert.Equal(["Toggl", "Songs", "Capture", "Latest capture", "Pages", "Glance"], session.Menus); // the ready-made ones
+        Assert.Equal(["Toggl", "Songs", "Capture", "Latest capture", "Pages", "Glance", "Everywhere", "Code", "Browser", "Music"], session.Menus); // the ready-made ones
         session.Redo();
         session.EditMenu("Menu");
         await settle();

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dockhand.Core.Actions;
 using SkiaSharp;
@@ -13,7 +14,7 @@ public class GroupOptions
 {
     public const string ClockKind = "clock", StatsKind = "stats", MediaKind = "media", TextKind = "text", ImageKind = "image", AppKind = "app";
 
-    [Description("What the keys show together. Their presses stay as they are. App: what the connected app's action on the first key shows (title, value, progress).")]
+    [Description("What the keys show together. App: what the connected app's action on the first key shows (title, value, progress).")]
     [Choices(ClockKind, StatsKind, MediaKind, TextKind, ImageKind, AppKind)]
     public string Show { get; set; } = ClockKind;
 
@@ -51,8 +52,57 @@ public sealed class KeyGroup : GroupOptions
     public int Columns { get; set; } = 2;
     public int Rows { get; set; } = 1;
 
+    /// <summary>What a press does while the first picture shows, see <see cref="GroupPicture.Press"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Press { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Slot?>? Actions { get; set; }
+
+    /// <summary>More pictures that take turns with the first one, which is the group's own (<see cref="GroupOptions.Show"/> and so on).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<GroupPicture>? More { get; set; }
+
+    /// <summary>How the pictures take turns; null = as usual.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GroupCarousel? Carousel { get; set; }
+
+    /// <summary>Set on a <see cref="Showing"/> with several pictures: how many there are and which one it is.</summary>
+    [JsonIgnore]
+    public (int Count, int At)? Dots { get; private set; }
+
     [JsonIgnore]
     public int Count => Columns * Rows;
+
+    /// <summary>All pictures, in turn.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<GroupPicture> Pictures =>
+        [new GroupPicture { Show = Show, Layout = Layout, Text = Text, Image = Image, Press = Press, Actions = Actions }, .. (More ?? []).OfType<GroupPicture>().Take(KeyCarousel.MaxItems - 1)];
+
+    /// <summary>True if there is more to it than one picture over the keys' own actions.</summary>
+    [JsonIgnore]
+    public bool TakesPart => More is { Count: > 0 } || Press is not null;
+
+    /// <summary>Writes the pictures back, in this order.</summary>
+    public void SetPictures(IReadOnlyList<GroupPicture> pictures)
+    {
+        var first = pictures[0];
+        (Show, Layout, Text, Image, Press, Actions) = (first.Show, first.Layout, first.Text, first.Image, first.Press, first.Actions);
+        More = pictures.Count > 1 ? [.. pictures.Skip(1)] : null;
+    }
+
+    /// <summary>The group while the picture <paramref name="at"/> shows: what draws a group needs to know nothing about turns.</summary>
+    public KeyGroup Showing(int at)
+    {
+        var pictures = Pictures;
+        var picture = pictures[Math.Clamp(at, 0, pictures.Count - 1)];
+        return new KeyGroup
+        {
+            Column = Column, Row = Row, Columns = Columns, Rows = Rows, Gap = Gap, Indicator = Indicator, Plain = Plain,
+            Show = picture.Show, Layout = picture.Layout, Text = picture.Text, Image = picture.Image, Press = picture.Press, Actions = picture.Actions,
+            Dots = pictures.Count > 1 ? (pictures.Count, at) : null,
+        };
+    }
 
     /// <summary>The index of the key in the cell (<paramref name="column"/>, <paramref name="row"/>) of the group, on a deck with <paramref name="deckColumns"/> columns.</summary>
     public int KeyAt(int column, int row, int deckColumns) => (Row + row) * deckColumns + Column + column;
@@ -87,7 +137,8 @@ public sealed class KeyGroup : GroupOptions
     }
 
     /// <summary>Equal for groups that look the same; the runtime redraws when it changes.</summary>
-    public string Fingerprint => $"{Column},{Row},{Columns},{Rows}|{Show}|{Layout}|{Text}|{Image}|{Gap}|{Indicator}|{Plain}";
+    public string Fingerprint => $"{Column},{Row},{Columns},{Rows}|{Show}|{Layout}|{Text}|{Image}|{Gap}|{Indicator}|{Plain}|{Dots}"
+        + (TakesPart ? JsonSerializer.Serialize(new { Press, Actions, More, Carousel }, ProfileJson.Options) : "");
 }
 
 /// <summary>A reading for a group of keys that shows PC stats.</summary>

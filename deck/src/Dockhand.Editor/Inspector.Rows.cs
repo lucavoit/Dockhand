@@ -55,7 +55,7 @@ internal sealed partial class Inspector
         {
             var linked = _session.IsLinked(control);
             var shown = _session.Catalog.Registry.DisplayOf(whole);
-            AddRow(ControlRow.Picture, "Display", open, () => (_session.KeyImage(control.Index), linked ? "From the press action"
+            AddRow(ControlRow.Picture, "Display", open, () => (_session.KeyImage(control.Index), _session.CarouselOf(control) is not null ? "The entry on show" : linked ? "From the press action"
                 : shown is not null ? ActionName(shown.Action) : slot is not null ? ActionName(slot.Action) : whole.Menu ?? "Nothing", null),
                 () => BuildPictureRow(control, whole, linked));
         }
@@ -66,7 +66,7 @@ internal sealed partial class Inspector
         {
             var label = row == ControlRow.Double ? "Double press" : "Long press";
             var extra = _session.ExtraOf(control, row);
-            var own = extra is null ? _session.OwnExtraOf(control) : null;
+            var own = extra is not null ? null : row == ControlRow.Long && _session.TurnsByHolding(control) ? "Next entry" : _session.OwnExtraOf(control);
             if (extra is null && row == ControlRow.Long && _session.OnPad)
                 continue; // a pad's shortcut doesn't say when you let go
             if (extra is null && own is null && open != row)
@@ -209,6 +209,9 @@ internal sealed partial class Inspector
         if (slot is not { Action.Length: > 0 })
             return (null, slot is null ? "Choose an action" : "Nothing", null);
         var name = ActionName(slot.Action);
+        if (_session.CarouselOf(control) is { } carousel)
+            return (_session.Catalog.Preview(new Slot { Action = slot.Action }, _session.DeckStyle, _session.Document.Profile, control.Index), name,
+                carousel.Items.Count switch { 0 => "Empty", 1 => "1 entry", var n => $"{n} entries" });
         var detail = Detail(slot.Action, slot.Settings) ?? (string.IsNullOrEmpty(slot.Title) ? null : slot.Title);
         return (_session.Catalog.Preview(new Slot { Action = slot.Action, Settings = slot.Settings, Title = slot.Title, Display = new SlotDisplay { Action = "" } }, _session.DeckStyle, _session.Document.Profile, control.Type == ControlType.Key ? control.Index : 0),
             name, slot.Menu is { } opens ? $"A press opens {opens}" : detail == name ? null : detail);
@@ -255,17 +258,8 @@ internal sealed partial class Inspector
 
     private void BuildPictureRow(DeckControl control, Slot whole, bool linked)
     {
-        var card = Section(null);
-        var same = new ToggleSwitch { Name = "Link", IsChecked = linked, OnContent = "On", OffContent = "Off" };
-        same.IsCheckedChanged += (_, _) =>
-        {
-            if (!_building)
-                _session.SetLinked(control, same.IsChecked == true);
-        };
-        card.Children.Add(Field("Same as the press action", same, linked
-            ? "Switch it off, or click a tile below, to show something else. The press stays the same."
-            : "Tiles you click below change only the display."));
-        BuildPictureSettings(control, whole);
+        if (_session.CarouselOf(control) is null) // there each entry shows what it does
+            BuildLink(control, whole, linked);
         if (whole.Extras.Any())
         {
             var marks = new ToggleSwitch { Name = "ShowMarks", IsChecked = PressMarks.Shows(whole, _session.Presses, _session.GroupCell(control.Index) is not null), OnContent = "On", OffContent = "Off" };
@@ -287,6 +281,21 @@ internal sealed partial class Inspector
             appearance.Children.Add(back);
         }
         BuildLive(control, whole);
+    }
+
+    private void BuildLink(DeckControl control, Slot whole, bool linked)
+    {
+        var card = Section(null);
+        var same = new ToggleSwitch { Name = "Link", IsChecked = linked, OnContent = "On", OffContent = "Off" };
+        same.IsCheckedChanged += (_, _) =>
+        {
+            if (!_building)
+                _session.SetLinked(control, same.IsChecked == true);
+        };
+        card.Children.Add(Field("Same as the press action", same, linked
+            ? "Switch it off, or click a tile below, to show something else. The press stays the same."
+            : "Tiles you click below change only the display."));
+        BuildPictureSettings(control, whole);
     }
 
     private void BuildPressRow(DeckControl control, Slot? whole, Slot? slot)
@@ -323,6 +332,10 @@ internal sealed partial class Inspector
                 : twice ? $"Runs after {Seconds(_session.Presses.DoubleWindow)}, in case a second press follows." : "Runs when you let go, in case you hold."));
         }
 
+        var carousel = _session.CarouselOf(control);
+        if (carousel is not null)
+            BuildCarousel(control, carousel);
+
         // What the action needs comes first, then its look, then what few people change.
         var fields = slot is null ? [] : _session.Catalog.Fields(slot.Action);
         var editor = new SettingsEditor(fields, slot?.Settings);
@@ -340,7 +353,7 @@ internal sealed partial class Inspector
         var look = fields.Where(f => f.IsLook && !f.Advanced && (f.Key == "label" || _session.HasScreen(control)))
             .Select(f => _session.HasScreen(control) ? f : f with { Description = "Only shown here, under the control." }).ToList();
         var hasLabel = fields.Any(f => f.Key == "label");
-        if (look.Count > 0 || !hasLabel || whole.Title is not null)
+        if (carousel is null && (look.Count > 0 || !hasLabel || whole.Title is not null))
         {
             var naming = Section(null);
             if (!hasLabel || whole.Title is not null)

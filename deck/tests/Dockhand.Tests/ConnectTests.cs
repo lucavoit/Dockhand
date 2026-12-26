@@ -543,7 +543,7 @@ public sealed class ConnectTests : IAsyncDisposable
         await server.HandleAsync(Req("PUT", "/v1/apps/demo/actions", Actions, token), 8766, default);
         var registry = host.Services.GetRequiredService<ActionRegistry>();
         var entry = new Slot { Action = "app.demo.start", Settings = JsonDocument.Parse("""{"accent":"#ff0000"}""").RootElement };
-        var (face, kind) = Dockhand.Actions.Popups.OwnMenu.FaceOf(entry, registry, host.Services);
+        var (face, kind) = ActionFaces.Of(entry, null, null, registry, host.Services);
         Assert.Equal("Start build", face.Label);
         Assert.Equal("Start build", kind);
         Assert.NotNull(face.Icon);

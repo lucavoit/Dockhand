@@ -26,9 +26,9 @@ internal sealed partial class Inspector
         void Change(Action<List<MenuCard>> edit)
         {
             var cards = Cards();
-            var open = cards.ElementAtOrDefault(_openEntry);
+            var open = cards.ElementAtOrDefault(_openEntry?.Index ?? -1);
             edit(cards);
-            _openEntry = open is null ? -1 : cards.FindIndex(c => ReferenceEquals(c, open)); // it stays open when it moves
+            _openEntry = open is not null && cards.FindIndex(c => ReferenceEquals(c, open)) is >= 0 and var at ? new EntryPlace(at) : null; // it stays open when it moves
             Save(cards);
             Show();
         }
@@ -51,7 +51,7 @@ internal sealed partial class Inspector
                 head.Content = CardView(item, kind);
                 head.Click += (_, _) =>
                 {
-                    _openEntry = _openEntry == index ? -1 : index;
+                    _openEntry = _openEntry?.Index == index ? null : new EntryPlace(index);
                     Show();
                 };
                 var hide = Ui.Button("", "ghost", item.Hidden ? "Show in the menu" : "Hide from the menu");
@@ -71,7 +71,14 @@ internal sealed partial class Inspector
                 remove.Padding = new Thickness(9, 4);
                 remove.VerticalAlignment = VerticalAlignment.Center;
                 remove.Click += (_, _) => Change(l => l.RemoveAt(index));
-                row.Children.Add(Grip(name, index, cards.Count, rows, to => Change(l => (l[index], l[to]) = (l[to], l[index]))));
+                row.Children.Add(Grip(name, index, rows, step =>
+                {
+                    var to = index + step;
+                    if (to < 0 || to >= Cards().Count)
+                        return null;
+                    Change(l => (l[index], l[to]) = (l[to], l[index]));
+                    return to;
+                }));
                 Grid.SetColumn(head, 1);
                 Grid.SetColumn(hide, 2);
                 Grid.SetColumn(remove, 3);
@@ -79,7 +86,7 @@ internal sealed partial class Inspector
                 row.Children.Add(hide);
                 row.Children.Add(remove);
                 rows.Children.Add(row);
-                if (index == _openEntry && kind is not null)
+                if (index == _openEntry?.Index && kind is not null)
                     rows.Children.Add(CardForm(index, item, kind, head));
             }
             _building = building;
@@ -121,7 +128,7 @@ internal sealed partial class Inspector
                 add.SelectedIndex = -1;
                 var cards = Cards();
                 cards.Add(new MenuCard(kind.Id));
-                _openEntry = cards.Count - 1;
+                _openEntry = new EntryPlace(cards.Count - 1);
                 Save(cards);
                 Show();
             });

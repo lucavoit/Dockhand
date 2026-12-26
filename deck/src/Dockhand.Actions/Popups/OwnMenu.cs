@@ -1,30 +1,75 @@
+using System.Text.Json;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
+using Dockhand.Core.Popups;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Dockhand.Actions.Popups;
 
 /// <summary>Entries from the profile. Choosing one does what a key with that action does when pressed.</summary>
-public sealed class OwnMenu(ActionRegistry registry, IServiceProvider services) : ChoiceMenu
+public class OwnMenu(ActionRegistry registry, IServiceProvider services, ProfileStore? profiles = null) : ChoiceMenu
 {
-    private List<Choice>? _choices;
+    private List<MenuChoice>? _choices;
+
+    /// <summary>For the editor, whose profile isn't the running one.</summary>
+    public Profile? Profile { get; set; }
+
+    protected Profile? Now => Profile ?? profiles?.Current;
 
     protected override string EmptyText => "This menu has no entries yet";
 
-    protected override IReadOnlyList<Choice> Choices => _choices ??= [.. Entries.Select(e => ToChoice(e, registry, services))];
+    protected virtual IReadOnlyList<Slot> Offered => Entries;
 
-    protected override Func<Task>? Take(int index)
+    protected override IReadOnlyList<MenuChoice> Choices => _choices ??= [.. Offered.Where(IsShown).Select(e => ToChoice(e, inFan: false))];
+
+    protected override Func<Task>? Take(int index) => Choices[index].Run;
+
+    /// <summary>Hidden entries and fans without anything in them are left out.</summary>
+    public static bool IsShown(Slot entry) => !entry.Hidden && (entry.Fan is null || entry.Fan.Any(IsShownInFan));
+
+    /// <summary>There is one level of fans.</summary>
+    public static bool IsShownInFan(Slot entry) => entry is { Hidden: false, Fan: null };
+
+    /// <summary>What opens from an entry: its fan, or the entries of the menu of your own it stands for.</summary>
+    private IEnumerable<Slot> FanOf(Slot entry) => entry.Fan
+        ?? (Now?.FindMenu(entry.Menu) is { Show: DeckMenu.Own, Entries: { } entries } menu && !ReferenceEquals(entries, Entries) && menu.Preset != ReadyMadeMenus.Everywhere ? entries : []);
+
+    private MenuChoice ToChoice(Slot entry, bool inFan)
     {
-        var (entry, name) = (Entries[index], Choices[index].Name);
-        return () => Press(entry, name);
+        var (face, kind) = ActionFaces.Of(entry, Accent, Now, registry, services);
+        var fan = inFan ? [] : FanOf(entry).Where(IsShownInFan).Select(e => ToChoice(e, inFan: true)).ToList();
+        return new MenuChoice(face.Label, face.Color, () => string.Equals(kind, face.Label, StringComparison.OrdinalIgnoreCase) ? "" : kind, face.Icon)
+        {
+            Fan = fan, OwnIcon = !string.IsNullOrEmpty(entry.Icon), Now = StateOf(entry),
+            Run = fan.Count > 0 ? null : () => Press(entry, face.Label),
+        };
     }
 
-    private static Choice ToChoice(Slot entry, ActionRegistry registry, IServiceProvider services)
+    /// <summary>Asks the action for its state, if it has one, e.g. a muted microphone.</summary>
+    private Func<ActionNow?>? StateOf(Slot entry)
     {
-        var (face, kind) = FaceOf(entry, registry, services);
-        return new Choice(face.Label, face.Color, () => string.Equals(kind, face.Label, StringComparison.OrdinalIgnoreCase) ? "" : kind, face.Icon);
+        if (entry.Menu is not null || registry.Find(entry.Action) is not { } type || type.GetProperty(nameof(DeckAction.StateNow))?.DeclaringType == typeof(DeckAction))
+            return null;
+        try
+        {
+            var live = (DeckAction)ActivatorUtilities.CreateInstance(services, type);
+            live.Setup(entry.Title, entry.Settings);
+            return () => live.StateNow;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null; // the plain face will do
+        }
     }
+}
 
-    /// <summary>An entry's name, colour and icon, and the name of its action.</summary>
-    public static (ActionFace Face, string Kind) FaceOf(Slot entry, ActionRegistry registry, IServiceProvider services) =>
-        ActionFaces.Of(entry.Action, entry.Title, entry.Settings, registry, services);
+/// <summary>The keys of a page, so that the menu follows it.</summary>
+public sealed class PageKeysMenu(ActionRegistry registry, IServiceProvider services, ProfileStore? profiles = null) : OwnMenu(registry, services, profiles)
+{
+    protected override string EmptyText => string.IsNullOrEmpty(Source) ? "Pick a page in this menu's settings" : $"The page \u201C{Source}\u201D has no keys";
+
+    protected override IReadOnlyList<Slot> Offered => Source is { Length: > 0 } page && Now?.Pages.GetValueOrDefault(page) is { } shown
+        ? [.. shown.Keys.OfType<Slot>().Where(k => k.Action.Length > 0 || k.Menu is not null)
+            .Select(k => k.Menu is null ? k : new Slot { Menu = k.Menu, Title = k.Title })]
+        : [];
 }

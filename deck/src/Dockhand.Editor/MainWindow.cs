@@ -1163,7 +1163,7 @@ public sealed partial class MainWindow : Window
         for (var i = 0; i < _emptyMarks.Length && !_session.OnPad; i++)
         {
             var key = DeckControl.Key(i);
-            _emptyMarks[i].IsVisible = !_session.IsUsed(key) && (!_session.OnSaver
+            _emptyMarks[i].IsVisible = !_session.IsUsed(key) && (_session.OnSaver || _session.GroupCell(i) is null) && (!_session.OnSaver
                 || (key == _session.Selected && !_session.EditingDeckStyle) || ((Control)_emptyMarks[i].Parent!).IsPointerOver);
             _emptyMarks[i].Foreground = _session.OnSaver ? Brushes.White : EmptyMark;
         }

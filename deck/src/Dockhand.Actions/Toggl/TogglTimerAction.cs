@@ -31,6 +31,9 @@ public sealed class TogglTimerAction(TogglService toggl) : DeckAction<TogglTimer
     private Action? _onChanged;
     private bool _busy;
 
+    public override ActionNow? StateNow => toggl.Running is { } running
+        ? new ActionNow(ProjectOf(running.ProjectId).Color, Label: Clock(running.Elapsed(DateTimeOffset.UtcNow))) : null;
+
     public override PressPolicy WhenNotReady => PressPolicy.Reject;
 
     public override Task OnAppearAsync()
