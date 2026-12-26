@@ -92,15 +92,17 @@ public sealed class RingWindowsTests : IDisposable
         await Wait.Until(() => ran.All is ["right", "top"], because: "a click chose it");
         await Wait.Until(() => !watcher.WatchesKeyboard && watcher.WatchesMouse);
 
-        // A list opened by its own shortcut: the wheel and arrows turn, Enter chooses.
+        // A list opened by its own shortcut: the wheel turns, a click chooses. The keys of a test count as typed by a program, which must not steer it.
         var menu = host.Services.GetRequiredService<SteeredMenu>();
         Shortcut(0x77);
         await Wait.Until(() => menu.IsOpen && watcher.WatchesKeyboard, because: "its shortcut opens the list");
         Assert.False(ring.IsOpen);
-        mouse_event(Wheel, 0, 0, -120, 0);
-        Tap(0x28);
         Tap(0x0D);
-        await Wait.Until(() => ran.All is ["right", "top", "three"], because: "the wheel, an arrow and Enter chose it");
+        mouse_event(Wheel, 0, 0, -120, 0);
+        mouse_event(Wheel, 0, 0, -120, 0);
+        mouse_event(LeftDown, 0, 0, 0, 0);
+        mouse_event(LeftUp, 0, 0, 0, 0);
+        await Wait.Until(() => ran.All is ["right", "top", "three"], because: "the wheel and a click chose it");
         await Wait.Until(() => !watcher.WatchesKeyboard);
         await host.StopAsync();
         Assert.False(watcher.WatchesMouse);

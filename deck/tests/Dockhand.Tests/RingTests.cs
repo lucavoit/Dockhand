@@ -582,9 +582,8 @@ public sealed class RingTests : IDisposable
         Press(Control.Knob(1));
         Press(Control.Knob(1)); // still on the fan, so in again
         Turn(1);
-        await Task.Delay(60);
+        await Wait.Until(() => display.Picture is not null);
         Assert.Empty(ran.All);
-        Assert.NotNull(display.Picture);
         Press(Control.Knob(1));
         await Wait.Until(() => ran.All is ["deeper"]);
     });
