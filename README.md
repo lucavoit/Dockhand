@@ -45,6 +45,13 @@ Ready-made ones switch Toggl projects and skip songs; you can build your own for
 
 ![Project lists, a dial, and a now-playing menu](deck/docs/images/knob-popups.png)
 
+### A ring at the mouse pointer
+Hold the middle mouse button, move toward an action and let go. The ring changes with the program in
+front: run and Git in VS Code, tabs in the browser, volume and next song in the music player. Pick
+your own shortcut or mouse button to open it, and drag in any action a key can do.
+
+![The rings for everywhere, VS Code, a browser and music, three of them with a fan open](deck/docs/images/ring.png)
+
 ### Keys that react
 Keys change with what happens: muted turns a red frame on, a running timer closes a line around
 its key, a hot CPU shifts colour, a finished countdown turns red. Two looks can take turns by time of

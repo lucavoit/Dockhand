@@ -43,6 +43,7 @@ public static class DeckServiceCollectionExtensions
         services.TryAddSingleton<PopupMenus>();
         services.TryAddSingleton<IRingScreen, NoRingScreen>();
         services.TryAddSingleton<ActionRing>();
+        services.TryAddSingleton<IRingOpener>(p => p.GetRequiredService<ActionRing>());
         services.TryAddSingleton<DeckRuntime>();
         services.TryAddSingleton<IDeckController>(sp => sp.GetRequiredService<DeckRuntime>());
         services.TryAddSingleton<IDeckPages>(sp => sp.GetRequiredService<DeckRuntime>());

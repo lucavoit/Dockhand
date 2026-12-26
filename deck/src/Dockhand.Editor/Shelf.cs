@@ -225,23 +225,24 @@ internal sealed class Shelf : UserControl
         _groups.IsVisible = !menus;
         _search.PlaceholderText = menus ? "Search menus" : "Search actions";
         var extra = _session.OnExtra;
-        _title.IsVisible = filling is not null || extra;
-        _title.Text = filling is not null ? $"Drag into \u201C{filling}\u201D" : $"for {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "double" : "long")} press";
+        var ring = _session.OnRing;
+        _title.IsVisible = filling is not null || extra || ring;
+        _title.Text = ring ? _session.RingFan >= 0 ? "for the open fan" : $"for the ring \u201C{_session.AppRing.Name}\u201D" : filling is not null ? $"Drag into \u201C{filling}\u201D" : $"for {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "double" : "long")} press";
 
-        var actions = (filling is null ? _session.Catalog.Registry.All : _session.Catalog.ForMenus).ToList();
+        var actions = (ring ? _session.Catalog.ForRing : filling is null ? _session.Catalog.Registry.All : _session.Catalog.ForMenus).ToList();
         var apps = _session.Catalog.ConnectedApps;
         if (_group.StartsWith("app:", StringComparison.Ordinal) && apps.All(a => "app:" + a.Id != _group))
             _group = ""; // removed meanwhile
         var search = (_search.Text ?? "").Trim();
         // What the selected control can't use stays out of the way, until it is asked for.
         var (control, part) = (_session.Selected, _session.ActivePart);
-        var fits = menus || filling is not null || _session.EditingMenu is not null || _session.EditingDeckStyle ? "" : extra ? "extra" : $"{control.Type}|{part}";
+        var fits = menus || ring || filling is not null || _session.EditingMenu is not null || _session.EditingDeckStyle ? "" : extra ? "extra" : $"{control.Type}|{part}";
         if (fits != _fits)
             (_fits, _all) = (fits, false);
         bool Fits(DeckActionRegistration a) => fits.Length == 0 || (extra ? _session.WhyNotExtra(a.Id) is null : _session.WhyNot(a.Id, control, part) is null && (part != KeyPart.Press || !_session.HasScreen(control) || a.CanPress));
         var key = string.Join('\n',
         [
-            $"{menus}|{filling}|{_group}|{search}|{style}|{_session.Live}|{fits}|{_all}|{(menus ? "" : string.Join(',', _session.Recent))}",
+            $"{menus}|{ring}|{filling}|{_group}|{search}|{style}|{_session.Live}|{fits}|{_all}|{(menus ? "" : string.Join(',', _session.Recent))}",
             .. actions.Select(a => $"{a.Id}|{a.DisplayName}|{a.Group}|{a.Placement}|{a.External?.Icon}|{a.External?.Display}"),
             .. apps.Select(a => $"{a.Id}|{a.Name}|{a.Icon}|{a.Actions.Count}|{_session.IsAppOnline(a.Id)}|{string.Join(',', a.Lists.Select(l => $"{l.Key}:{l.Value.Count}"))}"),
             .. menus ? _session.Menus.Select(m => $"{m}|{DeckMenu.KeyOf(_session.MenuOf(m)!)}") : [],
@@ -354,8 +355,13 @@ internal sealed class Shelf : UserControl
             var about = menu.Show == DeckMenu.Own ? count == 1 ? "1 entry" : $"{count} entries"
                 : app is not null ? $"from {app.Name}"
                 : _session.Catalog.MenuKinds.FirstOrDefault(k => k.Id == menu.Show)?.Name ?? menu.Show;
-            tiles.Add(Tile(new DragItem(DragKind.Menu, name), name, about + "\nEdit", "Click to edit this menu. Drag it onto a key, button or knob: a press then opens it.",
+            tiles.Add(Tile(new DragItem(DragKind.Menu, name), name, _session.OnRing ? about : about + "\nEdit", _session.OnRing ? "Click to add it to the ring." : "Click to edit this menu. Drag it onto a key, button or knob: a press then opens it.",
                 PictureOf("menu " + name, DeckMenu.KeyOf(menu), () => _session.Catalog.Preview(new Slot { Menu = name }, _session.DeckStyle?.WithScene(null), profile)), false, app));
+        }
+        if (_session.OnRing)
+        {
+            AddSection("Your own menus open as a fan, the others on the screen", tiles);
+            return;
         }
         foreach (var (source, name, app) in _session.UnusedAppLists.Where(l => Matches(l.Name)))
         {
@@ -441,7 +447,7 @@ internal sealed class Shelf : UserControl
     /// <summary>Rings the tiles the selected control uses, and fades those that don't fit it.</summary>
     private void Mark()
     {
-        var slot = _session.EditingMenu is null && !_session.EditingDeckStyle ? _session.SelectedSlot : null;
+        var slot = _session.EditingMenu is null && !_session.EditingDeckStyle && !_session.OnRing ? _session.SelectedSlot : null;
         var control = _session.Selected;
         var (part, apart) = (_session.ActivePart, slot is not null && !_session.IsLinked(control));
         var shown = apart && part == KeyPart.Picture ? _session.Catalog.Registry.DisplayOf(slot!)?.Action ?? slot!.Action : null;
@@ -464,7 +470,7 @@ internal sealed class Shelf : UserControl
             tile.Classes.Set("current", on);
             var ring = ((Panel)((StackPanel)tile.Content!).Children[0]).Children.OfType<Border>().First();
             ring.BorderBrush = on ? Ui.Amber : Brushes.Transparent;
-            tile.Opacity = item.Kind == DragKind.Action && _session.FillingMenu is null && (extra ? _session.WhyNotExtra(item.Id) : _session.WhyNot(item.Id, control, part)) is not null ? 0.45 : 1;
+            tile.Opacity = item.Kind == DragKind.Action && _session.FillingMenu is null && !_session.OnRing && (extra ? _session.WhyNotExtra(item.Id) : _session.WhyNot(item.Id, control, part)) is not null ? 0.45 : 1;
         }
     }
 

@@ -53,7 +53,7 @@ public sealed class RingWindowsTests : IDisposable
         Assert.True(watcher.WatchesMouse);
         Assert.False(watcher.WatchesKeyboard); // only while it is open
 
-        SetCursorPos(600, 400);
+        MoveTo(600, 400);
         await Task.Delay(100);
         var (x, y) = screen.Pointer;
         var scale = screen.AreaAt(x, y).Scale;
@@ -64,14 +64,14 @@ public sealed class RingWindowsTests : IDisposable
         Assert.True(GetWindowRect(screen.Window, out var r));
         Assert.InRange((r.Left + r.Right) / 2, x - 2, x + 2); // its middle is at the pointer
         Assert.InRange((r.Top + r.Bottom) / 2, y - 2, y + 2);
-        SetCursorPos(600 + (int)(80 * scale), 400);
+        MoveTo(600 + (int)(80 * scale), 400);
         await Wait.Until(() => ring.Chosen == "Right", because: "the pointer moved to it");
         mouse_event(MiddleUp, 0, 0, 0, 0);
         await Wait.Until(() => ran.All is ["right"], because: "letting go chose it");
         await Wait.Until(() => !IsWindowVisible(screen.Window), because: "it closed");
 
         // A quick click is passed on and must not open the ring by itself again.
-        SetCursorPos(600, 400);
+        MoveTo(600, 400);
         mouse_event(MiddleDown, 0, 0, 0, 0);
         mouse_event(MiddleUp, 0, 0, 0, 0);
         await Task.Delay(400);
@@ -82,7 +82,7 @@ public sealed class RingWindowsTests : IDisposable
         await Wait.Until(() => ring.IsOpen, because: "the shortcut opens it");
         Assert.False(ring.IsHeld);
         await Wait.Until(() => watcher.WatchesKeyboard);
-        SetCursorPos(600, 400 - (int)(80 * scale));
+        MoveTo(600, 400 - (int)(80 * scale));
         await Wait.Until(() => ring.Chosen == "Top");
         mouse_event(LeftDown, 0, 0, 0, 0);
         mouse_event(LeftUp, 0, 0, 0, 0);
@@ -92,7 +92,14 @@ public sealed class RingWindowsTests : IDisposable
         Assert.False(watcher.WatchesMouse);
     }
 
-    private const int LeftDown = 2, LeftUp = 4, MiddleDown = 0x20, MiddleUp = 0x40;
+    /// <summary>The last pixel as a mouse does it: what SetCursorPos does alone, no hook gets to see.</summary>
+    private static void MoveTo(int x, int y)
+    {
+        SetCursorPos(x - 1, y);
+        mouse_event(Move, 1, 0, 0, 0);
+    }
+
+    private const int Move = 1, LeftDown = 2, LeftUp = 4, MiddleDown = 0x20, MiddleUp = 0x40;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }

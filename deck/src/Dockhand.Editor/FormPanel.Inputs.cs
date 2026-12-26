@@ -231,7 +231,7 @@ internal abstract partial class FormPanel
         }
     }
 
-    private static WrapPanel KeyCaps(string chord)
+    private protected static WrapPanel KeyCaps(string chord)
     {
         var caps = new WrapPanel();
         foreach (var key in chord.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

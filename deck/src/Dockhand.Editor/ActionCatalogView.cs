@@ -7,6 +7,8 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using Dockhand.Core.Rendering.Scenes;
+using Dockhand.Core.Rings;
+using Dockhand.Core.Runtime;
 using Dockhand.Core.Security;
 using Dockhand.Core.Services;
 using Dockhand.Device;
@@ -53,6 +55,8 @@ public sealed class ActionCatalogView : IDisposable
             services.AddSingleton<Dockhand.Core.Connect.IExternalActionSource>(new Dockhand.Core.Connect.FileExternalActions(connectDirectory));
         services.AddSingleton<ActionRegistry>();
         services.AddSingleton<IDeckPages>(_pages);
+        services.AddSingleton<IRingOpener, NoRing>();
+        services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Core.Popups.NoDeckOverlay>();
         extra?.Invoke(services);
         _provider = services.BuildServiceProvider();
         Registry = _provider.GetRequiredService<ActionRegistry>();
@@ -78,6 +82,39 @@ public sealed class ActionCatalogView : IDisposable
     /// </summary>
     public IEnumerable<DeckActionRegistration> ForMenus =>
         Registry.All.Where(r => r.Placement == ActionPlacement.Press && r.Id is not ("deck.toggle" or "info.timer"));
+
+    /// <summary>The same, without what only makes sense on a key: a ring can't open itself.</summary>
+    public IEnumerable<DeckActionRegistration> ForRing => ForMenus.Where(r => r.Id != DeckRuntime.RingAction);
+
+    /// <summary>The color of a ring, and the look of a slice.</summary>
+    public IReadOnlyList<SettingField> RingFields { get; } = [.. SettingsSchema.ForSettings(typeof(AppRing)).Where(f => f.Kind is SettingKind.Color)];
+
+    public IReadOnlyList<SettingField> SliceFields { get; } = [.. SettingsSchema.ForSettings(typeof(RingSlice)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
+
+    /// <summary>A slice as the ring shows it, with its fan.</summary>
+    public RingFace FaceOf(RingSlice slice, AppRing ring, Profile profile) =>
+        ActionRing.FaceOf(slice, ring.Color, profile, Registry, _provider) with
+        {
+            Fan = [.. slice.FanOf(profile).Select(s => ActionRing.FaceOf(s, ring.Color, profile, Registry, _provider))],
+        };
+
+    /// <summary>What a slice does, in words: its action's name, "Menu" or "Fan of 3".</summary>
+    public string KindOf(RingSlice slice) =>
+        slice.Fan is { } fan ? fan.Count == 1 ? "Fan of 1 action" : $"Fan of {fan.Count} actions"
+        : slice.Menu is not null ? "Menu"
+        : Registry.Get(slice.Action)?.DisplayName ?? "Not available";
+
+    /// <summary>A PNG of the ring as it opens, at twice its size.</summary>
+    public static byte[] Preview(AppRing ring, IReadOnlyList<RingFace> faces, int slice, int entry, KeyStyle? style)
+    {
+        var accent = ring.Color is { Length: > 0 } color ? KeyCanvas.Color(color) : Theme.Accent;
+        var picture = new RingPicture(ring.Name, accent, faces, slice, entry, style);
+        using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo((int)picture.Size.Width * 2, (int)picture.Size.Height * 2));
+        picture.Paint(surface.Canvas, 2);
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
 
     /// <summary>The icon and colour of keys that only open a menu.</summary>
     public IReadOnlyList<SettingField> MenuFields { get; } = [.. SettingsSchema.ForSettings(typeof(DeckMenu)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];

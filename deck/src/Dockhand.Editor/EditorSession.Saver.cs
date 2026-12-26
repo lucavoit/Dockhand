@@ -23,6 +23,7 @@ public sealed partial class EditorSession
     public void SelectSaver()
     {
         OnSaver = true;
+        LeaveRing();
         LeaveDeckStyle();
         _tryKeys = false;
         EditingMenu = null;

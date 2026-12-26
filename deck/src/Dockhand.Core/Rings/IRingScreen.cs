@@ -37,3 +37,15 @@ public sealed class NoRingScreen : IRingScreen
     public void Show(IOverlayPicture picture) { }
     public void Hide() { }
 }
+
+/// <summary>Opens the ring. The editor has one that does nothing: there, actions only show what they look like.</summary>
+public interface IRingOpener
+{
+    /// <summary>False if there is nothing to open, or no screen for it.</summary>
+    bool Open(bool held);
+}
+
+public sealed class NoRing : IRingOpener
+{
+    public bool Open(bool held) => false;
+}

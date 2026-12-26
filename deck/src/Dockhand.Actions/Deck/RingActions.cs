@@ -7,7 +7,7 @@ using SkiaSharp;
 namespace Dockhand.Actions.Deck;
 
 /// <summary>deck.ring: opens the ring of actions at the mouse pointer.</summary>
-public sealed class OpenRingAction(ActionRing ring) : LabelledAction<LabelSettings>
+public sealed class OpenRingAction(IRingOpener ring) : LabelledAction<LabelSettings>
 {
     protected override string DefaultLabel => "Ring";
     protected override string? DefaultIcon => "circle-dashed";

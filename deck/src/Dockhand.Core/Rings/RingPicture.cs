@@ -61,7 +61,8 @@ public sealed class RingPicture(string title, SKColor accent, IReadOnlyList<Ring
         if (slice < 0 || slice >= faces.Count)
         {
             keys.Canvas.DrawCircle(0, -10, 5.5f, new SKPaint { IsAntialias = true, Color = tone });
-            keys.Text(keys.Fit(title, room, 12, FontWeight.SemiBold), 0, 13, 12, ink, FontWeight.SemiBold);
+            var small = keys.Measure(title, 12, FontWeight.SemiBold) <= room ? 12 : 10.8f;
+            keys.Text(keys.Fit(title, room + 2, small, FontWeight.SemiBold), 0, 13, small, ink, FontWeight.SemiBold);
             return;
         }
         var chosen = entry >= 0 && entry < faces[slice].Fan.Count ? faces[slice].Fan[entry] : faces[slice];

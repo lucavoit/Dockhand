@@ -181,6 +181,18 @@ public sealed class ProfileDocument
         Changed(mergeKey, ScreensaverPage);
     }
 
+    /// <summary>The same for the ring at the mouse pointer.</summary>
+    internal const string RingPage = "\0ring";
+
+    public void EditRing(Action<RingSettings> change, string? mergeKey = null)
+    {
+        change(Profile.Ring!);
+        Changed(mergeKey, RingPage);
+    }
+
+    /// <summary>Every slice and fan entry of every ring.</summary>
+    private IEnumerable<RingSlice> RingSlices() => Profile.Ring!.Rings.SelectMany(r => r.Slices).SelectMany(s => (s.Fan ?? []).Prepend(s));
+
     public string AddPage(string? name = null)
     {
         name = string.IsNullOrWhiteSpace(name) ? UniqueName("page") : name.Trim();
@@ -246,6 +258,10 @@ public sealed class ProfileDocument
             foreach (var extra in slot.Extras)
                 extra.Settings = Renamed(extra.Action, extra.Settings);
         }
+        foreach (var slice in RingSlices())
+            slice.Settings = Renamed(slice.Action, slice.Settings);
+        foreach (var ring in Profile.Ring!.Rings.Where(r => string.Equals(r.Page, from, StringComparison.OrdinalIgnoreCase)))
+            ring.Page = to;
         ChangePagePicks(p => string.Equals(p.Id, from, StringComparison.OrdinalIgnoreCase) ? p with { Id = to, Name = to } : p);
         Changed();
     }
@@ -267,6 +283,8 @@ public sealed class ProfileDocument
         Profile.Pages.Remove(name);
         if (string.Equals(Profile.StartPage, name, StringComparison.OrdinalIgnoreCase))
             Profile.StartPage = null;
+        foreach (var ring in Profile.Ring!.Rings.Where(r => string.Equals(r.Page, name, StringComparison.OrdinalIgnoreCase)))
+            ring.Page = null; // back to its own slices
         ChangePagePicks(p => string.Equals(p.Id, name, StringComparison.OrdinalIgnoreCase) ? null : p);
         Changed();
     }
@@ -315,6 +333,8 @@ public sealed class ProfileDocument
             foreach (var extra in slot.Extras.Where(e => string.Equals(e.Menu, from, StringComparison.OrdinalIgnoreCase)))
                 extra.Menu = to;
         }
+        foreach (var slice in RingSlices().Where(s => string.Equals(s.Menu, from, StringComparison.OrdinalIgnoreCase)))
+            slice.Menu = to;
         Changed();
     }
 
@@ -338,7 +358,14 @@ public sealed class ProfileDocument
             if (slot.Action.Length == 0 && slot.Menu is null && slot.Display is null && !slot.Extras.Any())
                 Place(page, control, null);
         }
+        foreach (var ring in Profile.Ring!.Rings)
+        {
+            foreach (var slice in ring.Slices)
+                slice.Fan?.RemoveAll(s => Opened(s));
+            ring.Slices.RemoveAll(s => Opened(s));
+        }
         Changed();
+        bool Opened(RingSlice slice) => string.Equals(slice.Menu, name, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

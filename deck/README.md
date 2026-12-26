@@ -46,6 +46,8 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
   becomes a new page, so your own pages stay as they are.
 - **Double and long press.** Every key, button and knob has one action to begin with; add a second for
   pressing twice and a third for holding (see [Double and long press](#double-and-long-press)).
+- **A ring at the mouse pointer.** Hold the middle mouse button, move toward an action and let go. The ring
+  changes with the program in front, and what opens it is up to you (see [The ring](#the-ring)).
 - **Themes.** Six colors, a font and a look (Modern, Glass or Cartoon) for the whole deck, or for one page. Make one
   from a picture, or open a Base16 scheme or a classic Winamp skin. Any key can still have its own look (see [Themes](#themes)).
   Halloween, Christmas, New Year and Easter have moving themes that can come and go by date.
@@ -134,6 +136,7 @@ keeps a copy as `profile.json.bak`.
               "entries": [ { "action": "system.url", "settings": { "path": "https://example.com", "label": "Team board" } }, … ] },
     "Toggl": { "show": "toggl", "look": "dial" }
   },
+  "ring": { "open": [ { "input": "MiddleClick", "how": "hold" }, { "input": "Ctrl+Alt+Space", "how": "press" } ], "rings": [ … ] },
   "pages": {
     "main": {
       "keys":    [ { "menu": "Work" }, { "action": "ai.usage", "settings": { "provider": "claude", "style": "ring" } },
@@ -247,6 +250,8 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `media.nowPlaying` | key | `look`: title, cover, progress, ring, vinyl, card, blur, ticker, bars, text. `app` (what a press opens: a program or a link, default `spotify:`; other players such as Spotifast work too), `onlyThisApp`, `press` (open, playPause, next), `showPaused`, `icon`, `label`, `color`. Shows the app's logo while nothing plays. |
 | `media.volume` | knob | `step`; press mutes |
 | `knob.keys` | knob | `clockwise`, `counterClockwise`, `press` (hotkeys) |
+| `deck.ring` | key/button/knob | Opens [the ring](#the-ring) at the mouse pointer. |
+| `deck.screen` | key/button | Shows or hides the on-screen deck. |
 | `deck.page` | key/button | `page`: a name, `next`, `previous`, `home` (the profile's `startPage`; set it by right-clicking the page), `back` |
 | `deck.brightness` | knob | `step`; press turns the screen off/on |
 | `deck.multi` | key/button | `steps: [{ action, settings, delayMs }]` |
@@ -369,6 +374,45 @@ can't be one. What the key shows stays as it is.
 500, default 300), `longMs` (350 to 1000, default 500), `marks` (two dots and a dash on keys that have
 more presses; `"marks"` on a key overrides it), `progress` (a frame fills while you hold a key) and
 `showRan`.
+
+## The ring
+
+![The ring for VS Code in the editor, with the Git fan open](docs/images/ring-editor.png)
+
+Up to eight actions in a circle around the mouse pointer. Move toward one and it lights up; how far you
+move doesn't matter. A slice with a small arrow has a **fan**: up to six more actions right at its outer edge.
+In the middle, nothing is chosen, so letting go there closes the ring. So does Esc.
+
+**What opens it** is a list, under *Ring > How it opens* in the editor. An entry is a shortcut or a mouse button
+(middle, right, back, forward, also with Ctrl, Alt, Shift or Win; the left one only with one of these), and one of three ways:
+
+- `hold`: the ring is there while you hold, and letting go chooses. A quick click with the button still does
+  its normal job. Dragging with it doesn't.
+- `press`: the ring stays until you click a slice. The button or shortcut does nothing else any more.
+- `double`: the same after two quick presses. A single click of that button arrives 0.3 s later.
+
+A new profile starts with holding the middle button, and Ctrl+Alt+Space. A deck key or knob opens the ring with the action
+`deck.ring`; the knob then turns through the slices and a press chooses. The arrow keys and Enter work too.
+Mouse buttons are left alone while a program fills the whole screen, so games keep theirs, unless
+`inFullScreen` is on. Windows doesn't tell Dockhand about clicks in programs that run as administrator.
+
+**Which ring** opens depends on the program in front, by the same rule as pages (`apps`). *Code*, *Browser* and *Music* are
+there from the start, and *Everywhere* is for all other programs. They can be changed but not deleted; **+** adds
+more. A ring can also show the keys of a page and follow it.
+
+```jsonc
+"ring": {
+  "open": [ { "input": "MiddleClick", "how": "hold" } ],
+  "at": "pointer", "size": 100,            // "center": middle of the screen; 80, 100 or 120
+  "rings": [ { "name": "Code", "kind": "code", "apps": ["Code"], "color": "#38bdf8", "slices": [
+    { "name": "Save all", "icon": "save", "action": "system.hotkey", "settings": { "keys": ["Ctrl+K", "S"] } },
+    { "name": "Links", "menu": "Work" },   // your own menus open as a fan, the others on the screen
+    { "name": "Git", "icon": "git-branch", "fan": [ … ] } ] } ]
+}
+```
+
+A slice takes any action that works in a menu. The Git entries in *Code* type the command into VS Code's command list and leave
+Enter to you.
 
 ## Key groups
 
@@ -601,6 +645,10 @@ Decisions that shape the code, and why. New ones get added here.
 | **Animations run by time, and wait for the deck** (`KeyAnimator`) | A picture is only sent when the deck has taken the last ones, at most 15 a second. A slow deck shows fewer steps, but a page change never takes longer and nothing piles up. Presses count for the new page from the start. | A fixed number of steps, which would lag behind on a slow deck. |
 | **The app file isn't compressed** | Compressed it is 85 MB on disk instead of 215, but unpacks itself into memory at every start. Measured on Windows: 180 MB while running instead of 70 MB. | A smaller `Dockhand.exe`. |
 | **The load test runs the real app on a deck in memory** (`Dockhand loadtest`) | The same measurement works in CI and on any PC, without a deck and without touching the one that is there. It counts processor time rather than elapsed time, so other work on the machine changes little. | Timing single functions, which says nothing about a program that mostly waits. |
+| **The ring's mouse buttons come from a low-level hook on a thread of its own** (`RingWatcher`) | Windows has no other way to take a click before the program below gets it. It calls the hook for every mouse event of the PC, so the hook only sorts and hands the work on, and it exists only while a mouse button is set or the ring is open. Shortcuts use `RegisterHotKey` and need no hook. | A hook in the deck's thread, where a slow key would make the pointer stutter; a hook that is always there. |
+| **A held button that turns out to be a click is given back** (`RingPresses`) | The button is kept for 0.18 s. If you let go before that, Dockhand clicks for you, so the middle button still opens links in a new tab. | Giving up the button's normal job. |
+| **The direction chooses, not the distance** (`RingShape`, `RingChoice`) | A slice reaches as far as you like, so a quick flick is enough. A fan touches the ring's edge and stays open on the way to its outer entries. | Exact clicking on small targets. |
+| **The ring has settings of its own but no actions of its own** (`RingSettings`, `RingSlice`) | A slice is an action or menu as on a key, so everything new works on the ring at once, and programs are matched by the pages' rule. | A second list of commands just for the ring. |
 | **Double and long press are added per control, and only those controls wait** (`double`, `long`) | A press can't be told from the first half of a double press before the time is up, so waiting is the price of having one. Controls without extras never pay it, and *Run without waiting* turns it off where running both is fine. | Telling presses apart everywhere, which delays every key. |
 | **One state machine decides what a press was** (`PressSorter`) | It gets the time with every call and has no timers of its own, so every rule is tested without waiting, and actions don't look for double presses themselves (the timer used to). | A timer in each action. |
 | **A knob's release within 20 ms of its press is a bounce** (`KnobFilter`) | Otherwise a bouncing contact would end a long press as it starts. | Taking the first release. |

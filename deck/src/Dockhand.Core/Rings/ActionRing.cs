@@ -15,7 +15,7 @@ namespace Dockhand.Core.Rings;
 /// without ever taking the focus: "Save" goes to the program you were in. The mouse and keyboard come from the
 /// host, turns and presses from the deck.
 /// </summary>
-public sealed class ActionRing : IDisposable
+public sealed class ActionRing : IRingOpener, IDisposable
 {
     private const int FrameMs = 16;
     private const float FadeMs = 90;
