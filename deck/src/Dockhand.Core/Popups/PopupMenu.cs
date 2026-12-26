@@ -130,9 +130,26 @@ public sealed class NoPopupDisplay : IPopupDisplay
     public void Hide() { }
 }
 
+/// <summary>Where a picture's middle goes, in physical pixels, and the scale of the monitor there.</summary>
+public readonly record struct OverlayPlace(int X, int Y, float Scale);
+
+/// <summary>Something drawn over the screen, transparent where nothing is.</summary>
+public interface IOverlayPicture
+{
+    /// <summary>In logical pixels.</summary>
+    SKSize Size { get; }
+
+    float Opacity { get; }
+
+    /// <summary>null = at the bottom of the screen with the window in front.</summary>
+    OverlayPlace? Place { get; }
+
+    void Paint(SKCanvas canvas, float scale);
+}
+
 /// <summary>A picture of the popup with a transparent margin for its shadow, drawn at any scale.</summary>
 public sealed class PopupPicture(SKSize panel, bool round, float opacity, float timeLeft, bool confirmed, Action<KeyCanvas> content,
-    KeyStyle? style = null, SKColor? accent = null)
+    KeyStyle? style = null, SKColor? accent = null) : IOverlayPicture
 {
     /// <summary>Space around the panel.</summary>
     public const float Margin = 28;
@@ -146,9 +163,19 @@ public sealed class PopupPicture(SKSize panel, bool round, float opacity, float 
 
     public SKSize Size => new((panel.Width + 2 * Margin) * _zoom, (panel.Height + 2 * Margin) * _zoom);
     public float Opacity => opacity;
+    public OverlayPlace? Place => null;
 
     /// <summary>0–1: how much time is left before the popup closes by itself.</summary>
     public float TimeLeft => timeLeft;
+
+    /// <summary>The parts of a key's style that also fit a panel with sizes of its own.</summary>
+    internal static KeyStyle? OnPanel(KeyStyle? style) => style is null ? null : new KeyStyle
+    {
+        Preset = style.Preset, Font = style.Font, Background = style.Background,
+        // Grey text is hard to read on glass, so it becomes white with less opacity.
+        TextColor = style.TextColor ?? (style.Preset == KeyStyle.Glass ? "#ffffff" : null),
+        Adapt = style.Roles is not null, Roles = style.Roles is { } roles ? roles with { Brands = true, Keep = false } : null,
+    };
 
     public void Paint(SKCanvas canvas, float scale)
     {
@@ -156,13 +183,7 @@ public sealed class PopupPicture(SKSize panel, bool round, float opacity, float 
         canvas.Save();
         canvas.Scale(scale * _zoom);
         canvas.Translate(Margin, Margin);
-        // Grey text is hard to read on glass, so it becomes white with less opacity.
-        var keys = new KeyCanvas(canvas, style is null ? null : new KeyStyle
-        {
-            Preset = style.Preset, Font = style.Font, Background = style.Background,
-            TextColor = style.TextColor ?? (style.Preset == KeyStyle.Glass ? "#ffffff" : null),
-            Adapt = style.Roles is not null, Roles = style.Roles is { } roles ? roles with { Brands = true, Keep = false } : null,
-        });
+        var keys = new KeyCanvas(canvas, OnPanel(style));
         var main = keys.Role(Amber);
         var tint = keys.Role(accent ?? Amber);
         // A dark cartoon menu would swallow its outlines, so on a dark theme it stays bright.

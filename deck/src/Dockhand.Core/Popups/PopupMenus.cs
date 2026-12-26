@@ -68,6 +68,13 @@ public sealed class PopupMenus : IDisposable
         }
     }
 
+    /// <summary>Says on the screen why something started elsewhere failed.</summary>
+    internal void Tell(string message)
+    {
+        if (_display.IsAvailable)
+            Fail(message);
+    }
+
     public PopupMenuRegistration? Kind(string? show) =>
         _kinds.FirstOrDefault(k => string.Equals(k.Id, show, StringComparison.OrdinalIgnoreCase));
 

@@ -99,6 +99,10 @@ public sealed class Profile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VisualSettings? Visuals { get; set; }
 
+    /// <summary>The ring of actions at the mouse pointer. <see cref="ProfileJson.Parse"/> fills in the ready-made ones.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RingSettings? Ring { get; set; }
+
     public Dictionary<string, Page> Pages { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Menus by name. A slot opens one with its <see cref="Slot.Menu"/>.</summary>
@@ -470,6 +474,7 @@ public static class ProfileJson
             }
         }
         profile.AddReadyMadeMenus();
+        (profile.Ring ??= new RingSettings()).Complete();
         Themes.Migrate(profile);
         return profile;
     }

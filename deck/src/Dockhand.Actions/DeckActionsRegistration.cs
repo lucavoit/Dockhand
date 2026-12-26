@@ -49,6 +49,8 @@ public static class DeckActionsRegistration
 
         // Deck
         services.AddDeckAction<PageAction>("deck.page", "Go to page", "Deck", "Switch page, or go back from a folder.");
+        services.AddDeckAction<OpenRingAction>("deck.ring", "Open the ring", "Deck", "Shows a ring of actions at the mouse pointer. Turn any knob to choose and press it, or click.");
+        services.AddDeckAction<OnScreenDeckAction>("deck.screen", "On-screen deck", "Deck", "Shows or hides the deck on your screen.");
         services.AddDeckAction<BrightnessKnobAction>("deck.brightness", "Brightness", "Deck", "Turn to change brightness, press to turn the screen off.", ActionPlacement.Knob);
         services.AddDeckAction<MultiAction>("deck.multi", "Multi action", "Deck", "Runs several actions in order.");
         services.AddDeckAction<ToggleAction>("deck.toggle", "Toggle", "Deck", "Alternates between two actions.");

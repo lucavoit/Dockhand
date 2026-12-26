@@ -80,6 +80,12 @@ public abstract class DeckAction
     /// </summary>
     public virtual ActionFace? Face => null;
 
+    /// <summary>
+    /// What <see cref="Face"/> can't know: the state right now, e.g. "muted". Asked twice a second while the
+    /// ring is open, without the action being on a key, so it must be quick. Null = nothing to add.
+    /// </summary>
+    public virtual ActionNow? StateNow => null;
+
     /// <summary>Asks the runtime to draw this key again (only uploaded if the image changed).</summary>
     protected void Redraw() => Host?.Redraw();
 
@@ -104,6 +110,9 @@ public abstract class DeckAction
 
 /// <summary>How an action shows in a menu. <paramref name="Icon"/> draws at a centre and size.</summary>
 public sealed record ActionFace(string Label, SKColor Color, Action<KeyCanvas, float, float, float>? Icon = null);
+
+/// <summary>An action's state right now. A label or icon that is null stays as it is.</summary>
+public sealed record ActionNow(SKColor Color, string? Icon = null, string? Label = null);
 
 /// <summary>An action with typed settings, read from the <c>"settings"</c> object in profile.json.</summary>
 public abstract class DeckAction<TSettings> : DeckAction where TSettings : class, new()

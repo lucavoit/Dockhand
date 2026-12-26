@@ -3,6 +3,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Connect;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
+using Dockhand.Core.Rings;
 using Dockhand.Core.Runtime;
 using Dockhand.Core.Security;
 using Dockhand.Core.Services;
@@ -40,6 +41,8 @@ public static class DeckServiceCollectionExtensions
         services.TryAddSingleton<ServiceSupervisor>();
         services.TryAddSingleton<IPopupDisplay, NoPopupDisplay>();
         services.TryAddSingleton<PopupMenus>();
+        services.TryAddSingleton<IRingScreen, NoRingScreen>();
+        services.TryAddSingleton<ActionRing>();
         services.TryAddSingleton<DeckRuntime>();
         services.TryAddSingleton<IDeckController>(sp => sp.GetRequiredService<DeckRuntime>());
         services.TryAddSingleton<IDeckPages>(sp => sp.GetRequiredService<DeckRuntime>());
