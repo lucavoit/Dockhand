@@ -207,7 +207,7 @@ internal sealed partial class Inspector
         if (slot is { Menu: { } menu } && (slot.Action.Length == 0 || control.Type != ControlType.Knob))
             return (Icon(new ExtraPress { Menu = menu }), $"Opens {menu}", null);
         if (slot is not { Action.Length: > 0 })
-            return (null, slot is null ? "Choose an action" : "Nothing", null);
+            return (null, slot is null || _session.OnPad ? "Choose an action" : "Nothing", null);
         var name = ActionName(slot.Action);
         if (_session.CarouselOf(control) is { } carousel)
             return (_session.Catalog.Preview(new Slot { Action = slot.Action }, _session.DeckStyle, _session.Document.Profile, control.Index), name,
@@ -357,7 +357,9 @@ internal sealed partial class Inspector
         var hasLabel = fields.Any(f => f.Key == "label");
         if (carousel is null && (look.Count > 0 || !hasLabel || whole.Title is not null))
         {
-            var naming = Section(null);
+            // A Multi action is about its steps; how it looks comes from the usual face.
+            var naming = slot?.Action != "deck.multi" ? Section(null) : Folded("multi-look", "Label, color and icon", null,
+                look.Select(f => editor.Get(f.Key)?.ToString()).FirstOrDefault(v => v is { Length: > 0 }) is null ? "As usual" : "Your own");
             // A key that draws live values has no use for a name.
             if (whole.Title is not null || (!hasLabel && (slot is null || !_session.HasScreen(control))))
             {
@@ -536,10 +538,43 @@ internal sealed partial class Inspector
         }
         foreach (var action in CommonExtras.Select(_session.Catalog.Registry.Get).OfType<DeckActionRegistration>().Where(a => _session.WhyNotExtra(a.Id) is null))
             Tile(action.Id, action.DisplayName, Icon(new ExtraPress { Action = action.Id }), action.Description, () => _session.AssignExtra(control, row, action.Id));
+        var actions = new StackPanel { Spacing = 12, Children = { tiles, Note("The tiles under the deck have all actions. Click one there, or drag it here.") } };
+        var menus = new StackPanel { Name = "MenuPicker", Spacing = 2, IsVisible = false, Children = { new TextBlock { Text = "Open which menu?", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) } } };
+        void ShowMenus(bool show) => (actions.IsVisible, menus.IsVisible) = (!show, show);
+        // One tile for all menus: otherwise they outnumber the actions.
+        if (_session.Menus.Count > 0)
+            Tile("menu", "Open a menu\u2026", IconPainter.RenderPreviewPng(c =>
+            {
+                c.Surface();
+                c.Icon("list", KeyCanvas.Center, KeyCanvas.Center, 76, SkiaSharp.SKColor.Parse("#f59e0b"));
+            }), "Pick one of your menus", () => ShowMenus(true));
         foreach (var menu in _session.Menus)
-            Tile("menu_" + menu, menu, Icon(new ExtraPress { Menu = menu }), "Opens this menu", () => _session.SetExtraMenu(control, row, menu));
-        card.Children.Add(tiles);
-        card.Children.Add(Note("The tiles under the deck have all actions. Click one there, or drag it here."));
+        {
+            var pick = Ui.Button("", "ghost", "A press opens this menu");
+            pick.Name = "Pick_menu_" + menu;
+            pick.HorizontalAlignment = HorizontalAlignment.Stretch;
+            pick.HorizontalContentAlignment = HorizontalAlignment.Left;
+            pick.Padding = new Thickness(6, 5);
+            pick.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 10,
+                Children =
+                {
+                    new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), ClipToBounds = true, Child = new Image { Source = new Bitmap(new MemoryStream(Icon(new ExtraPress { Menu = menu }))) } },
+                    new TextBlock { Text = menu, VerticalAlignment = VerticalAlignment.Center },
+                },
+            };
+            Avalonia.Automation.AutomationProperties.SetName(pick, menu);
+            pick.Click += (_, _) => _session.SetExtraMenu(control, row, menu);
+            menus.Children.Add(pick);
+        }
+        var back = Ui.Button("Back to the actions", "ghost");
+        back.Name = "BackToActions";
+        back.Margin = new Thickness(-4, 4, 0, 0);
+        back.Click += (_, _) => ShowMenus(false);
+        menus.Children.Add(back);
+        card.Children.Add(actions);
+        card.Children.Add(menus);
     }
 
     /// <summary>Timing of double and long presses, and what the deck shows of them.</summary>

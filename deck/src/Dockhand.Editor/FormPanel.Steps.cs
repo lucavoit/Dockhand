@@ -280,14 +280,15 @@ internal abstract partial class FormPanel
             var form = new StackPanel { Spacing = 14, Name = "StepForm" };
             var fields = _session.Catalog.Fields(slot.Action);
             var own = new SettingsEditor(fields, slot.Settings);
-            foreach (var f in fields.Where(f => !f.IsLook).OrderBy(f => f.Advanced))
-                form.Children.Add(FieldEditor(own, f, values =>
-                {
-                    var steps = Read();
-                    steps[index]["settings"] = values is { } v ? JsonNode.Parse(v.GetRawText()) : null;
-                    Write(steps);
-                    head.Content = StepView(new Slot { Action = slot.Action, Settings = values }, several ? index + 1 : null);
-                }));
+            Avalonia.Controls.Control Editor(SettingField f) => FieldEditor(own, f, values =>
+            {
+                var steps = Read();
+                steps[index]["settings"] = values is { } v ? JsonNode.Parse(v.GetRawText()) : null;
+                Write(steps);
+                head.Content = StepView(new Slot { Action = slot.Action, Settings = values }, several ? index + 1 : null);
+            });
+            foreach (var f in fields.Where(f => !f.IsLook && !f.Advanced))
+                form.Children.Add(Editor(f));
             if (several && index < count - 1)
             {
                 var now = (int?)Read()[index]["delayMs"] ?? 0;
@@ -303,6 +304,7 @@ internal abstract partial class FormPanel
                 };
                 form.Children.Add(Field("Before the next action", wait, null));
             }
+            AddRare(form, "step-more", [.. fields.Where(f => !f.IsLook && f.Advanced)], Editor);
             if (form.Children.Count == 0)
                 form.Children.Add(new TextBlock { Text = "Nothing to set up here.", Foreground = Ui.Dim, FontSize = 12 });
             return new Border { Child = form, Padding = new Thickness(10, 12), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(10), Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1) };

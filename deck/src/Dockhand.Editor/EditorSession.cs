@@ -127,7 +127,7 @@ public sealed partial class EditorSession : IDisposable
         if (OnSaver && !HasScreen(control))
             return;
         LeaveDeckStyle();
-        EditingMenu = null;
+        (EditingMenu, Recording) = (null, -1);
         if (control != Selected)
             (_row, ChoosingExtra) = (ControlRow.Press, false);
         Selected = control;
@@ -139,7 +139,7 @@ public sealed partial class EditorSession : IDisposable
         if (!Document.Profile.Pages.ContainsKey(page))
             return;
         LeaveSaver();
-        Page = page;
+        (Page, Recording) = (page, -1);
         if (OnPad)
             Selected = Selected.Type == ControlType.Knob && Selected.Index < PadShape!.Knobs ? Selected : Control.Key(0);
         else if (Live)
@@ -381,7 +381,7 @@ public sealed partial class EditorSession : IDisposable
             return;
         LeaveDeckStyle();
         if (!string.Equals(EditingMenu, name, StringComparison.OrdinalIgnoreCase))
-            FillingFan = -1;
+            (FillingFan, OpenFan) = (-1, -1);
         EditingMenu = Menus.First(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
         Changed?.Invoke();
     }

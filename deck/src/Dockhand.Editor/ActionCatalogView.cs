@@ -96,6 +96,7 @@ public sealed class ActionCatalogView : IDisposable
         .Select(f => f.Key switch
         {
             "textSize" => f with { Label = "Size", Description = "The size of the whole menu in percent. 100 is normal." },
+            "preset" => f with { Label = "Style" }, // "Look" is the part of the page it stands in
             "background" => f with { Description = "The background of the menu." },
             _ => f,
         })];

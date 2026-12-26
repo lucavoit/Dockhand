@@ -16,7 +16,7 @@ namespace Dockhand.Editor;
 internal sealed partial class Inspector
 {
     private static readonly (string Mode, string Label)[] IndicatorModes =
-        [(GroupLayouts.Off, "None"), (GroupLayouts.IconOnly, "Icon"), (GroupLayouts.TextOnly, "Text"), (GroupLayouts.Both, "Icon and text")];
+        [(GroupLayouts.Off, "No"), (GroupLayouts.IconOnly, "Icon"), (GroupLayouts.TextOnly, "Text"), (GroupLayouts.Both, "Both")];
 
     private void BuildGroup(DeckControl control)
     {
@@ -55,6 +55,16 @@ internal sealed partial class Inspector
             }
             if (field.Key is "gap" or "plain")
                 continue; // below, with what few people change
+            if (field.Key == "indicator")
+            {
+                card.Children.Add(Field(field.Label, Choice("Signs", IndicatorModes, group.Indicator, mode => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    editor.Set("indicator", mode);
+                    Save(editor.ToElement());
+                    Rebuild(); // what depends on it comes or goes
+                })), null));
+                continue;
+            }
             card.Children.Add(FieldEditor(editor, field, Save));
         }
         void Save(JsonElement? v) => _session.SetPictureOptions(group, open, v);
@@ -66,16 +76,16 @@ internal sealed partial class Inspector
                 BuildGroupTurning(card, control, group, pictures);
             else
                 BuildAddPicture(card, group, pictures.Count);
-            card.Children.Add(Ui.Label("All keys of the group"));
         }
 
+        var more = Folded("group", "More about this group");
         if (_session.SelectedSlot is { } slot && (slot.Action.Length > 0 || slot.Menu is not null))
         {
-            var items = new List<string> { $"Same as the group ({Label(group.Indicator)})" };
+            var items = new List<string> { $"As the group ({Label(group.Indicator)})" };
             items.AddRange(IndicatorModes.Select(m => m.Label));
             var combo = new ComboBox
             {
-                ItemsSource = items,
+                Name = "KeySign", ItemsSource = items,
                 SelectedIndex = slot.Indicator is null ? 0 : 1 + Array.FindIndex(IndicatorModes, m => m.Mode == slot.Indicator),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
@@ -84,10 +94,8 @@ internal sealed partial class Inspector
                 if (!_building)
                     _session.SetIndicator(control, combo.SelectedIndex <= 0 ? null : IndicatorModes[combo.SelectedIndex - 1].Mode);
             };
-            card.Children.Add(Field("Sign on the selected key", combo, null));
+            more.Children.Add(Field($"What {Heading(control).ToLowerInvariant()} shows", combo, "Only for this key."));
         }
-
-        var more = Folded("group", "More about this group");
         foreach (var field in fields.Where(f => f.Key is "plain" or "gap"))
             more.Children.Add(FieldEditor(editor, field, Save));
 
