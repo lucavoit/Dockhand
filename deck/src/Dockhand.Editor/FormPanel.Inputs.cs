@@ -247,7 +247,7 @@ internal abstract partial class FormPanel
     private Grid PathInput(SettingField field, string current, Action<string?> apply)
     {
         var folder = field.Format == SettingFormat.Folder;
-        var box = new TextBox { Text = current, Name = "Field_" + field.Key, PlaceholderText = folder ? "No folder" : null };
+        var box = new TextBox { Text = current, Name = "Field_" + field.Key, PlaceholderText = field.Example ?? (folder ? "No folder" : null) };
         box.TextChanged += (_, _) => apply(box.Text);
         var choose = Ui.Button(folder ? "Choose folder\u2026" : "Choose\u2026", "ghost");
         choose.Name = "Choose_" + field.Key;

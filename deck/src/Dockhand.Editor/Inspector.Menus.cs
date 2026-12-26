@@ -119,7 +119,7 @@ internal sealed partial class Inspector
         if (!ring)
         {
             var reads = menu.Show == DeckMenu.Glance; // nothing to choose
-            var turning = Section(reads ? "Turning and closing" : "Turning and choosing");
+            var turning = Folded("menu-turning", reads ? "Turning and closing" : "Turning and choosing");
             turning.Children.Add(Dropdown("Turned with", "MenuKnob", new[] { 1, 0, 2 }.Append(menu.Knob).Distinct().Select(k => (k, Heading(DeckControl.Knob(k)))), menu.Knob,
                 knob => _session.ChangeMenu(name, m => m with { Knob = knob }), reads ? "Turning goes from card to card, pressing it closes the menu. It does its normal job again when the menu is closed." : "Turning moves, pressing it chooses. It does its normal job again when the menu is closed."));
             turning.Children.Add(Dropdown("Closes after", "MenuSeconds",

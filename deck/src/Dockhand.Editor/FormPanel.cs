@@ -99,6 +99,15 @@ internal abstract partial class FormPanel : UserControl
             case SettingKind.Text when field.Format is SettingFormat.Folder or SettingFormat.File:
                 input = PathInput(field, editor.GetText(field), Apply);
                 break;
+            case SettingKind.Text when field.Format == SettingFormat.Program:
+                input = ProgramInput(field, editor.GetText(field), Apply);
+                break;
+            case SettingKind.Text when field.Format == SettingFormat.Secret:
+                input = SecretInput(field, editor.GetText(field), Apply);
+                break;
+            case SettingKind.Json when field.Format == SettingFormat.Steps:
+                input = StepsInput(editor, field, commit);
+                break;
             case SettingKind.Toggle:
                 var toggle = new ToggleSwitch { IsChecked = editor.GetBool(field), OnContent = "On", OffContent = "Off" };
                 toggle.IsCheckedChanged += (_, _) =>
@@ -118,7 +127,7 @@ internal abstract partial class FormPanel : UserControl
                     Dockhand.Actions.Departures.RouteSettings.SourceNames => _session.Catalog.DepartureSources,
                     Dockhand.Actions.ShareNot.WorkflowSettings.ShareNotWorkflows => _session.Catalog.ShareNotWorkflows,
                     _ => [c],
-                }).Distinct().ToList();
+                }).Where(c => c.Length > 0).Distinct().ToList();
                 var current = editor.GetText(field);
                 if (current.Length > 0 && !choices.Contains(current))
                     choices.Insert(0, current);
@@ -132,37 +141,18 @@ internal abstract partial class FormPanel : UserControl
                     SelectedItem = current.Length > 0 ? current : field.Default is null ? Default : null,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                 };
-                if (field.Choices.Contains(ChoicesAttribute.Fonts))
-                    combo.ItemTemplate = new FuncDataTemplate<string>((name, _) => new TextBlock
-                    {
-                        Text = name,
-                        FontFamily = name is null or Default ? FontFamily.Default : new FontFamily(name),
-                    });
+                var fonts = field.Choices.Contains(ChoicesAttribute.Fonts);
+                combo.ItemTemplate = new FuncDataTemplate<string>((value, _) => new TextBlock
+                {
+                    Text = value is Default ? field.Names.GetValueOrDefault("", Default) : field.NameOf(value ?? ""),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    FontFamily = !fonts || value is null or Default ? FontFamily.Default : new FontFamily(value),
+                });
                 combo.SelectionChanged += (_, _) => Apply(combo.SelectedItem as string is Default ? "" : combo.SelectedItem as string);
                 input = combo;
                 break;
             case SettingKind.Color:
-                var box = new TextBox { Text = editor.GetText(field), PlaceholderText = "#rrggbb", Width = 92, HorizontalAlignment = HorizontalAlignment.Left };
-                var swatch = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), BorderBrush = Brush.Parse("#334059"), BorderThickness = new Thickness(1) };
-                void Paint() => swatch.Background = Color.TryParse(box.Text, out var c) ? new SolidColorBrush(c) : Brushes.Transparent;
-                Paint();
-                box.TextChanged += (_, _) => { Paint(); Apply(box.Text); };
-                var row = new WrapPanel { ItemSpacing = 7, LineSpacing = 7 };
-                row.Children.Add(swatch);
-                row.Children.Add(box);
-                foreach (var (hex, name) in Swatches)
-                {
-                    var preset = new Border
-                    {
-                        Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = Brush.Parse(hex),
-                        BorderBrush = Brush.Parse("#33FFFFFF"), BorderThickness = new Thickness(1),
-                        VerticalAlignment = VerticalAlignment.Center, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
-                    };
-                    ToolTip.SetTip(preset, name);
-                    preset.PointerReleased += (_, _) => box.Text = hex;
-                    row.Children.Add(preset);
-                }
-                input = row;
+                input = ColorInput(field, editor.GetText(field), Apply);
                 break;
             case SettingKind.Options when _session.Catalog.Options(field) is { } source:
                 input = OptionsPicker(editor, field, source, commit);
@@ -171,7 +161,7 @@ internal abstract partial class FormPanel : UserControl
                 input = SearchInput(editor, field, finder, commit);
                 break;
             case SettingKind.Icon:
-                input = IconPicker(editor.GetText(field), Apply);
+                input = IconPicker(editor.GetText(field), Apply, field.Key == "icon" ? "Usual icon" : field.Key.EndsWith("mage", StringComparison.Ordinal) ? "No picture" : "No icon");
                 break;
             case SettingKind.Multiline:
             case SettingKind.List:
@@ -182,26 +172,45 @@ internal abstract partial class FormPanel : UserControl
                     AcceptsReturn = true,
                     TextWrapping = field.Kind == SettingKind.Json ? TextWrapping.NoWrap : TextWrapping.Wrap,
                     MinHeight = field.Kind == SettingKind.Json ? 110 : 64,
-                    PlaceholderText = field.Kind == SettingKind.List ? "One per line" : null,
+                    PlaceholderText = field.Example ?? (field.Kind == SettingKind.List ? "One per line" : null),
                     FontFamily = field.Kind == SettingKind.Json ? new FontFamily("Cascadia Mono, Consolas, monospace") : FontFamily.Default,
                 };
                 multi.TextChanged += (_, _) => Apply(multi.Text);
                 input = multi;
                 break;
             default:
-                var text = new TextBox { Text = editor.GetText(field), PlaceholderText = field.Default is null ? null : "" };
+                var text = new TextBox { Text = editor.GetText(field), PlaceholderText = field.Example, Name = "Field_" + field.Key };
                 if (field.Kind is SettingKind.Integer or SettingKind.Number)
                 {
-                    text.Width = 120;
+                    text.Width = field.Unit is null ? 120 : 84;
                     text.HorizontalAlignment = HorizontalAlignment.Left;
                 }
                 text.TextChanged += (_, _) => Apply(text.Text);
-                input = text;
+                input = field.Unit is null ? text : new StackPanel
+                {
+                    Name = "Number_" + field.Key, Orientation = Orientation.Horizontal, Spacing = 9,
+                    Children = { text, new TextBlock { Text = field.Unit, Foreground = Ui.Dim, VerticalAlignment = VerticalAlignment.Center } },
+                };
+                Avalonia.Automation.AutomationProperties.SetName(text, field.Unit is null ? field.Label : $"{field.Label}, {field.Unit}");
                 break;
         }
         input.Name ??= "Field_" + field.Key;
         var stack = (StackPanel)Field(field.Label, input, field.Description);
         stack.Children.Add(error);
+        TextBlock? missing = null;
+        if (field.Missing is not null)
+        {
+            missing = new TextBlock { Text = field.Missing, Foreground = Ui.Amber, FontSize = 12, TextWrapping = TextWrapping.Wrap, Name = "Missing_" + field.Key };
+            stack.Children.Add(missing);
+        }
+        void Look()
+        {
+            stack.IsVisible = editor.Shows(field);
+            if (missing is not null)
+                missing.IsVisible = editor.GetText(field).Trim() is "" or "[]";
+        }
+        Look();
+        editor.Changed += Look;
         return stack;
     }
 
@@ -357,7 +366,7 @@ internal abstract partial class FormPanel : UserControl
     /// The icon field: a preview, the current name or file, and a flyout to search the built-in
     /// icons or pick an image file.
     /// </summary>
-    private Avalonia.Controls.Control IconPicker(string current, Action<string?> apply)
+    private Avalonia.Controls.Control IconPicker(string current, Action<string?> apply, string nothing)
     {
         var preview = new Border
         {
@@ -368,7 +377,7 @@ internal abstract partial class FormPanel : UserControl
         void Show(string value)
         {
             preview.Child = IconView(value, 26);
-            caption.Text = value.Length == 0 ? "No icon" : IconLibrary.Find(value) is { } e ? e.Title : System.IO.Path.GetFileName(value);
+            caption.Text = value.Length == 0 ? nothing : IconLibrary.Find(value) is { } e ? e.Title : System.IO.Path.GetFileName(value);
             ToolTip.SetTip(caption, value.Length == 0 ? null : value);
         }
         Show(current);
@@ -426,7 +435,7 @@ internal abstract partial class FormPanel : UserControl
                 flyout.Hide();
             }
         };
-        var none = Ui.Button("No icon", "ghost");
+        var none = Ui.Button(nothing, "ghost");
         none.Click += (_, _) => { Show(""); apply(""); flyout.Hide(); };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         actions.Children.Add(file);
@@ -485,8 +494,28 @@ internal abstract partial class FormPanel : UserControl
     protected static Avalonia.Controls.Control Field(string label, Avalonia.Controls.Control input, string? help)
     {
         var stack = new StackPanel { Spacing = 5 };
-        stack.Children.Add(new TextBlock { Text = label, FontWeight = FontWeight.Medium, FontSize = 13, Foreground = Ui.Text });
-        stack.Children.Add(input);
+        var name = new TextBlock { Text = label, FontWeight = FontWeight.Medium, FontSize = 13, Foreground = Ui.Text };
+        if (string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(input)))
+            Avalonia.Automation.AutomationProperties.SetName(input, label);
+        if (input is ToggleSwitch toggle)
+        {
+            // On one line: the switch itself says whether it is on.
+            (toggle.OnContent, toggle.OffContent) = (null, null);
+            toggle.MinWidth = 0;
+            toggle.Margin = new Thickness(8, -6, -4, -6);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            name.TextWrapping = TextWrapping.Wrap;
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            Grid.SetColumn(toggle, 1);
+            line.Children.Add(name);
+            line.Children.Add(toggle);
+            stack.Children.Add(line);
+        }
+        else
+        {
+            stack.Children.Add(name);
+            stack.Children.Add(input);
+        }
         if (!string.IsNullOrWhiteSpace(help))
             stack.Children.Add(new TextBlock { Text = help, Foreground = MainWindow.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap });
         return stack;

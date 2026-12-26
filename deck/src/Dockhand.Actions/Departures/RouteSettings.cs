@@ -27,23 +27,29 @@ public class RouteSettings
 
     [DisplayName("Data source")]
     [Description("Where timetables and live times come from.")]
+    [Advanced]
     [Choices(SourceNames)]
     public string Source { get; set; } = "Transitous";
 
     [SearchFrom(typeof(StopSearch))]
+    [Needed("Pick where you start and where you go.")]
     public Stop? From { get; set; }
 
-    [DisplayName("Walk to \u201CFrom\u201D")]
-    [Description("In minutes. What you can't reach any more is left out.")]
+    [DisplayName("Your walk there")]
+    [Unit("minutes")]
+    [Description("Departures you can't reach any more are left out.")]
     public int FromWalk { get; set; }
 
     [DisplayName("Also from")]
     [Description("A second stop near you, e.g. the bus stop next to the station.")]
+    [Advanced]
     [SearchFrom(typeof(StopSearch))]
     public Stop? AlsoFrom { get; set; }
 
-    [DisplayName("Walk to \u201CAlso from\u201D")]
-    [Description("In minutes.")]
+    [DisplayName("Your walk to that one")]
+    [Unit("minutes")]
+    [Advanced]
+    [ShowWhen(nameof(AlsoFrom), "!")]
     public int AlsoFromWalk { get; set; }
 
     [SearchFrom(typeof(StopSearch))]
@@ -51,18 +57,21 @@ public class RouteSettings
 
     [DisplayName("Also to")]
     [Description("A second stop that is as good.")]
+    [Advanced]
     [SearchFrom(typeof(StopSearch))]
     public Stop? AlsoTo { get; set; }
 
-    [DisplayName("Way back from")]
+    [DisplayName("Show the way back")]
     [Description("From this time until midnight it shows the other direction.")]
-    [Choices(Never, "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00")]
+    [Choices(Never + "|Never", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00")]
     public string BackFrom { get; set; } = Never;
 
-    [DisplayName("Walk on the way back")]
-    [Description("In minutes, to the stops under \u201CTo\u201D.")]
+    [DisplayName("Your walk on the way back")]
+    [Unit("minutes")]
+    [ShowWhen(nameof(BackFrom), "!" + Never)]
     public int BackWalk { get; set; }
 
+    [Advanced]
     [Choices("trains and buses", "only trains", "only buses and trams")]
     public string Show { get; set; } = "trains and buses";
 

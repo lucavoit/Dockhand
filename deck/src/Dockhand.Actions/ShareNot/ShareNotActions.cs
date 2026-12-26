@@ -51,7 +51,7 @@ public static class CaptureTools
 
 public sealed class LatestCaptureSettings
 {
-    [Description("Show when it was taken.")]
+    [DisplayName("Show when it was taken")]
     public bool ShowTime { get; set; } = true;
 }
 
@@ -116,8 +116,8 @@ public sealed class LatestCaptureAction(ShareNotClient client) : DeckAction<Late
 
 public sealed class UseCaptureSettings : LabelSettings
 {
-    [Description("pin and readText need a picture. edit opens a video in the trimmer.")]
-    [Choices("edit", "copy", "pin", "readText", "folder")]
+    [DisplayName("What it does")]
+    [Choices("edit|Edit", "copy|Copy", "pin|Pin on top (pictures)", "readText|Read its text (pictures)", "folder|Show in folder")]
     public string Do { get; set; } = "edit";
 }
 
@@ -151,8 +151,9 @@ public sealed class ReadTextAction(ShareNotClient client) : LabelledAction<Label
 
 public sealed class WorkflowSettings : LabelSettings
 {
-    [Description("Workflows show up here once you give them a description in ShareNot's hotkey settings. After renaming one there, pick it again.")]
-    [Choices(ShareNotWorkflows)]
+    [Description("Workflows show up here once you give them a description in ShareNot's shortcut settings. After renaming one there, pick it again.")]
+    [Choices("|Pick one", ShareNotWorkflows)]
+    [Needed("Pick a workflow. Until then, a press does nothing.")]
     public string? Workflow { get; set; }
 
     /// <summary>Stands for the names in ShareNot's settings.</summary>

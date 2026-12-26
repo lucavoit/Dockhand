@@ -37,7 +37,7 @@ public class CatalogTests
         Assert.Contains("ring", fields["style"].Choices);
         Assert.Equal("bar", fields["style"].Default?.GetString());
         Assert.Equal(SettingKind.Number, fields["claudeLimit"].Kind);
-        Assert.Equal("Claude limit", fields["claudeLimit"].Label);
+        Assert.Equal("Full at", fields["claudeLimit"].Label);
 
         var hotkey = SettingsSchema.For(typeof(HotkeyAction));
         Assert.Equal("label", hotkey[0].Key); // base class fields first

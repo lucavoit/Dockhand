@@ -56,7 +56,10 @@ public sealed class ChoicesAttribute(params string[] values) : Attribute
 
     /// <summary>Stands for the font families installed on this PC.</summary>
     public const string Fonts = "@fonts";
-    public IReadOnlyList<string> Values { get; } = values;
+    public IReadOnlyList<string> Values { get; } = [.. values.Select(v => v.Split('|')[0])];
+
+    /// <summary>What the editor calls the values that were given as "value|Name". The name of "" stands for picking nothing.</summary>
+    public IReadOnlyDictionary<string, string> Names { get; } = values.Where(v => v.Contains('|')).ToDictionary(v => v.Split('|')[0], v => v.Split('|')[1]);
 }
 
 /// <summary>Marks a string setting as a #rrggbb colour.</summary>
@@ -70,6 +73,38 @@ public sealed class IconAttribute : Attribute;
 /// <summary>Marks a string setting as multi-line text.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class MultilineAttribute : Attribute;
+
+/// <summary>
+/// Shows a setting only while another one has one of these values. "!" in front means any other value; "!" alone
+/// means that it is filled in at all.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class ShowWhenAttribute(string setting, params string[] values) : Attribute
+{
+    public string Setting { get; } = setting;
+    public IReadOnlyList<string> Values { get; } = values;
+}
+
+/// <summary>Without this setting the action does nothing. The editor says so with <paramref name="missing"/> until it is filled in.</summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class NeededAttribute(string missing) : Attribute
+{
+    public string Missing { get; } = missing;
+}
+
+/// <summary>What a number counts, e.g. "minutes". It stands behind the box.</summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class UnitAttribute(string unit) : Attribute
+{
+    public string Unit { get; } = unit;
+}
+
+/// <summary>Shown in the empty field.</summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class ExampleAttribute(string text) : Attribute
+{
+    public string Text { get; } = text;
+}
 
 /// <summary>A setting few people need: the editor folds it away under "More options".</summary>
 [AttributeUsage(AttributeTargets.Property)]
@@ -85,6 +120,15 @@ public sealed class FormatAttribute(SettingFormat format) : Attribute
 public enum SettingFormat
 {
     Plain,
+
+    /// <summary>A program, by the name of its process: typed, or picked from those that are open.</summary>
+    Program,
+
+    /// <summary>The name of a password in the PC's own store, with a field to save it there.</summary>
+    Secret,
+
+    /// <summary>One action with its settings, or a list of them that run one after the other.</summary>
+    Steps,
 
     /// <summary>A shortcut such as Ctrl+Shift+M, or a list of them: recorded by pressing the keys.</summary>
     Shortcut,
@@ -112,6 +156,35 @@ public sealed record SettingField(
 {
     /// <summary>True for the settings that only change how a key looks: label, color and icon.</summary>
     public bool IsLook => Key is "label" or "color" or "icon";
+
+    /// <summary>What the values are called, as far as they have names.</summary>
+    public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The setting this one depends on, by its key, and the values it shows for.</summary>
+    public (string Key, IReadOnlyList<string> Values)? When { get; init; }
+
+    public string? Missing { get; init; }
+    public string? Unit { get; init; }
+    public string? Example { get; init; }
+
+    /// <summary>The name of a value: its own, or the value written as words ("rightClick" is "Right click").</summary>
+    public string NameOf(string value)
+    {
+        if (Names.TryGetValue(value, out var name))
+            return name;
+        if (value.Length == 0 || !Choices.Contains(value))
+            return value; // from the profile or this PC, such as a page or a font
+        var words = SettingsSchema.Humanize(value);
+        return char.ToUpperInvariant(words[0]) + words[1..];
+    }
+
+    /// <summary>True while a setting whose value is <paramref name="other"/> lets this one show.</summary>
+    public bool ShowsFor(string other) => When is not { } when || when.Values.Any(v => v switch
+    {
+        "!" => other.Length > 0,
+        ['!', ..] => other != v[1..],
+        _ => other == v,
+    });
 }
 
 /// <summary>Reads the settings class of an action into fields, so the editor needs no per-action code.</summary>
@@ -159,7 +232,14 @@ public static class SettingsSchema
                     def,
                     p.GetCustomAttribute<OptionsFromAttribute>()?.Source ?? p.GetCustomAttribute<SearchFromAttribute>()?.Source,
                     p.GetCustomAttribute<AdvancedAttribute>() is not null,
-                    p.GetCustomAttribute<FormatAttribute>()?.Format ?? SettingFormat.Plain));
+                    p.GetCustomAttribute<FormatAttribute>()?.Format ?? SettingFormat.Plain)
+                {
+                    Names = p.GetCustomAttribute<ChoicesAttribute>()?.Names ?? new Dictionary<string, string>(),
+                    When = p.GetCustomAttribute<ShowWhenAttribute>() is { } when ? (ProfileJson.Options.PropertyNamingPolicy?.ConvertName(when.Setting) ?? when.Setting, when.Values) : null,
+                    Missing = p.GetCustomAttribute<NeededAttribute>()?.Missing,
+                    Unit = p.GetCustomAttribute<UnitAttribute>()?.Unit,
+                    Example = p.GetCustomAttribute<ExampleAttribute>()?.Text,
+                });
             }
         }
         return fields;

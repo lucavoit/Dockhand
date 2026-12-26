@@ -243,14 +243,16 @@ internal sealed partial class Inspector
     }
 
     /// <summary>The setting that tells two uses of an action apart, e.g. the shortcut or the page.</summary>
-    private static string? Detail(string action, System.Text.Json.JsonElement? settings)
+    private string? Detail(string action, System.Text.Json.JsonElement? settings)
     {
         if (settings is not { ValueKind: System.Text.Json.JsonValueKind.Object } s || action == "system.password")
             return null;
         if (s.TryGetProperty("keys", out var keys) && keys.ValueKind == System.Text.Json.JsonValueKind.Array)
             return string.Join(", ", keys.EnumerateArray().Select(k => k.ToString()));
+        var fields = _session.Catalog.Fields(action);
         return new[] { "label", "page", "path", "key" }
-            .Select(k => s.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null)
+            .Select(k => s.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String && v.GetString() is { } value
+                ? fields.FirstOrDefault(f => f.Key == k)?.NameOf(value) ?? value : null)
             .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
     }
 
@@ -356,7 +358,8 @@ internal sealed partial class Inspector
         if (carousel is null && (look.Count > 0 || !hasLabel || whole.Title is not null))
         {
             var naming = Section(null);
-            if (!hasLabel || whole.Title is not null)
+            // A key that draws live values has no use for a name.
+            if (whole.Title is not null || (!hasLabel && (slot is null || !_session.HasScreen(control))))
             {
                 var title = new TextBox { Text = whole.Title ?? "", PlaceholderText = slot is null ? whole.Menu : "Optional", Name = "SlotTitle" };
                 title.TextChanged += (_, _) => { if (!_building) _session.SetTitle(control, title.Text); };
@@ -561,13 +564,13 @@ internal sealed partial class Inspector
         Slide("Hold for a long press", "LongMs", PressSettings.MinLongMs, PressSettings.MaxLongMs, p => p.LongHold, (p, ms) => p with { LongMs = ms });
         void Switch(string label, string name, Func<PressSettings, bool> get, Func<PressSettings, bool, PressSettings> set)
         {
-            var toggle = new ToggleSwitch { Name = name, IsChecked = get(_session.Presses), OnContent = label, OffContent = label };
+            var toggle = new ToggleSwitch { Name = name, IsChecked = get(_session.Presses) };
             toggle.IsCheckedChanged += (_, _) =>
             {
                 if (!_building)
                     _session.SetPresses(set(_session.Presses, toggle.IsChecked == true));
             };
-            card.Children.Add(toggle);
+            card.Children.Add(Field(label, toggle, null));
         }
         Switch("Mark keys that have more presses", "PressMarks", p => p.Marks, (p, on) => p with { Marks = on });
         Switch("Fill a frame while you hold a key", "PressProgress", p => p.Progress, (p, on) => p with { Progress = on });

@@ -149,7 +149,7 @@ public sealed class TogglPickerTests : IDisposable
             Assert.Equal("Website", Settings().GetProperty("projectName").GetString());
             Assert.Equal("#2da608", Settings().GetProperty("projectColor").GetString());
             Assert.Equal("Mine", Settings().GetProperty("label").GetString());
-            Assert.Contains(window.GetLogicalDescendants().OfType<TextBox>(), t => t.Text == "#2da608");
+            Assert.EndsWith("#2da608", Avalonia.Automation.AutomationProperties.GetName(window.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "PickColor_projectColor")));
             Shot("editor-toggl.png");
 
             Picker().SelectedItem = Items()[0];

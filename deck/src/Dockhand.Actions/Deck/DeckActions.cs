@@ -9,8 +9,8 @@ namespace Dockhand.Actions.Deck;
 public sealed class PageSettings : LabelSettings
 {
     /// <summary>A page name, or "next", "previous", "home", "back".</summary>
-    [Description("A page name, or \"next\", \"previous\", \"home\" (the home page), \"back\" (the page before this one).")]
-    [Choices(ChoicesAttribute.Pages, "next", "previous", "home", "back")]
+    [DisplayName("Goes to")]
+    [Choices("next|The next page", "previous|The previous page", "home|The home page", "back|Where you were before", ChoicesAttribute.Pages)]
     public string Page { get; set; } = "next";
 }
 
@@ -55,7 +55,9 @@ public sealed class PageAction(IDeckPages? pages = null) : LabelledAction<PageSe
 
 public sealed class BrightnessSettings
 {
-    [Description("Brightness change per knob tick, in percent.")]
+    [DisplayName("Speed")]
+    [Description("How much one click of the knob changes.")]
+    [Choices("2|2 %, fine", "5|5 %", "10|10 %, fast")]
     public int Step { get; set; } = 5;
 }
 
@@ -80,6 +82,9 @@ public sealed class BrightnessKnobAction : DeckAction<BrightnessSettings>
 
 public sealed class MultiSettings : LabelSettings
 {
+    [DisplayName("Runs these, from top to bottom")]
+    [Format(SettingFormat.Steps)]
+    [Needed("Add the first action. Until then, a press does nothing.")]
     public List<MultiStep> Steps { get; set; } = [];
 }
 
@@ -113,16 +118,25 @@ public sealed class MultiAction : LabelledAction<MultiSettings>
 
 public sealed class ToggleSettings : LabelSettings
 {
+    [DisplayName("First press")]
+    [Format(SettingFormat.Steps)]
     public MultiStep On { get; set; } = new();
+    [DisplayName("Second press")]
+    [Format(SettingFormat.Steps)]
     public MultiStep Off { get; set; } = new();
+    [DisplayName("Text while on")]
     public string OnLabel { get; set; } = "On";
+    [DisplayName("Text while off")]
     public string OffLabel { get; set; } = "Off";
 
-    [Description("Icon while on. With icons, the key shows the icon instead of an On/Off badge.")]
+    [DisplayName("Icon while on")]
+    [Description("With icons, the key shows them instead of an On/Off badge.")]
+    [Advanced]
     [Icon]
     public string? OnIcon { get; set; }
 
-    [Description("Icon while off.")]
+    [DisplayName("Icon while off")]
+    [Advanced]
     [Icon]
     public string? OffIcon { get; set; }
 }

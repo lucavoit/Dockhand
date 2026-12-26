@@ -25,7 +25,7 @@ public static class DeckActionsRegistration
     public static IServiceCollection AddBuiltInActions(this IServiceCollection services)
     {
         // System
-        services.AddDeckAction<HotkeyAction>("system.hotkey", "Hotkey", "System", "Presses a shortcut in the window in front.");
+        services.AddDeckAction<HotkeyAction>("system.hotkey", "Keyboard shortcut", "System", "Presses a shortcut in the window in front.");
         services.AddDeckAction<TypeTextAction>("system.text", "Type text", "System", "Types a text for you.");
         services.AddDeckAction<LaunchAction>("system.launch", "Open app or file", "System", "Opens a program, document or folder.");
         services.AddDeckAction<WebsiteAction>("system.url", "Open website", "System", "Opens a page in your browser.");
@@ -35,12 +35,12 @@ public static class DeckActionsRegistration
         services.AddDeckAction<ScriptAction>("system.script", "PowerShell script", "System", "Runs a script and shows whether it worked.");
         services.AddDeckAction<MouseAction>("mouse.event", "Mouse", "System", "Clicks, scrolls or moves the pointer.");
         services.AddDeckAction<MediaKeyAction>("media.key", "Media key", "Media", "Play/pause, next, previous, mute, volume.");
-        services.AddDeckAction<AudioMuteAction>("audio.mute", "Mute toggle", "Media", "Mutes speakers or microphone and shows whether they are muted.");
+        services.AddDeckAction<AudioMuteAction>("audio.mute", "Mute", "Media", "Mutes speakers or microphone and shows whether they are muted.");
         services.AddDeckService<NowPlayingService>();
         services.AddSingleton<Dockhand.Core.Configuration.IGroupData, GroupData>();
         services.AddDeckAction<NowPlayingAction>("media.nowPlaying", "Now playing", "Media", "Cover and title of the current song, the app's logo when nothing plays. Press opens the app.", ActionPlacement.Screen);
         services.AddDeckAction<VolumeKnobAction>("media.volume", "Volume", "Media", "Turn for volume, press to mute.", ActionPlacement.Knob);
-        services.AddDeckAction<KnobKeysAction>("knob.keys", "Knob hotkeys", "System", "A shortcut for each direction, and one for a press.", ActionPlacement.Knob);
+        services.AddDeckAction<KnobKeysAction>("knob.keys", "Knob shortcuts", "System", "A shortcut for each direction, and one for a press.", ActionPlacement.Knob);
 
         // ShareNot
         services.AddSingleton<ShareNotClient>();
@@ -84,7 +84,7 @@ public static class DeckActionsRegistration
 
         // Menus: what a key, button or knob can open on the screen
         PopupMenuLook[] looks = [new(ChoiceMenu.List, "List"), new(ChoiceMenu.Dial, "Dial"), new(ChoiceMenu.Ring, "Ring")];
-        services.AddPopupMenu<OwnMenu>(DeckMenu.Own, "Your own entries", "Anything a key can do: apps, websites, scripts, hotkeys, text, pages.", looks: looks);
+        services.AddPopupMenu<OwnMenu>(DeckMenu.Own, "Your own entries", "Anything a key can do: apps, websites, scripts, shortcuts, text, pages.", looks: looks);
         services.AddPopupMenu<PageKeysMenu>(DeckMenu.Keys, "The keys of a page", "What the page's keys do when pressed. It follows the page.", "layout-grid", looks: looks);
         services.AddPopupMenu<TogglMenu>("toggl", "Toggl projects", "Starts the project you choose.",
             "clock", "#e57cd8", typeof(TogglProjectOptions), looks: looks);

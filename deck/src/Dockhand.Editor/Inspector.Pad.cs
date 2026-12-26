@@ -18,7 +18,7 @@ internal sealed partial class Inspector
     {
         var slot = _session.SlotOf(control);
         var card = Section("Shortcut from the pad",
-            "Press Learn, then press the key on the pad. Only shortcuts the pad sends on its own work, such as Ctrl+Alt+Shift+F12 or F13 to F24.");
+            "Press Record, then press the key on the pad. Only shortcuts the pad sends on its own work, such as Ctrl+Alt+Shift+F12 or F13 to F24.");
         card.Children.Add(ShortcutRow(control, InputBinding.Press, control.Type == ControlType.Knob ? "Press" : "Key", slot?.Chord));
         if (control.Type == ControlType.Knob)
         {
@@ -31,7 +31,7 @@ internal sealed partial class Inspector
     {
         var box = new TextBox { Text = chord ?? "", PlaceholderText = "none yet", IsReadOnly = true, Name = "Chord_" + kind, MinWidth = 150 };
         var learning = _learning == kind;
-        var learn = Ui.Button(learning ? "Press the key…" : "Learn", learning ? "primary" : "ghost", "Then press the key on the pad");
+        var learn = Ui.Button(learning ? "Press the key…" : "Record", learning ? "primary" : "ghost", "Then press the key on the pad");
         learn.Name = "Learn_" + kind;
         var clear = Ui.Button("✕", "ghost", "Remove the shortcut");
         clear.Name = "Clear_" + kind;
