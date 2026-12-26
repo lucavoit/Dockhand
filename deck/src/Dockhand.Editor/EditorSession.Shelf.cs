@@ -207,20 +207,8 @@ public sealed partial class EditorSession
     /// <summary>The menu whose entries come from the shelf right now, or null.</summary>
     public string? FillingMenu => MenuOf(EditingMenu)?.Show == DeckMenu.Own ? EditingMenu : null;
 
-    /// <summary>Adds an entry for an action. Returns false for actions that need a key of their own.</summary>
-    public bool InsertEntry(string menu, int index, string actionId)
-    {
-        if (MenuOf(menu) is not { Show: DeckMenu.Own } || Catalog.ForMenus.All(r => r.Id != actionId))
-            return false;
-        Used(actionId);
-        ChangeMenu(menu, m =>
-        {
-            List<Slot> entries = [.. m.Entries ?? []];
-            entries.Insert(Math.Clamp(index, 0, entries.Count), new Slot { Action = actionId });
-            return m with { Entries = entries };
-        });
-        return true;
-    }
+    /// <summary>False for actions that need a key of their own.</summary>
+    public bool CanBeEntry(string actionId) => Catalog.ForMenus.Any(r => r.Id == actionId);
 
     /// <summary>Lists of connected apps that no menu shows yet: the shelf offers them ready-made.</summary>
     public IReadOnlyList<(string Source, string Name, ConnectAppFile App)> UnusedAppLists =>

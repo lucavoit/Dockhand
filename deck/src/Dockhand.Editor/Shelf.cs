@@ -227,7 +227,7 @@ internal sealed class Shelf : UserControl
         var extra = _session.OnExtra;
         var carousel = _session.FillingCarousel;
         _title.IsVisible = filling is not null || extra || carousel;
-        _title.Text = carousel ? $"for the carousel on {Inspector.NameOf(_session.Selected).ToLowerInvariant()}" : filling is not null ? $"Drag into \u201C{filling}\u201D" : $"for {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "double" : "long")} press";
+        _title.Text = carousel ? $"for the carousel on {Inspector.NameOf(_session.Selected).ToLowerInvariant()}" : filling is not null ? _session.EntryAt(filling, new EntryPlace(_session.FillingFan)) is { } fan ? $"Drag into \u201C{_session.Catalog.FaceOf(fan).Face.Label}\u201D in \u201C{filling}\u201D" : $"Drag into \u201C{filling}\u201D" : $"for {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "double" : "long")} press";
 
         var actions = (filling is null ? _session.Catalog.Registry.All : _session.Catalog.ForMenus).ToList();
         var apps = _session.Catalog.ConnectedApps;

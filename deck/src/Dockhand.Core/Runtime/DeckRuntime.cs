@@ -147,6 +147,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         _resumeTimer.Change(Timeout.Infinite, Timeout.Infinite);
         _visualTimer.Change(Timeout.Infinite, Timeout.Infinite);
         _animator.Stop();
+        Ring?.Cancel();
         _popups?.Cancel();
         List<Binding> bindings;
         lock (_gate)
@@ -637,6 +638,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         Binding? binding;
         lock (_gate)
             _bindings.TryGetValue(input.Control, out binding);
+        if (Ring?.Handle(input) == true)
+            return;
         if (TurnByKnob(input))
             return;
         if (binding is not null && input.Kind != InputKind.Turn)
@@ -938,6 +941,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         if (locked)
         {
             _sleptWhileLocked = false;
+            Ring?.Cancel();
             _popups?.Cancel();
             DropPress();
             CoverWhileLocked();

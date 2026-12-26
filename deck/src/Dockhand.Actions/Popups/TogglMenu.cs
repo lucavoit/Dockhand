@@ -1,6 +1,7 @@
 using Dockhand.Actions.Toggl;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
+using Dockhand.Core.Popups;
 using SkiaSharp;
 
 namespace Dockhand.Actions.Popups;
@@ -8,7 +9,7 @@ namespace Dockhand.Actions.Popups;
 /// <summary>Pick a Toggl project. Starts on the running one.</summary>
 public sealed class TogglMenu(TogglService toggl) : ChoiceMenu
 {
-    private List<Choice> _choices = [];
+    private List<MenuChoice> _choices = [];
     private List<TogglProject> _projects = []; // "Stop timer" may follow as one more choice
 
     protected override string Heading => toggl.Running is null ? "Start a project" : "Switch project";
@@ -16,17 +17,17 @@ public sealed class TogglMenu(TogglService toggl) : ChoiceMenu
     protected override string EmptyText =>
         toggl.LastError ?? (Picks.Count > 0 && toggl.Projects.Count > 0 ? "The picked projects are hidden, archived or deleted" : "Loading projects…");
 
-    protected override IReadOnlyList<Choice> Choices
+    protected override IReadOnlyList<MenuChoice> Choices
     {
         get
         {
             if (_choices.Count > 0 || Projects() is not { Count: > 0 } projects)
                 return _choices;
             _projects = [.. projects];
-            _choices = [.. projects.Select(p => new Choice(Picks.FirstOrDefault(i => i.Id == p.Id.ToString())?.Label is { Length: > 0 } own ? own : p.Name, SKColor.TryParse(p.Color ?? "", out var c) ? c : Theme.Dim, () => Note(p)))];
+            _choices = [.. projects.Select(p => new MenuChoice(Picks.FirstOrDefault(i => i.Id == p.Id.ToString())?.Label is { Length: > 0 } own ? own : p.Name, SKColor.TryParse(p.Color ?? "", out var c) ? c : Theme.Dim, () => Note(p)))];
             Index = Math.Max(0, _projects.FindIndex(p => p.Id == toggl.Running?.ProjectId));
             if (toggl.Running is not null)
-                _choices.Add(new Choice("Stop timer", Theme.Error, () => "", Mark: "■"));
+                _choices.Add(new MenuChoice("Stop timer", Theme.Error, () => "", Mark: "■"));
             return _choices;
         }
     }

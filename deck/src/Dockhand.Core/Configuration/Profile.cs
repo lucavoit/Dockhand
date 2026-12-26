@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
+using Dockhand.Core.Runtime;
 using Dockhand.Device;
 
 namespace Dockhand.Core.Configuration;
@@ -115,8 +116,24 @@ public sealed class Profile
         Menus.FirstOrDefault(m => string.Equals(m.Value?.Show, show, StringComparison.OrdinalIgnoreCase)).Key;
 
     /// <summary>True for the first menu of a ready-made kind; further ones of that kind are ordinary menus.</summary>
-    public bool IsReadyMade(string menu) =>
-        ReadyMade.Any(r => string.Equals(FirstOfKind(r.Show), menu, StringComparison.OrdinalIgnoreCase));
+    public bool IsReadyMade(string menu) => PresetOf(menu) is not null
+        || ReadyMade.Any(r => string.Equals(FirstOfKind(r.Show), menu, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Which of the <see cref="ReadyMadeMenus"/> this is, or null. Only the first counts, should a copy exist.</summary>
+    public string? PresetOf(string menu) =>
+        FindMenu(menu) is { Preset: { } preset } && string.Equals(Menus.First(m => m.Value?.Preset == preset).Key, menu, StringComparison.OrdinalIgnoreCase) ? preset : null;
+
+    /// <summary>
+    /// The menu that opens while <paramref name="program"/> ("Code.exe" or "Code") is in front: programs can
+    /// have one in place of "Everywhere". Every other menu is always itself.
+    /// </summary>
+    public string InPlaceOf(string menu, string? program)
+    {
+        if (string.IsNullOrWhiteSpace(program) || FindMenu(menu)?.Preset != ReadyMadeMenus.Everywhere)
+            return menu;
+        var app = DeckRuntime.AppKey(program);
+        return Menus.FirstOrDefault(m => m.Value?.Apps?.Any(a => DeckRuntime.AppKey(a) == app) == true && m.Value.Preset != ReadyMadeMenus.Everywhere).Key ?? menu;
+    }
 
     /// <summary>Adds the ready-made menus that are missing.</summary>
     internal void AddReadyMadeMenus()
@@ -125,6 +142,11 @@ public sealed class Profile
         {
             if (FirstOfKind(show) is null)
                 Menus[NewMenuName(name)] = new DeckMenu { Show = show };
+        }
+        foreach (var (name, menu) in ReadyMadeMenus.All())
+        {
+            if (Menus.Values.All(m => m?.Preset != menu.Preset))
+                Menus[NewMenuName(name)] = menu;
         }
     }
 
@@ -263,6 +285,24 @@ public sealed class Slot
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Marks { get; set; }
 
+    /// <summary>In a menu: the entry's own icon, a built-in one or an image file; empty = the action's.</summary>
+    [Icon]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; set; }
+
+    /// <summary>In a menu: #rrggbb; empty = the action's.</summary>
+    [Color]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; set; }
+
+    /// <summary>In a menu: kept, but not offered.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hidden { get; set; }
+
+    /// <summary>In a menu: the entry does nothing itself and opens these. A fan in a fan is ignored: there is one level.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Slot>? Fan { get; set; }
+
     /// <summary>The double and the long press, if set.</summary>
     [JsonIgnore]
     public IEnumerable<ExtraPress> Extras => new[] { Double, Long }.OfType<ExtraPress>();
@@ -344,15 +384,37 @@ public sealed record DeckMenu
 {
     public const int DefaultSeconds = 4;
 
-    /// <summary>The kind whose entries are written in the profile.</summary>
-    public const string Own = "own";
+    /// <summary>The kind whose entries are written in the profile, and the one that offers the keys of a page.</summary>
+    public const string Own = "own", Keys = "keys";
 
-    /// <summary>What it offers: "own" (<see cref="Entries"/>), "toggl" (projects), "media" (previous and next song), "capture", "latestCapture" or "pages" (the deck's pages).</summary>
+    /// <summary>The look that opens at the mouse pointer.</summary>
+    public const string Ring = "ring";
+
+    /// <summary>For the ring: in the middle of the screen instead of at the pointer.</summary>
+    public const string AtCenter = "center";
+
+    /// <summary>Set for the <see cref="ReadyMadeMenus"/>, which can't be deleted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Preset { get; init; }
+
+    /// <summary>What it offers: "own" (<see cref="Entries"/>), "toggl" (projects), "media" (previous and next song), "capture", "latestCapture", "pages" (the deck's pages) or "keys" (those of a page).</summary>
     public string Show { get; init; } = Own;
 
-    /// <summary>How it looks, e.g. "list" or "dial"; empty = the first one.</summary>
+    /// <summary>How it looks: "list", "dial" or "ring"; empty = the first one.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Look { get; init; }
+
+    /// <summary>Shortcuts and mouse buttons that open it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<MenuTrigger>? OpenWith { get; init; }
+
+    /// <summary>Programs, e.g. "Code" or "chrome.exe", in which it opens in place of the menu for everywhere.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Apps { get; init; }
+
+    /// <summary>Where a ring opens: empty = at the mouse pointer, or <see cref="AtCenter"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? At { get; init; }
 
     /// <summary>The knob that turns and chooses: 0 = left, 1 = big, 2 = right.</summary>
     public int Knob { get; init; } = 1;
@@ -375,7 +437,7 @@ public sealed record DeckMenu
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public KeyStyle? Style { get; init; }
 
-    /// <summary>For "app": the list of a connected app to show, as <c>app/list</c>.</summary>
+    /// <summary>For "app": the list of a connected app to show, as <c>app/list</c>. For "keys": the page.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Source { get; init; }
 
@@ -394,6 +456,10 @@ public sealed record DeckMenu
     /// <summary>For "own": what can be chosen. Each entry is an action with its settings, as on a key.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Slot>? Entries { get; init; }
+
+    /// <summary>Every entry, with those of the fans.</summary>
+    [JsonIgnore]
+    public IEnumerable<Slot> AllEntries => (Entries ?? []).SelectMany(e => (e.Fan ?? []).Prepend(e));
 
     /// <summary>Equal for equal menus. Record equality compares the lists by reference.</summary>
     public static string KeyOf(DeckMenu? menu) => menu is null ? "" : JsonSerializer.Serialize(menu, ProfileJson.Options);

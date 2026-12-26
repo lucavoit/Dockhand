@@ -54,6 +54,24 @@ public static class ActionFaces
             string.IsNullOrEmpty(press.Icon) ? face.Icon : IconOf(press.Icon, tint)), kind);
     }
 
+    /// <summary>
+    /// An entry of a menu, with what its action is called: its own name, icon and color win. An entry with an icon
+    /// of its own but no color, and a fan, take on <paramref name="accent"/>, the menu's color.
+    /// </summary>
+    public static (ActionFace Face, string Kind) Of(Slot entry, string? accent, Profile? profile, ActionRegistry registry, IServiceProvider services)
+    {
+        var fan = entry.Fan is not null;
+        var color = !string.IsNullOrEmpty(entry.Color) ? entry.Color : fan || !string.IsNullOrEmpty(entry.Icon) ? accent : null;
+        if (!fan)
+        {
+            if (entry.Menu is null && string.IsNullOrEmpty(entry.Icon) && string.IsNullOrEmpty(entry.Color))
+                return Of(entry.Action, entry.Title, entry.Settings, registry, services);
+            return Of(new ExtraPress { Action = entry.Action, Settings = entry.Settings, Menu = entry.Menu, Label = entry.Title, Icon = entry.Icon, Color = color }, profile, registry, services);
+        }
+        var tint = string.IsNullOrEmpty(color) ? Theme.Accent : KeyCanvas.Color(color);
+        return (new ActionFace(string.IsNullOrWhiteSpace(entry.Title) ? "More" : entry.Title, tint, IconOf(string.IsNullOrEmpty(entry.Icon) ? "ellipsis" : entry.Icon, tint)), "Fan");
+    }
+
     /// <summary>Draws a built-in icon in this color, or an image file as it is.</summary>
     public static Action<KeyCanvas, float, float, float> IconOf(string icon, SkiaSharp.SKColor color) => (canvas, x, y, size) =>
     {

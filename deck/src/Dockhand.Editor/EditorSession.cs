@@ -378,6 +378,8 @@ public sealed partial class EditorSession : IDisposable
         if (MenuOf(name) is null)
             return;
         LeaveDeckStyle();
+        if (!string.Equals(EditingMenu, name, StringComparison.OrdinalIgnoreCase))
+            FillingFan = -1;
         EditingMenu = Menus.First(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
         Changed?.Invoke();
     }

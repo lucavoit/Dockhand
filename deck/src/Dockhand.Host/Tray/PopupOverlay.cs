@@ -7,7 +7,7 @@ using SkiaSharp;
 namespace Dockhand.Host.Tray;
 
 /// <summary>
-/// Shows a menu at the bottom of the screen you are working on. A plain Win32 layered
+/// Shows a menu at the bottom of the screen you are working on, or a picture where it says. A plain Win32 layered
 /// window: it opens at once, never takes the keyboard focus, lets clicks through and loads no UI
 /// framework. Its thread starts with the first popup.
 /// </summary>
@@ -21,7 +21,7 @@ internal sealed class PopupOverlay(ILogger<PopupOverlay> log) : IPopupDisplay, I
     // One per instance: Windows keeps a class, and with it the first instance's callback, for the whole process.
     private readonly string _class = $"Dockhand.Popup.{Interlocked.Increment(ref _instances)}";
     private IntPtr _hwnd;
-    private PopupPicture? _picture; // the newest one; older ones are skipped
+    private IOverlayPicture? _picture; // the newest one; older ones are skipped
     private bool _posted, _disposed, _failed;
 
     // Only used on the window's thread.
@@ -38,9 +38,11 @@ internal sealed class PopupOverlay(ILogger<PopupOverlay> log) : IPopupDisplay, I
 
     public void Show(PopupPicture picture) => Update(picture);
 
+    internal void Show(IOverlayPicture picture) => Update(picture);
+
     public void Hide() => Update(null);
 
-    private void Update(PopupPicture? picture)
+    private void Update(IOverlayPicture? picture)
     {
         lock (_gate)
         {
@@ -126,7 +128,7 @@ internal sealed class PopupOverlay(ILogger<PopupOverlay> log) : IPopupDisplay, I
 
     private void Draw(IntPtr hwnd)
     {
-        PopupPicture? picture;
+        IOverlayPicture? picture;
         lock (_gate)
         {
             _posted = false;
@@ -139,7 +141,9 @@ internal sealed class PopupOverlay(ILogger<PopupOverlay> log) : IPopupDisplay, I
             _shown = false;
             return;
         }
-        if (!_shown)
+        if (picture.Place is { } place)
+            _scale = place.Scale;
+        else if (!_shown)
             FindScreen();
         var width = (int)MathF.Ceiling(picture.Size.Width * _scale);
         var height = (int)MathF.Ceiling(picture.Size.Height * _scale);
@@ -149,7 +153,8 @@ internal sealed class PopupOverlay(ILogger<PopupOverlay> log) : IPopupDisplay, I
             picture.Paint(surface.Canvas, _scale);
             surface.Canvas.Flush();
         }
-        var at = new Point { X = (_area.Left + _area.Right - width) / 2, Y = _area.Bottom - height };
+        var at = picture.Place is { } middle ? new Point { X = middle.X - width / 2, Y = middle.Y - height / 2 }
+            : new Point { X = (_area.Left + _area.Right - width) / 2, Y = _area.Bottom - height };
         var size = new Point { X = width, Y = height };
         var from = new Point();
         var blend = new BlendFunction { SourceConstantAlpha = (byte)(255 * Math.Clamp(picture.Opacity, 0, 1)), AlphaFormat = 1 };

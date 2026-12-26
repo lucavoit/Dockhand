@@ -282,6 +282,9 @@ public sealed class MediaKeyAction(Media.NowPlayingService media) : LabelledActi
         canvas.IconAndLabel((x, y, size) => canvas.Icon(plays ? "pause" : "play", x, y, size, live.Color), Settings.Label ?? Title ?? (plays ? "Pause" : "Play"), Theme.Text);
     }
 
+    public override ActionNow? StateNow => IsPlayPause && media.Find(null)?.Playing is { } plays
+        ? new ActionNow(KeyCanvas.Color(plays ? "#34d399" : "#38bdf8"), plays ? "pause" : "play", plays ? "Pause" : "Play") : null;
+
     protected override string DefaultLabel => Settings.Key switch
     {
         "next" => "Next",
@@ -410,6 +413,9 @@ public sealed class AudioMuteAction : DeckAction<AudioMuteSettings>
             return new ActionFace(Settings.Label ?? Title ?? (mic ? "Mute microphone" : "Mute sound"), accent, (canvas, x, y, size) => canvas.Icon(icon, x, y, size, accent));
         }
     }
+
+    public override ActionNow? StateNow => WindowsAudio.IsMuted(Device) is not { } muted ? null
+        : new ActionNow(muted ? Theme.Error : Theme.Ok, (Device == AudioDevice.Microphone, muted) switch { (true, true) => "mic-off", (true, false) => "mic", (false, true) => "volume-x", _ => "volume-2" });
 
     private AudioDevice Device => string.Equals(Settings.Device, "microphone", StringComparison.OrdinalIgnoreCase) ? AudioDevice.Microphone : AudioDevice.Speakers;
 

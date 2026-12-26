@@ -9,11 +9,7 @@ internal sealed partial class Inspector
 {
     private void BuildCarousel(DeckControl control, KeyCarousel carousel)
     {
-        BuildEntries(new EntryList($"{_session.Page} {control}", () => _session.CarouselOf(control)?.Items ?? [],
-            (entries, field) => _session.ChangeCarousel(control, c => c.Items = entries, field))
-        {
-            Hint = "Drag tiles from below into this list, or click one to add it at the end.",
-        });
+        BuildEntries(null);
 
         var turning = Section("Turning");
         turning.Children.Add(Dropdown("Next one after", "CarouselSeconds",

@@ -1,4 +1,5 @@
 using Dockhand.Core.Actions;
+using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
@@ -8,19 +9,13 @@ namespace Dockhand.Actions.Popups;
 /// <summary>A menu with choices one after the other, drawn as a list or a dial.</summary>
 public abstract class ChoiceMenu : PopupMenu
 {
-    public const string List = "list", Dial = "dial";
+    public const string List = "list", Dial = "dial", Ring = DeckMenu.Ring;
 
     /// <summary>More circles than this would touch; the dial then turns to the next set.</summary>
     internal const int PerDial = 8;
 
-    /// <summary>
-    /// One choice. <paramref name="Note"/> is the small text beside it, <paramref name="Icon"/> draws at
-    /// a centre and size, and <paramref name="Mark"/> replaces the initials on a dial.
-    /// </summary>
-    protected sealed record Choice(string Name, SKColor Color, Func<string> Note, Action<KeyCanvas, float, float, float>? Icon = null, string? Mark = null);
-
     /// <summary>The choices. Must stay the same once it isn't empty, so nothing moves under the user's hand.</summary>
-    protected abstract IReadOnlyList<Choice> Choices { get; }
+    protected abstract IReadOnlyList<MenuChoice> Choices { get; }
 
     /// <summary>Above a list.</summary>
     protected virtual string Heading => Title;
@@ -32,28 +27,79 @@ public abstract class ChoiceMenu : PopupMenu
 
     private bool _turned;
 
+    /// <summary>The choice whose fan is open, and where that choice stands.</summary>
+    private MenuChoice? _inside;
+    private int _outsideIndex;
+    private IReadOnlyList<MenuChoice> _fan = [];
+
+    /// <summary>What is turned through now: the choices, or an open fan with the way back at its end.</summary>
+    private IReadOnlyList<MenuChoice> Shown => _inside is null ? Choices : _fan;
+
     public override bool Round => Look == Dial;
     public override SKSize Size => Round ? new(300, 300) : new(330, 286);
 
-    internal string? Selected => Choices is { Count: > 0 } items ? items[Index].Name : null;
+    internal string? Selected => Shown is { Count: > 0 } items ? items[Index].Name : null;
 
     public override void Turn(int delta)
     {
-        if (Choices.Count is not (> 0 and var count))
+        if (Shown.Count is not (> 0 and var count))
             return;
         _turned = true;
         Index = ((Index + delta) % count + count) % count;
     }
 
     /// <summary>Running out of time without a turn only closes; a press takes what is highlighted.</summary>
-    public override Func<Task>? Choose(bool pressed) => Choices.Count > 0 && (_turned || pressed) ? Take(Index) : null;
+    public override Func<Task>? Choose(bool pressed)
+    {
+        if (Shown.Count == 0 || !(_turned || pressed))
+            return null;
+        return _inside is null && Shown[Index].Fan.Count == 0 ? Take(Index) : Shown[Index].Run;
+    }
+
+    public override bool Enter()
+    {
+        if (Shown.ElementAtOrDefault(Index) is not { } choice)
+            return false;
+        if (choice.IsBack)
+            Leave();
+        else if (_inside is null && choice.Fan.Count > 0)
+            Open(choice);
+        else
+            return false;
+        _turned = false; // the time running out must not take what was only passed on the way
+        return true;
+    }
+
+    private void Open(MenuChoice choice)
+    {
+        (_inside, _outsideIndex) = (choice, Index);
+        _fan = [.. choice.Fan, new MenuChoice("Back", Theme.Dim, () => "", ActionFaces.IconOf("arrow-left", Theme.Dim)) { IsBack = true }];
+        Index = 0;
+    }
+
+    private void Leave() => (_inside, Index) = (null, _outsideIndex);
+
+    public override IReadOnlyList<MenuChoice> OnRing() => [.. Choices.Select((c, i) => c.Fan.Count > 0 ? c : c with { Run = c.Run ?? Take(i) })];
+
+    public override void Highlight(int index, int inFan)
+    {
+        if (_inside is not null)
+            Leave();
+        if (index < 0 || index >= Choices.Count)
+            return;
+        Index = index;
+        if (inFan < 0 || inFan >= Choices[index].Fan.Count)
+            return;
+        Open(Choices[index]);
+        Index = inFan;
+    }
 
     /// <summary>The work for a choice, or null if there is nothing to do.</summary>
     protected abstract Func<Task>? Take(int index);
 
     public override void Draw(KeyCanvas canvas)
     {
-        var items = Choices;
+        var items = Shown;
         if (items.Count == 0)
         {
             var y = Size.Height / 2;
@@ -78,12 +124,12 @@ public abstract class ChoiceMenu : PopupMenu
         canvas.Canvas.Restore();
     }
 
-    private void DrawList(KeyCanvas canvas, IReadOnlyList<Choice> items)
+    private void DrawList(KeyCanvas canvas, IReadOnlyList<MenuChoice> items)
     {
         const float left = 12, row = 44, selected = 54;
         var width = Size.Width - 2 * left;
-        canvas.Text(Heading, left + 8, 27, 13, Theme.Dim, align: SKTextAlign.Left);
-        canvas.Text($"{Index + 1} of {items.Count}", Size.Width - left - 8, 27, 13, Theme.Dim, align: SKTextAlign.Right);
+        canvas.Text(canvas.Fit(_inside is null ? Heading : $"{Title} \u203A {_inside.Name}", width - 80, 13), left + 8, 27, 13, Theme.Dim, align: SKTextAlign.Left);
+        canvas.Text(items[Index].IsBack ? "" : $"{Index + 1} of {items.Count(i => !i.IsBack)}", Size.Width - left - 8, 27, 13, Theme.Dim, align: SKTextAlign.Right);
 
         // The choice stays in the middle and the list moves. Short lists don't repeat.
         var around = Math.Min(2, (items.Count - 1) / 2);
@@ -118,16 +164,19 @@ public abstract class ChoiceMenu : PopupMenu
             else
                 Faded(canvas, alpha, () => item.Icon(canvas, left + 20, middle, 20));
             var note = item.Note();
-            var noteWidth = note.Length == 0 ? 0 : canvas.Measure(note, 13) + 12;
+            var fan = item.Fan.Count > 0;
+            if (fan)
+                Faded(canvas, alpha, () => canvas.Icon("chevron-right", Size.Width - left - 20, middle, 18, offset == 0 ? Theme.Text : Theme.Dim));
+            var noteWidth = fan ? 24 : note.Length == 0 ? 0 : canvas.Measure(note, 13) + 12;
             var weight = offset == 0 ? FontWeight.SemiBold : FontWeight.Regular;
             canvas.Text(canvas.Fit(item.Name, width - 38 - 14 - noteWidth, 16, weight), left + 38, middle + 5.5f, 16,
                 (offset == 0 ? Theme.Text : Theme.Dim).WithAlpha(alpha), weight, SKTextAlign.Left);
-            if (note.Length > 0)
+            if (note.Length > 0 && !fan)
                 canvas.Text(note, Size.Width - left - 14, middle + 4.5f, 13, Theme.Dim.WithAlpha(alpha), align: SKTextAlign.Right);
         }
     }
 
-    private void DrawDial(KeyCanvas canvas, IReadOnlyList<Choice> items)
+    private void DrawDial(KeyCanvas canvas, IReadOnlyList<MenuChoice> items)
     {
         var middle = Size.Width / 2;
         var first = Index / PerDial * PerDial;
@@ -144,6 +193,8 @@ public abstract class ChoiceMenu : PopupMenu
                 canvas.Circle(x + 3, y + 4, 31, KeyCanvas.Ink);
             if (chosen || cartoon)
                 canvas.Circle(x, y, chosen ? cartoon ? 31 : 30 : 26, cartoon ? KeyCanvas.Ink : SKColors.White);
+            if (item.Fan.Count > 0)
+                FanMark(canvas, x, y, angle, chosen ? 34 : 30);
             if (item.Icon is { } icon)
             {
                 // Icons have their own colour, so they sit on a dark circle with a coloured ring.
@@ -164,6 +215,10 @@ public abstract class ChoiceMenu : PopupMenu
         var current = items[Index];
         var lines = canvas.Wrap(current.Name, 144, 17, 2, FontWeight.SemiBold);
         var note = current.Note();
+        if (current.Fan.Count > 0)
+            note = $"{current.Fan.Count} more";
+        else if (note.Length == 0 && _inside is not null)
+            note = $"in {_inside.Name}";
         if (note.Length == 0 && items.Count > PerDial)
             note = $"{Index + 1} of {items.Count}";
         var top = middle + 6 - (lines.Count - 1) * 11 - (note.Length > 0 ? 9 : 0);
@@ -173,7 +228,26 @@ public abstract class ChoiceMenu : PopupMenu
             top += 22;
         }
         if (note.Length > 0)
-            canvas.Text(note, middle, top - 1, 13, Theme.Dim);
+            canvas.Text(canvas.Fit(note, 150, 13), middle, top - 1, 13, Theme.Dim);
+    }
+
+    /// <summary>A small arrow outside a circle that has more.</summary>
+    private static void FanMark(KeyCanvas canvas, float x, float y, float angle, float from)
+    {
+        using var paint = new SKPaint
+        {
+            IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2.4f, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round,
+            Color = canvas.Preset == KeyStyle.Cartoon ? KeyCanvas.Ink : SKColors.White.WithAlpha(200),
+        };
+        canvas.Canvas.Save();
+        canvas.Canvas.Translate(x, y);
+        canvas.Canvas.RotateRadians(angle + MathF.PI); // towards the middle: outside there is no room
+        using var path = new SKPath();
+        path.MoveTo(from, -5);
+        path.LineTo(from + 4, 0);
+        path.LineTo(from, 5);
+        canvas.Canvas.DrawPath(path, paint);
+        canvas.Canvas.Restore();
     }
 
     /// <summary>"Web Shop" → "WS", "Admin" → "A": two letters tell more projects apart.</summary>

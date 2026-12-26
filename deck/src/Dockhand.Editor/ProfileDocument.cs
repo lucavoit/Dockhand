@@ -240,13 +240,14 @@ public sealed class ProfileDocument
             obj["page"] = to;
             return JsonSerializer.SerializeToElement(obj);
         }
-        foreach (var slot in Slots().Select(s => s.Slot).SelectMany(s => (s.Carousel?.Items ?? []).Prepend(s)).Concat(Profile.Menus.Values.SelectMany(m => m.Entries ?? [])))
+        foreach (var slot in Slots().Select(s => s.Slot).SelectMany(s => (s.Carousel?.Items ?? []).Prepend(s)).Concat(Profile.Menus.Values.SelectMany(m => m.AllEntries)))
         {
             slot.Settings = Renamed(slot.Action, slot.Settings);
             foreach (var extra in slot.Extras)
                 extra.Settings = Renamed(extra.Action, extra.Settings);
         }
         ChangePagePicks(p => string.Equals(p.Id, from, StringComparison.OrdinalIgnoreCase) ? p with { Id = to, Name = to } : p);
+        ChangeKeysOf(from, to);
         Changed();
     }
 
@@ -268,7 +269,15 @@ public sealed class ProfileDocument
         if (string.Equals(Profile.StartPage, name, StringComparison.OrdinalIgnoreCase))
             Profile.StartPage = null;
         ChangePagePicks(p => string.Equals(p.Id, name, StringComparison.OrdinalIgnoreCase) ? null : p);
+        ChangeKeysOf(name, null);
         Changed();
+    }
+
+    /// <summary>The same for menus that offer the keys of a page.</summary>
+    private void ChangeKeysOf(string page, string? to)
+    {
+        foreach (var (name, menu) in Profile.Menus.Where(m => m.Value.Show == DeckMenu.Keys && string.Equals(m.Value.Source, page, StringComparison.OrdinalIgnoreCase)).ToList())
+            Profile.Menus[name] = menu with { Source = to };
     }
 
     // ---- menus ----
@@ -315,6 +324,8 @@ public sealed class ProfileDocument
             foreach (var extra in slot.Extras.Where(e => string.Equals(e.Menu, from, StringComparison.OrdinalIgnoreCase)))
                 extra.Menu = to;
         }
+        foreach (var entry in Profile.Menus.Values.SelectMany(m => m.AllEntries).Where(e => string.Equals(e.Menu, from, StringComparison.OrdinalIgnoreCase)))
+            entry.Menu = to;
         Changed();
     }
 
@@ -337,6 +348,14 @@ public sealed class ProfileDocument
                 slot.Long = null;
             if (slot.Action.Length == 0 && slot.Menu is null && slot.Display is null && !slot.Extras.Any())
                 Place(page, control, null);
+        }
+        bool Leads(Slot entry) => string.Equals(entry.Menu, name, StringComparison.OrdinalIgnoreCase);
+        foreach (var (other, menu) in Profile.Menus.Where(m => m.Value.AllEntries.Any(Leads)).ToList())
+        {
+            foreach (var entry in menu.Entries!)
+                entry.Fan?.RemoveAll(Leads);
+            var left = menu.Entries!.Where(e => !Leads(e)).ToList();
+            Profile.Menus[other] = menu with { Entries = left.Count == 0 ? null : left };
         }
         Changed();
     }
