@@ -278,21 +278,31 @@ internal static class LoadTest
         public static async Task<Bench> StartAsync(string root, string profile)
         {
             var clock = Stopwatch.StartNew();
+            Mark("begin", clock);
             var folder = Directory.CreateDirectory(Path.Combine(root, Guid.NewGuid().ToString("N"))).FullName;
             var path = Path.Combine(folder, "profile.json");
             File.WriteAllText(path, profile);
             var stream = new MemoryDeck();
             var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
+            Mark("builder", clock);
             builder.Logging.ClearProviders();
             builder.Services.AddDeckRuntime(new DeckPaths(path, Path.Combine(folder, "data")), new MemorySource(stream));
+            Mark("runtime", clock);
             builder.Services.AddBuiltInActions();
+            Mark("actions", clock);
             builder.Services.AddSingleton<IGroupData, Songs>(); // after the built-in one, so it replaces it
             var host = builder.Build();
+            Mark("build", clock);
             await host.StartAsync();
+            Mark("started", clock);
             while (stream.Pictures == 0 && clock.Elapsed < TimeSpan.FromSeconds(30))
                 await Task.Delay(1);
+            Mark("picture", clock);
             return new Bench(host, stream) { FirstPicture = clock.Elapsed };
         }
+
+        private static void Mark(string what, Stopwatch clock) => File.AppendAllText("phases.txt", string.Create(CultureInfo.InvariantCulture,
+            $"{what}={clock.Elapsed.TotalMilliseconds:0}ms/jit{System.Runtime.JitInfo.GetCompiledMethodCount()}/{System.Runtime.JitInfo.GetCompilationTime().TotalMilliseconds:0}ms "));
 
         public void Press(int key)
         {
