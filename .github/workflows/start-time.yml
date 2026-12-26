@@ -1,0 +1,21 @@
+name: Start time (temporary)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: head, ref: "${{ github.event.pull_request.head.sha }}" }
+      - uses: actions/checkout@v7
+        with: { path: base, ref: main }
+      - uses: actions/setup-dotnet@v6
+        with: { global-json-file: head/deck/global.json }
+      - run: |
+          foreach ($d in 'base','head') { Push-Location $d/deck; dotnet publish src/Dockhand.Host -c Release -r win-x64 -o ../../out-$d | Select-Object -Last 1; Pop-Location }
+      - run: |
+          foreach ($n in 1..6) { foreach ($d in 'base','head') {
+            Start-Process "out-$d/Dockhand.exe" -ArgumentList 'loadtest', "$d.md", '--quick', '--only=rest' -Wait
+            "$n $d " + ((Get-Content "$d.md" | Select-String 'First key').Line)
+          } }
