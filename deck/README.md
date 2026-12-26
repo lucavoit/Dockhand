@@ -47,7 +47,7 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
 - **Double and long press.** Every key, button and knob has one action to begin with; add a second for
   pressing twice and a third for holding (see [Double and long press](#double-and-long-press)).
 - **Carousel key.** One key takes turns showing up to eight actions, and a press runs the one you see
-  (see [Carousel keys](#carousel-keys)).
+  (see [Carousel keys](#carousel-keys)). A [group of keys](#a-group-that-takes-turns) can take turns too.
 - **Menus at the mouse pointer.** Hold the middle mouse button, move toward an action and let go. This ring is a look any
   menu can have. It changes with the program in front, and any menu can have its own shortcut or mouse button (see [The ring](#the-ring)).
 - **Themes.** Six colors, a font and a look (Modern, Glass or Cartoon) for the whole deck, or for one page. Make one
@@ -399,7 +399,7 @@ tell which one that is. An item is an action with its settings, as on a key, and
 - A double or long press and the key's look belong to the key, whichever item shows.
 
 In the editor, put the *Carousel* tile on a key. What the key did becomes the first entry, and tiles
-you click or drop on it from then on are added. A carousel can't hold another carousel, and doesn't turn in a key group.
+you click or drop on it from then on are added. A carousel can't hold another carousel. In a key group the key itself doesn't turn, but [the group can](#a-group-that-takes-turns).
 
 ## The ring
 
@@ -473,6 +473,32 @@ In `profile.json`:
   the picture; `plain` drops the dark pill behind it. A key's own `indicator` wins over the group's.
 - Backgrounds and pictures run across the gaps, but every number, word and icon sits inside one key with a
   margin, so a gap never cuts anything. A test checks this for every layout and shape.
+
+### A group that takes turns
+
+A group can hold up to eight pictures. It shows them in turn, and a press does what belongs to the one you see:
+
+```json
+{ "column": 0, "row": 0, "columns": 3, "rows": 1, "show": "clock", "indicator": "icon",
+  "carousel": { "seconds": 6, "turn": "knob", "songs": true },
+  "more": [
+    { "show": "media", "press": "each", "actions": [
+        { "action": "media.key", "settings": { "key": "previous" } },
+        { "action": "media.key", "settings": { "key": "playPause" } },
+        { "action": "media.key", "settings": { "key": "next" } } ] },
+    { "show": "stats", "press": "one", "actions": [ { "action": "system.launch", "settings": { "path": "taskmgr.exe" } } ] } ] }
+```
+
+- The first picture is the group's own; the others are in `more`, each with its `show`, `layout`, `text` or `image`.
+- `press` says what a press does while that picture shows. Without it, each key does its own action. `one` is one
+  action on every key (the first in `actions`), `each` is one per key, in reading order; `null` leaves a key its own.
+  It also works for a group with a single picture. Double and long presses always stay the key's own.
+- `carousel` has the same `seconds` and `turn` as a [carousel key](#carousel-keys), and the same 10 seconds after a
+  press. With `songs`, a new song brings the song's picture to the front for 10 seconds.
+- All keys change together: one picture slides across them. The dots are on the last key.
+
+In the editor, select a key of the group and choose *Add a picture*. Song and PC stats come with presses that suit
+them. The signs are switched on with the second picture, because what a key does then changes.
 
 ## The editor's shelf
 
@@ -685,6 +711,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **One state machine decides what a press was** (`PressSorter`) | It gets the time with every call and has no timers of its own, so every rule is tested without waiting, and actions don't look for double presses themselves (the timer used to). | A timer in each action. |
 | **A carousel key is a list on the key, not an action that wraps others** (`carousel`) | Every entry is a real key of its own that stays on, so a countdown goes on out of sight and pictures are ready when it turns. The editor can use the same list as for menus. | An action with actions in its settings, like `deck.multi`, which can't show them. |
 | **When a carousel turns is decided in one place** (`CarouselTurner`) | Like `PressSorter` it gets the time with every call, so the rules for presses right after a turn are tested without waiting. | A timer per key. |
+| **A group's pictures share the keys' own actions as the default** (`press`) | A clock has nothing to press, so the keys keep working as before. Only pictures that say otherwise change them, and those actions are ready before their picture shows. | One action list per picture, which would have to be filled in for each. |
 | **A knob's release within 20 ms of its press is a bounce** (`KnobFilter`) | Otherwise a bouncing contact would end a long press as it starts. | Taking the first release. |
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
 

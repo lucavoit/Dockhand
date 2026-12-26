@@ -240,7 +240,8 @@ public sealed class ProfileDocument
             obj["page"] = to;
             return JsonSerializer.SerializeToElement(obj);
         }
-        foreach (var slot in Slots().Select(s => s.Slot).SelectMany(s => (s.Carousel?.Items ?? []).Prepend(s)).Concat(Profile.Menus.Values.SelectMany(m => m.AllEntries)))
+        foreach (var slot in Slots().Select(s => s.Slot).SelectMany(s => (s.Carousel?.Items ?? []).Prepend(s)).Concat(Profile.Menus.Values.SelectMany(m => m.AllEntries))
+            .Concat(Profile.Pages.Values.SelectMany(p => p.Groups ?? []).SelectMany(g => g.Pictures).SelectMany(p => p.Actions ?? []).OfType<Slot>()))
         {
             slot.Settings = Renamed(slot.Action, slot.Settings);
             foreach (var extra in slot.Extras)

@@ -15,8 +15,11 @@ public sealed partial class EditorSession
     /// <summary>True while holding the key turns its carousel, so that a long press has something to do already.</summary>
     public bool TurnsByHolding(Control control) => CarouselOf(control) is { Turn: KeyCarousel.ByHolding };
 
-    /// <summary>The key whose carousel the big knob turns on this page: the first one that wants it.</summary>
-    public Control? TurnedByKnob => Enumerable.Range(0, Keys).Select(Control.Key).Where(k => CarouselOf(k) is { Turn: KeyCarousel.ByKnob, Items.Count: > 1 }).Cast<Control?>().FirstOrDefault();
+    /// <summary>The key whose carousel the big knob turns on this page: the first one that wants it, or the first key of such a group.</summary>
+    public Control? TurnedByKnob => Enumerable.Range(0, Keys).Where(k => GroupOf(k) is { } group
+            ? group.More is { Count: > 0 } && (group.Carousel ?? new GroupCarousel()).Turn == KeyCarousel.ByKnob && group.KeyAt(0, 0, DeckColumns) == k
+            : CarouselOf(Control.Key(k)) is { Turn: KeyCarousel.ByKnob, Items.Count: > 1 })
+        .Select(k => (Control?)Control.Key(k)).FirstOrDefault();
 
     /// <summary>Why an action can't go into a control's carousel, or null if it can.</summary>
     public string? WhyNotInCarousel(Control control, string actionId) =>

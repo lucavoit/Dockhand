@@ -20,7 +20,13 @@ internal sealed record KeyFace(SKPicture Picture, string? State = null, bool Cac
 }
 
 /// <summary>An entry of a carousel. When another one of the same carousel follows, it slides in.</summary>
-internal sealed record KeyTurn(object Carousel, int At, int Direction);
+internal sealed record KeyTurn(object Carousel, int At, int Direction)
+{
+    /// <summary>For a key group: its keys in reading order. Their pictures move together, as one.</summary>
+    public IReadOnlyList<int>? Keys { get; init; }
+
+    public int Columns { get; init; } = 1;
+}
 
 /// <summary>
 /// Moves key pictures: a pressed key, a page change, a key that changes state. It always ends on the newest
@@ -50,6 +56,7 @@ internal sealed class KeyAnimator : IDisposable
     private readonly Dictionary<int, KeyFace> _faces = new();
     private readonly Dictionary<int, Move> _moves = new();
     private readonly Dictionary<int, long> _pokes = new();
+    private readonly Dictionary<object, Change> _groups = new();
     private Change? _change;
     private int _period; // 0 = the timer rests
     private long _sceneDrawn;
@@ -59,8 +66,11 @@ internal sealed class KeyAnimator : IDisposable
     /// <summary>One key: pressed (<see cref="From"/> is null) or changing from another picture.</summary>
     private sealed record Move(string Kind, SKPicture? From, long Start, int Direction = 1);
 
-    private sealed class Change(string kind, int pictures, int direction, Dictionary<int, SKPicture> before)
+    /// <summary>Several keys that change together: all of them (<paramref name="keys"/> is null), or a group.</summary>
+    private sealed class Change(string kind, int pictures, int direction, Dictionary<int, SKPicture> before, IReadOnlyList<int>? keys = null, int columns = 0)
     {
+        public IReadOnlyList<int>? Keys => keys;
+        public int Columns => columns;
         public string Kind => kind;
         public int Pictures => pictures;
         public int Direction => direction;
@@ -95,17 +105,36 @@ internal sealed class KeyAnimator : IDisposable
                 change.Drawn.Add(key);
                 return true;
             }
+            if (_groups.Values.FirstOrDefault(g => g.Keys!.Contains(key)) is { } group)
+            {
+                group.Drawn.Add(key);
+                return true;
+            }
+            if (Follows(before, face) is { Keys: { } keys } next)
+            {
+                if (_deck() is null || !_slides())
+                    return false;
+                foreach (var k in keys)
+                    _moves.Remove(k);
+                var stills = keys.Where(k => k != key && _faces.ContainsKey(k)).ToDictionary(k => k, k => Still(_faces[k]));
+                stills[key] = Still(before!);
+                var slide = new Change(MotionSettings.Slide, PressPictures, next.Direction, stills, keys, next.Columns);
+                slide.Drawn.Add(key);
+                _groups[next.Carousel] = slide;
+                Run();
+                return true;
+            }
             if (_moves.ContainsKey(key))
                 return true;
             if (face.Scene is { Reacts: true })
                 Run();
             if (_pokes.ContainsKey(key) && face.Scene is not null)
                 return _deck() is not null;
-            if (before?.Turn is { } was && face.Turn is { } turn && ReferenceEquals(was.Carousel, turn.Carousel) && was.At != turn.At)
+            if (Follows(before, face) is { } turn)
             {
                 if (_deck() is null || !_slides())
                     return false;
-                Begin(key, new Move(MotionSettings.Slide, Still(before), Stopwatch.GetTimestamp(), turn.Direction));
+                Begin(key, new Move(MotionSettings.Slide, Still(before!), Stopwatch.GetTimestamp(), turn.Direction));
                 return true;
             }
             if (before?.State is null || face.State is null || before.State == face.State || _deck() is null)
@@ -115,11 +144,15 @@ internal sealed class KeyAnimator : IDisposable
         }
     }
 
+    /// <summary>The turn that leads from one picture of a carousel to another one, or null.</summary>
+    private static KeyTurn? Follows(KeyFace? before, KeyFace face) =>
+        before?.Turn is { } was && face.Turn is { } turn && ReferenceEquals(was.Carousel, turn.Carousel) && was.At != turn.At ? turn : null;
+
     public void Press(int key, string kind)
     {
         lock (_gate)
         {
-            if (_change is not null || !_faces.ContainsKey(key) || _deck() is null)
+            if (_change is not null || _groups.Values.Any(g => g.Keys!.Contains(key)) || !_faces.ContainsKey(key) || _deck() is null)
                 return;
             if (_faces[key].Scene is { Reacts: true })
             {
@@ -139,6 +172,7 @@ internal sealed class KeyAnimator : IDisposable
             if (_deck() is null || _faces.Count == 0)
                 return;
             _moves.Clear();
+            _groups.Clear();
             _pokes.Clear();
             _change = new Change(kind, pictures, direction, _faces.ToDictionary(f => f.Key, f => Still(f.Value)));
             Run();
@@ -151,6 +185,7 @@ internal sealed class KeyAnimator : IDisposable
         lock (_gate)
         {
             _moves.Clear();
+            _groups.Clear();
             _pokes.Clear();
             _change = null;
             Pause();
@@ -175,7 +210,7 @@ internal sealed class KeyAnimator : IDisposable
     private void Calm()
     {
         var scenes = _faces.Values.Where(f => f.Scene is { Reacts: true }).Select(f => f.Scene!.Key).ToList();
-        if (_change is not null || _moves.Count > 0 || _pokes.Count > 0)
+        if (_change is not null || _groups.Count > 0 || _moves.Count > 0 || _pokes.Count > 0)
             Run();
         else if (scenes.Count == 0)
             Pause();
@@ -230,6 +265,8 @@ internal sealed class KeyAnimator : IDisposable
                 Draw(deck.Model, change);
             else
             {
+                foreach (var group in _groups.Values.ToList())
+                    Draw(deck.Model, group);
                 foreach (var (key, move) in _moves.ToList())
                     Draw(deck.Model, key, move);
                 DrawScenes(deck.Model);
@@ -271,10 +308,10 @@ internal sealed class KeyAnimator : IDisposable
 
     private void Draw(DeviceModel model, Change change)
     {
-        var keys = model.DisplayKeys;
+        var keys = change.Keys ?? [.. Enumerable.Range(0, model.DisplayKeys)];
         if (change.Start is null)
         {
-            if (change.Drawn.Count < keys && Stopwatch.GetElapsedTime(change.Asked).TotalMilliseconds < PatienceMs)
+            if (change.Drawn.Count < keys.Count && Stopwatch.GetElapsedTime(change.Asked).TotalMilliseconds < PatienceMs)
                 return;
             change.Start = Stopwatch.GetTimestamp();
             return;
@@ -282,16 +319,20 @@ internal sealed class KeyAnimator : IDisposable
         var p = Progress(change.Start.Value, change.Pictures);
         if (p >= 1)
         {
-            _change = null;
-            for (var key = 0; key < keys; key++)
+            if (change.Keys is null)
+                _change = null;
+            else
+                _groups.Remove(_groups.First(g => g.Value == change).Key);
+            foreach (var key in keys)
                 Rest(model, key);
             return;
         }
         SKPicture? After(int k) => change.Drawn.Contains(k) ? Moment(k) : change.Before.GetValueOrDefault(k);
-        for (var key = 0; key < keys; key++)
+        var columns = change.Keys is null ? DeckRuntime.ColumnsOf(keys.Count) : change.Columns;
+        for (var cell = 0; cell < keys.Count; cell++)
         {
-            var k = key;
-            _frame(k, KeyRenderer.Render(model, c => KeyMotion.Change(c.Canvas, change.Kind, change.Before.GetValueOrDefault, After, p, k, DeckRuntime.ColumnsOf(keys), keys, change.Direction)));
+            var at = cell;
+            _frame(keys[at], KeyRenderer.Render(model, c => KeyMotion.Change(c.Canvas, change.Kind, i => change.Before.GetValueOrDefault(keys[i]), i => After(keys[i]), p, at, columns, keys.Count, change.Direction)));
         }
     }
 

@@ -26,6 +26,7 @@ public sealed class CarouselTurner
     private readonly HashSet<int> _calling = [], _seen = [];
     private long _due, _settled;
     private long? _held;
+    private int? _back; // after something was brought to the front of one that only turns by hand
     private (int Item, long At)? _before; // what it showed until it turned by itself
 
     public CarouselTurner(int count, int seconds, bool attention, int at, long now)
@@ -61,7 +62,7 @@ public sealed class CarouselTurner
         if (_count < 2 || by == 0)
             return false;
         Seen(At); // turned away from it on purpose
-        _before = null;
+        (_before, _back) = (null, null);
         Go(((At + by) % _count + _count) % _count, by);
         _due = now + Math.Max(RestMs, _every);
         _settled = now + SettleMs;
@@ -85,10 +86,28 @@ public sealed class CarouselTurner
 
     public void Release() => _held = null;
 
+    /// <summary>Shows an item for a while, unless someone is just using what is there. True if another one shows now.</summary>
+    public bool Bring(int item, long now)
+    {
+        if (_count < 2 || item < 0 || item >= _count || IsHeld(now) || now < _settled || Waits)
+            return false;
+        var before = At;
+        if (before != item)
+        {
+            Itself(item, now);
+            if (_every == 0)
+                _back ??= before;
+        }
+        _due = now + Math.Max(RestMs, _every);
+        return before != item;
+    }
+
+    private bool IsHeld(long now) => _held is { } since && now - since < LongestHoldMs;
+
     /// <summary>Time passes. True if it turned by itself.</summary>
     public bool Tick(long now)
     {
-        if (_count < 2 || (_held is { } since && now - since < LongestHoldMs) || Waits)
+        if (_count < 2 || IsHeld(now) || Waits)
             return false;
         if (_attention && now >= _settled)
         {
@@ -98,7 +117,14 @@ public sealed class CarouselTurner
                     return Itself((At + step) % _count, now);
             }
         }
-        if (_every == 0 || now < _due)
+        if (_every == 0)
+        {
+            if (_back is not { } back || now < _due)
+                return false;
+            _back = null;
+            return back != At && Itself(back, now, -1);
+        }
+        if (now < _due)
             return false;
         if (now - _due > MissedMs)
         {
@@ -108,10 +134,10 @@ public sealed class CarouselTurner
         return Itself((At + 1) % _count, now);
     }
 
-    private bool Itself(int item, long now)
+    private bool Itself(int item, long now, int direction = 1)
     {
         _before = (At, now);
-        Go(item, 1);
+        Go(item, direction);
         _due = now + _every;
         return true;
     }

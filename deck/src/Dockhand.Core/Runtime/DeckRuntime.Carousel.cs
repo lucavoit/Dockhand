@@ -72,14 +72,20 @@ public sealed partial class DeckRuntime
             Turn(carousel, t => t.Tick(Environment.TickCount64));
     }
 
-    /// <summary>The knob turns the page's first carousel that wants it. False if there is none, or a menu is open.</summary>
+    /// <summary>The knob turns the page's first carousel that wants it, on a key or a group. False if there is none, or a menu is open.</summary>
     private bool TurnByKnob(InputEvent input)
     {
         if (input.Kind != InputKind.Turn || input.Control != Control.Knob(KeyCarousel.Knob) || _popups?.IsOpen == true)
             return false;
-        if (Carousels().FirstOrDefault(c => c.Settings.Turn == KeyCarousel.ByKnob && c.Items.Count > 1 && CanTurn(c.Shown.Control)) is not { } carousel)
+        var carousel = Carousels().FirstOrDefault(c => c.Settings.Turn == KeyCarousel.ByKnob && c.Items.Count > 1 && CanTurn(c.Shown.Control));
+        var group = GroupTurns().Where(g => g.Settings.Turn == KeyCarousel.ByKnob).MinBy(g => g.Keys[0]);
+        bool By(CarouselTurner t) => t.Turn(Math.Sign(input.Delta), Environment.TickCount64);
+        if (group is not null && (carousel is null || group.Keys[0] < carousel.Shown.Control.Index))
+            Turn(group, By);
+        else if (carousel is not null)
+            Turn(carousel, By);
+        else
             return false;
-        Turn(carousel, t => t.Turn(Math.Sign(input.Delta), Environment.TickCount64));
         return true;
     }
 

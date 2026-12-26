@@ -72,9 +72,11 @@ public sealed partial class EditorSession : IDisposable
     {
         if (GroupCell(index) is { } member)
         {
-            var slot = SlotOf(Control.Key(index));
-            return GroupPainter.Preview(member.Group, member.Column, member.Row, Catalog.GroupData,
-                GroupPainter.IndicatorOf(slot, member.Group, Catalog.Registry), Themes.ForKey(look, slot, index)?.WithScene(null), AppFaceOf(member.Group));
+            var own = SlotOf(Control.Key(index));
+            var view = member.Group.Showing(PictureAt(member.Group));
+            var slot = view.Pictures[0].SlotOn(own, member.Row * view.Columns + member.Column) ?? own;
+            return GroupPainter.Preview(view, member.Column, member.Row, Catalog.GroupData,
+                GroupPainter.IndicatorOf(slot, view, Catalog.Registry), Themes.ForKey(look, own, index)?.WithScene(null), AppFaceOf(view));
         }
         return Catalog.Preview(SlotOf(Control.Key(index)), look, Document.Profile, index, Keys);
     }
