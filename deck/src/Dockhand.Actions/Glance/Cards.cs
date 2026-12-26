@@ -1,0 +1,227 @@
+using System.ComponentModel;
+using System.Globalization;
+using Dockhand.Actions.AiUsage;
+using Dockhand.Actions.Departures;
+using Dockhand.Actions.Desktop;
+using Dockhand.Actions.Toggl;
+using Dockhand.Core.Actions;
+using Dockhand.Core.Rendering;
+using SkiaSharp;
+
+namespace Dockhand.Actions.Glance;
+
+public sealed class DeparturesCardSettings : RouteSettings
+{
+    [DisplayName("Departures in the overview")]
+    [Description("1 to 4. The card's own page shows more.")]
+    public int Count { get; set; } = 2;
+}
+
+/// <summary>The next departures of one route. For several routes, add the card several times.</summary>
+public sealed class DeparturesCard(DepartureService departures) : GlanceCard<DeparturesCardSettings>
+{
+    public override int OverviewRows => Math.Clamp(Settings.Count, 1, 4);
+
+    public override string Footer
+    {
+        get
+        {
+            var now = departures.Now;
+            if (!Settings.RouteAt(now).IsSet || departures.Board(Settings).At is not { } at)
+                return "";
+            return $"To {Settings.Destination(now)}. {Settings.Source}, {DepartureText.Clock(at)}";
+        }
+    }
+
+    public override IReadOnlyList<GlanceRow> Overview() => Rows(full: false);
+
+    public override IReadOnlyList<GlanceRow> Details() => Rows(full: true);
+
+    private IReadOnlyList<GlanceRow> Rows(bool full)
+    {
+        var now = departures.Now;
+        var route = Settings.RouteAt(now);
+        if (!route.IsSet)
+            return [new GlanceRow("Pick your stops in the editor") { Faded = true }];
+        var board = departures.Board(Settings);
+        var next = Settings.Next(board, now);
+        if (next.Count == 0)
+            return [new GlanceRow(board.Error ?? (board.At is null ? "Loading\u2026" : "Nothing leaves soon")) { Faded = true }];
+        var old = DepartureText.IsOld(board, now);
+        return [.. next.Take(full ? 8 : OverviewRows).Select(r => Row(r, full, old, route.From.Count > 1, now))];
+    }
+
+    private static GlanceRow Row(Reachable r, bool full, bool old, bool severalStops, DateTimeOffset now)
+    {
+        var d = r.Departure;
+        var delay = old ? "no connection" : DepartureText.Delay(d);
+        var stop = severalStops ? d.From.Name : "";
+        var leave = d.Cancelled || old ? "" : r.TimeToGo ? "go now" : r.LeaveIn < r.LeavesIn && r.LeaveIn < TimeSpan.FromHours(1) ? $"go in {DepartureText.In(r.LeaveIn)}" : "";
+        string Join(params string[] parts) => string.Join(" \u00B7 ", parts.Where(p => p.Length > 0));
+        var day = d.Leaves.ToLocalTime().Date != now.ToLocalTime().Date ? "tomorrow" : "";
+        if (d.Cancelled)
+            delay = ""; // the value says so
+        return new GlanceRow(full ? $"{DepartureText.Clock(d.Leaves)} \u2013 {DepartureText.Clock(d.Arrives)}" : DepartureText.Clock(d.Leaves),
+            Join(delay, day, full && d.Platform is { Length: > 0 } platform ? $"platform {platform}" : "", stop),
+            d.Cancelled ? "cancelled" : DepartureText.In(r.LeavesIn), leave)
+        {
+            Badge = d.Line, Faded = old || d.Cancelled,
+            ValueColor = d.Cancelled ? Theme.Error : !old && r.TimeToGo ? Theme.Warn : null,
+        };
+    }
+}
+
+public sealed class TogglCardSettings
+{
+    [DisplayName("Today's hours")]
+    public bool Today { get; set; } = true;
+
+    [DisplayName("Goal for the day")]
+    [Description("In hours, for a bar. 0 = no bar.")]
+    public double Goal { get; set; }
+}
+
+public sealed class TogglCard(TogglService toggl) : GlanceCard<TogglCardSettings>
+{
+    private static string Hours(TimeSpan t) => $"{(int)t.TotalHours}:{t.Minutes:00}";
+
+    public override IReadOnlyList<GlanceRow> Overview() => Rows(full: false);
+
+    public override IReadOnlyList<GlanceRow> Details() => Rows(full: true);
+
+    private List<GlanceRow> Rows(bool full)
+    {
+        if (toggl.LastError is { } error && toggl.Running is null)
+            return [new GlanceRow(toggl.State == Dockhand.Core.Services.ServiceState.Ready ? error : "Toggl isn't connected") { Faded = true }];
+        var now = DateTimeOffset.Now;
+        var today = toggl.Today(now);
+        float? level = Settings.Goal > 0 ? (float)(today.TotalHours / Settings.Goal) : null;
+        var project = toggl.Running?.ProjectId is { } id ? toggl.Projects.GetValueOrDefault(id) : null;
+        var color = project?.Color is { } c ? KeyCanvas.Color(c) : (SKColor?)null;
+        var what = toggl.Running is not { } running ? "Not tracking"
+            : project?.Name ?? (running.Description is { Length: > 0 } said ? said : "No project");
+        var time = toggl.Running?.Elapsed(now) is { } elapsed ? Hours(elapsed) : "";
+        if (!full)
+            return [new GlanceRow(what, time, Settings.Today ? $"{Hours(today)} today" : "") { Color = color, Level = level, Faded = toggl.Running is null }];
+        List<GlanceRow> rows = [new GlanceRow(what, toggl.Running?.Description is { Length: > 0 } description && description != what ? description : "", time) { Color = color, Faded = toggl.Running is null }];
+        if (Settings.Today)
+            rows.Add(new GlanceRow("Today", "", Settings.Goal > 0 ? $"{Hours(today)} of {Hours(TimeSpan.FromHours(Settings.Goal))}" : Hours(today)) { Level = level });
+        foreach (var p in toggl.RecentProjects.Select(p => (p.Name, p.Color, Time: toggl.Today(p.Id, now))).Where(p => p.Time > TimeSpan.Zero).OrderByDescending(p => p.Time).Take(5))
+            rows.Add(new GlanceRow(p.Name, "", Hours(p.Time)) { Level = (float)(p.Time / today), Color = p.Color is { } own ? KeyCanvas.Color(own) : null });
+        return rows;
+    }
+}
+
+public sealed class PcCardSettings
+{
+    public bool Processor { get; set; } = true;
+    public bool Memory { get; set; } = true;
+    public bool Graphics { get; set; }
+    public bool Temperature { get; set; }
+}
+
+public sealed class PcCard : GlanceCard<PcCardSettings>
+{
+    public override IReadOnlyList<GlanceRow> Overview()
+    {
+        // One line for all of them: "CPU 23 %   RAM 41 %".
+        var shown = Readings(all: false).Select(r => $"{r.Short} {r.Text}").ToList();
+        return [new GlanceRow(shown.Count == 0 ? "Nothing picked" : string.Join("    ", shown)) { Faded = shown.Count == 0 }];
+    }
+
+    public override IReadOnlyList<GlanceRow> Details() => [.. Readings(all: true).Select(r => new GlanceRow(r.Name, "", r.Text)
+    {
+        Level = (float)((r.Value ?? 0) / 100), Color = r.Value >= 90 ? Theme.Error : r.Value >= 70 ? Theme.Warn : null, Faded = r.Value is null,
+    })];
+
+    private IEnumerable<(string Name, string Short, double? Value, string Text)> Readings(bool all)
+    {
+        var s = SystemStats.Read(); // reads at most once a second
+        static string Percent(double? v) => v is { } p ? $"{p:0} %" : "n/a";
+        if (all || Settings.Processor)
+            yield return ("Processor", "CPU", s.Cpu, Percent(s.Cpu));
+        if (all || Settings.Memory)
+            yield return ("Memory", "RAM", s.Ram, Percent(s.Ram));
+        if (all || Settings.Graphics)
+            yield return ("Graphics", "GPU", s.Gpu, Percent(s.Gpu));
+        if (all || Settings.Temperature)
+            yield return ("Temperature", "Temp", s.TemperatureC, s.TemperatureC is { } t ? $"{t:0} °C" : "n/a");
+    }
+}
+
+public sealed class AiUsageCardSettings
+{
+    [Choices("claude", "copilot")]
+    public string Provider { get; set; } = "claude";
+
+    [DisplayName("Claude limit")]
+    [Description("In thousands of tokens for 5 hours; 0 = your previous peak.")]
+    public double ClaudeLimit { get; set; }
+}
+
+public sealed class AiUsageCard(AiUsageService usage) : GlanceCard<AiUsageCardSettings>
+{
+    private bool IsClaude => string.Equals(Settings.Provider, "claude", StringComparison.OrdinalIgnoreCase);
+
+    public override IReadOnlyList<GlanceRow> Overview() => [Rows()[0]];
+
+    public override IReadOnlyList<GlanceRow> Details() => Rows();
+
+    private List<GlanceRow> Rows()
+    {
+        var s = usage.Current;
+        if (IsClaude)
+        {
+            if (s.Claude is not { } c)
+                return [new GlanceRow(s.ClaudeError ?? "No data") { Faded = true }];
+            var own = (long)(Settings.ClaudeLimit * 1000);
+            return [Row("Claude, 5 hours", c.Block.Used, own > 0 ? own : c.Block.AutoLimit, c.Block.ResetsAt), Row("Claude, today", c.Today.Used, c.Today.AutoLimit, c.Today.ResetsAt), Row("Claude, 7 days", c.Week.Used, c.Week.AutoLimit, c.Week.ResetsAt)];
+        }
+        if (s.Copilot is not { } q)
+            return [new GlanceRow(s.CopilotNeedsSignIn ? "Copilot needs a sign-in: press its key" : s.CopilotError ?? "No data") { Faded = true }];
+        return [Row("Copilot", q.Used, q.Unlimited ? 0 : q.Limit, q.ResetsAt)];
+    }
+
+    private static GlanceRow Row(string name, long used, long limit, DateTimeOffset? resets)
+    {
+        var share = limit > 0 ? used / (double)limit : 0;
+        var until = AiUsageAction.UntilReset(resets);
+        return new GlanceRow(name, until.Length > 0 ? $"resets in {until}" : "", limit > 0 ? $"{share * 100:0} %" : AiUsageAction.Fmt(used),
+            limit > 0 ? $"{AiUsageAction.Fmt(used)} of {AiUsageAction.Fmt(limit)}" : "")
+        {
+            Level = limit > 0 ? (float)share : null, Color = share >= 0.9 ? Theme.Error : share >= 0.7 ? Theme.Warn : null,
+        };
+    }
+}
+
+public sealed class CountdownCardSettings
+{
+    [Description("Year, month and day, e.g. 2027-07-10.")]
+    public string Date { get; set; } = "";
+
+    [DisplayName("Every year")]
+    [Description("For birthdays: counts to the next one.")]
+    public bool EveryYear { get; set; }
+}
+
+public sealed class CountdownCard : GlanceCard<CountdownCardSettings>
+{
+    /// <summary>For tests.</summary>
+    internal Func<DateOnly> Today { get; init; } = () => DateOnly.FromDateTime(DateTime.Now);
+
+    public override IReadOnlyList<GlanceRow> Overview()
+    {
+        if (!DateOnly.TryParseExact(Settings.Date.Trim(), "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return [new GlanceRow("Set a date in the editor") { Faded = true }];
+        var today = Today();
+        var first = date;
+        if (Settings.EveryYear)
+        {
+            for (var years = Math.Max(0, today.Year - first.Year); date < today; years++)
+                date = first.AddYears(years); // from the first one, so 29 February stays that
+        }
+        var days = date.DayNumber - today.DayNumber;
+        return [new GlanceRow(date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture), date.DayOfWeek.ToString(),
+            days switch { 0 => "today", 1 => "tomorrow", -1 => "yesterday", > 1 => $"{days} days", _ => $"{-days} days ago" }) { ValueColor = days == 0 ? Theme.Warn : null }];
+    }
+}

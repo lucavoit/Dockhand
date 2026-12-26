@@ -161,6 +161,16 @@ public sealed class ActionCatalogView : IDisposable
     public ISettingOptions? Options(SettingField field) =>
         field.OptionsSource is { } source ? (ISettingOptions?)_provider.GetService(source) : null;
 
+    /// <summary>The search behind a field with too many choices for a list, or null if it has none.</summary>
+    public ISettingSearch? Search(SettingField field) =>
+        field is { Kind: SettingKind.Search, OptionsSource: { } source } ? (ISettingSearch?)_provider.GetService(source) : null;
+
+    /// <summary>Where departures can come from.</summary>
+    public IReadOnlyList<string> DepartureSources => [.. _provider.GetServices<Dockhand.Actions.Departures.IDepartureSource>().Select(s => s.Name)];
+
+    /// <summary>The kinds of cards a Glance menu can have.</summary>
+    public IReadOnlyList<Dockhand.Actions.Glance.GlanceCardKind> CardKinds => [.. _provider.GetServices<Dockhand.Actions.Glance.GlanceCardKind>()];
+
     /// <summary>The named workflows in ShareNot's settings.</summary>
     public IReadOnlyList<string> ShareNotWorkflows => _provider.GetService<Dockhand.Actions.ShareNot.ShareNotClient>()?.Workflows() ?? [];
 
@@ -348,6 +358,15 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
             else
                 _values.Remove(key);
         }
+    }
+
+    /// <summary>Writes a value as it is; null clears it.</summary>
+    public void Set(string key, JsonNode? value)
+    {
+        if (value is null)
+            _values.Remove(key);
+        else
+            _values[key] = value.DeepClone();
     }
 
     public void SetBool(SettingField field, bool value) => Put(field, JsonValue.Create(value));

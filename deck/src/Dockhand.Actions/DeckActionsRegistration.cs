@@ -1,5 +1,7 @@
 using Dockhand.Actions.AiUsage;
 using Dockhand.Actions.Deck;
+using Dockhand.Actions.Departures;
+using Dockhand.Actions.Glance;
 using Dockhand.Actions.Info;
 using Dockhand.Actions.Desktop;
 using Dockhand.Actions.Media;
@@ -58,6 +60,12 @@ public static class DeckActionsRegistration
         services.AddDeckAction<StatsAction>("info.stats", "PC stats", "Info", "CPU, RAM, GPU, temperature, disk or network, as a gauge or a graph. Press opens Task Manager.", ActionPlacement.Screen);
         services.AddDeckAction<TimerAction>("info.timer", "Timer", "Info", "Stopwatch or countdown. Press to start or pause, press twice or hold to reset.");
 
+        // Trains and buses. Another source of departures = one class and one AddDepartureSource line.
+        services.AddDepartureSource<TransitousSource>(TransitousSource.Host);
+        services.AddDeckService<DepartureService>();
+        services.AddSingleton<StopSearch>();
+        services.AddDeckAction<NextDepartureAction>("info.departure", "Next departure", "Info", "Your next train or bus, and when to leave for it. Press opens Glance.", ActionPlacement.Screen, menu: DeckMenu.Glance);
+
         // AI usage (replaces the old Stream Dock plugin and its Node helper)
         services.AddSingleton(_ => new ClaudeUsageReader());
         services.AddDeckHttpClient<CopilotQuotaClient>(CopilotQuotaClient.Hosts);
@@ -83,7 +91,29 @@ public static class DeckActionsRegistration
         services.AddPopupMenu<CaptureMenu>("capture", "Capture", "Screenshot, GIF, MP4, read text and your ShareNot workflows.", "crop", "#a3e635", keyState: typeof(RecordingKeyState), entries: typeof(CaptureEntries), looks: looks);
         services.AddPopupMenu<LatestCaptureMenu>("latestCapture", "Latest capture", "Edit, copy or pin your newest ShareNot capture.", "image", "#a3e635", entries: typeof(LatestCaptureEntries), looks: looks);
         services.AddPopupMenu<PagesMenu>("pages", "Pages", "All pages of the deck. Goes to the one you choose.", "panels-top-left", PageEntries.Violet, entries: typeof(PageEntries), looks: looks);
+        services.AddPopupMenu<GlanceMenu>(DeckMenu.Glance, "Glance", "Only shows things: your next train, the PC, Toggl and more. You choose the cards.", "glasses", "#38bdf8",
+            looks: [new(GlanceMenu.All, "All cards, then one by one"), new(GlanceMenu.Single, "One card at a time")]);
+
+        // Cards for Glance
+        services.AddGlanceCard<DeparturesCard, DeparturesCardSettings>("departures", "Train and bus", "The next departures of one route.", "train-front", "#38bdf8");
+        services.AddGlanceCard<TogglCard, TogglCardSettings>("toggl", "Toggl", "The running timer and today's hours.", "clock", "#e57cd8");
+        services.AddGlanceCard<PcCard, PcCardSettings>("pc", "PC", "Processor, memory, graphics and temperature.", "cpu", "#34d399");
+        services.AddGlanceCard<AiUsageCard, AiUsageCardSettings>("ai", "AI usage", "What is left of Claude Code or Copilot.", "sparkles", "#a78bfa");
+        services.AddGlanceCard<CountdownCard, CountdownCardSettings>("countdown", "Countdown", "Days until a date.", "calendar-days", "#f59e0b");
 
         return services;
     }
+
+    /// <summary>Adds a place to get departures from. It shows up under "Data source" by its name; the first one is the default.</summary>
+    public static IServiceCollection AddDepartureSource<TSource>(this IServiceCollection services, params string[] hosts) where TSource : class, IDepartureSource
+    {
+        services.AddDeckHttpClient<TSource>(hosts)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = System.Net.DecompressionMethods.All });
+        return services.AddSingleton<IDepartureSource>(sp => sp.GetRequiredService<TSource>());
+    }
+
+    /// <summary>Adds a kind of card to the Glance menu. The editor makes its form from <typeparamref name="TSettings"/>.</summary>
+    public static IServiceCollection AddGlanceCard<TCard, TSettings>(this IServiceCollection services, string id, string name, string description, string icon, string color)
+        where TCard : GlanceCard<TSettings> where TSettings : class, new() =>
+        services.AddSingleton(new GlanceCardKind(id, name, description, icon, Dockhand.Core.Rendering.KeyCanvas.Color(color), typeof(TCard), typeof(TSettings)));
 }

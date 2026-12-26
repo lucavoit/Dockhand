@@ -115,6 +115,7 @@ internal abstract partial class FormPanel : UserControl
                 {
                     ChoicesAttribute.Pages => _session.Document.Pages,
                     ChoicesAttribute.Fonts => KeyCanvas.InstalledFonts(),
+                    Dockhand.Actions.Departures.RouteSettings.SourceNames => _session.Catalog.DepartureSources,
                     Dockhand.Actions.ShareNot.WorkflowSettings.ShareNotWorkflows => _session.Catalog.ShareNotWorkflows,
                     _ => [c],
                 }).Distinct().ToList();
@@ -165,6 +166,9 @@ internal abstract partial class FormPanel : UserControl
                 break;
             case SettingKind.Options when _session.Catalog.Options(field) is { } source:
                 input = OptionsPicker(editor, field, source, commit);
+                break;
+            case SettingKind.Search when _session.Catalog.Search(field) is { } finder:
+                input = SearchInput(editor, field, finder, commit);
                 break;
             case SettingKind.Icon:
                 input = IconPicker(editor.GetText(field), Apply);

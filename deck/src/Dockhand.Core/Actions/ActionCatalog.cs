@@ -96,7 +96,7 @@ public enum SettingFormat
     File,
 }
 
-public enum SettingKind { Text, Multiline, Number, Integer, Toggle, Color, Choice, List, Json, Icon, Options }
+public enum SettingKind { Text, Multiline, Number, Integer, Toggle, Color, Choice, List, Json, Icon, Options, Search }
 
 /// <summary>One field of an action's settings, as the editor shows it.</summary>
 public sealed record SettingField(
@@ -157,7 +157,7 @@ public static class SettingsSchema
                     p.GetCustomAttribute<DescriptionAttribute>()?.Description,
                     p.GetCustomAttribute<ChoicesAttribute>()?.Values ?? [],
                     def,
-                    p.GetCustomAttribute<OptionsFromAttribute>()?.Source,
+                    p.GetCustomAttribute<OptionsFromAttribute>()?.Source ?? p.GetCustomAttribute<SearchFromAttribute>()?.Source,
                     p.GetCustomAttribute<AdvancedAttribute>() is not null,
                     p.GetCustomAttribute<FormatAttribute>()?.Format ?? SettingFormat.Plain));
             }
@@ -172,6 +172,8 @@ public static class SettingsSchema
             return SettingKind.Choice;
         if (p.GetCustomAttribute<OptionsFromAttribute>() is not null)
             return SettingKind.Options;
+        if (p.GetCustomAttribute<SearchFromAttribute>() is not null)
+            return SettingKind.Search;
         if (type == typeof(string))
         {
             if (p.GetCustomAttribute<ColorAttribute>() is not null)

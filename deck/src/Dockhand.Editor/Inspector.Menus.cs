@@ -77,6 +77,8 @@ internal sealed partial class Inspector
         _refreshPreview = null;
         if (menu.Show == DeckMenu.Own)
             BuildEntries(name);
+        else if (menu.Show == DeckMenu.Glance)
+            BuildCards(name);
         else if (menu.Show == "app")
         {
             var lists = _session.Catalog.AppLists.ToList();
@@ -104,13 +106,15 @@ internal sealed partial class Inspector
             card.Children.Add(Dropdown("Look", "MenuLook", kind!.Looks.Select(l => (l.Id, l.Name)), menu.Look ?? kind.Looks[0].Id,
                 id => _session.ChangeMenu(name, m => m with { Look = id })));
 
-        var turning = Section("Turning and choosing");
+        var reads = menu.Show == DeckMenu.Glance; // nothing to choose
+        var turning = Section(reads ? "Turning and closing" : "Turning and choosing");
         turning.Children.Add(Dropdown("Turned with", "MenuKnob", new[] { 1, 0, 2 }.Append(menu.Knob).Distinct().Select(k => (k, Heading(DeckControl.Knob(k)))), menu.Knob,
-            knob => _session.ChangeMenu(name, m => m with { Knob = knob }), "Turning moves, pressing it chooses. It does its normal job again when the menu is closed."));
+            knob => _session.ChangeMenu(name, m => m with { Knob = knob }), reads ? "Turning goes from card to card, pressing it closes the menu. It does its normal job again when the menu is closed." : "Turning moves, pressing it chooses. It does its normal job again when the menu is closed."));
         turning.Children.Add(Dropdown("Closes after", "MenuSeconds",
             new[] { 2, 3, 4, 6, 10 }.Append(menu.Seconds).Where(s => s > 0).Distinct().Order().Append(0).Select(s => (s, s == 0 ? "Never by itself" : s == 1 ? "1 second" : $"{s} seconds")), menu.Seconds,
             seconds => _session.ChangeMenu(name, m => m with { Seconds = seconds }),
-            menu.Seconds == 0 ? "Only a press of the knob chooses."
+            reads ? menu.Seconds == 0 ? "Only a press closes it." : "Counted from the last turn."
+                : menu.Seconds == 0 ? "Only a press of the knob chooses."
                 : menu.Show == "media" ? "Counted from the last turn."
                 : "Counted from the last turn, and then it takes your choice. Without a turn it only closes."));
 

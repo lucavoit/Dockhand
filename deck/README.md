@@ -193,12 +193,13 @@ then turns and chooses, and does its normal job again once the menu is closed.
 - `knob` is the knob that turns: 0 left, 1 big (default), 2 right. `look` is `list` or `dial`.
 - `show` is `own` (default: your `entries`), `toggl` (projects), `media` (right for the next song,
   left for the previous one), `capture` (screenshot, GIF, MP4, window, screen, read text, your ShareNot workflows),
-  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder) or `pages` (go to any page of the deck). `items` sorts, renames (`label`)
+  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck)
+  or `glance` (only shows things, see [Glance](#glance)). `items` sorts, renames (`label`)
   and hides (`hidden`) what these menus offer: `"items": [ { "id": "gif", "name": "GIF", "label": "Clip" }, { "id": "last", "name": "…", "hidden": true } ]`.
   Entries that aren't listed follow at the end, so new workflows and pages show up by themselves. Of Toggl's projects only the listed
   ones are offered, unless `"others": true`; without `items` all are, the ones used today first. "Stop recording" always comes first.
 - While ShareNot records, a key that only opens a `capture` menu turns red and shows the time.
-- Every profile has the menus *Toggl*, *Songs*, *Capture* and *Latest capture*; if one is missing, it is added. They can be renamed and
+- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages* and *Glance*; if one is missing, it is added. They can be renamed and
   changed, entry by entry, but not deleted. If there are several of a kind, this goes for the first one.
 - An entry is an action with its settings, as on a key. If it fails, the screen says so.
 - A key with only a menu shows the menu's `icon`, `color` and name. A key with an action and a menu
@@ -254,10 +255,49 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `info.clock` | key | `format`, `dateFormat` |
 | `info.stats` | key | `metric` (cpu, ram, gpu, temperature, disk, download, upload), `display` (ring, graph), `drive`, `interval`, `label`, `color`. Press opens Task Manager. |
 | `info.timer` | key/knob | `mode` (stopwatch, countdown), `minutes`, `seconds`, `label`, `sound`. Press starts/pauses, double or long press resets; turning a knob sets the countdown. |
+| `info.departure` | key | The next train or bus of a route that you can still reach: line, time, minutes left, delay. The key gets an amber frame when it is time to go. Settings as for the *Train and bus* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
 | `ai.usage` | key | `provider` (claude, copilot), `claudeMetric`, `claudeLimit`, `style`, `theme`: same as the old plugin. Copilot uses `Dockhand copilot-login`, else the old plugin's sign-in (copied to Credential Manager the first time it works), else other Copilot clients or `gh`. If none works, the key says *Sign in*: press it and a window shows the code and opens GitHub. |
 | `toggl.timer` | key | `showToday`, `showDescription`, `syncMinutes` (default 5, 0 = only at start and on presses). The running timer, ticking every second: project, description, today's total. Press stops it, or resumes the last entry. Replaces Toggl's mini timer window. |
 | `toggl.knob` | knob | Turn or press to open the project popup, turn to pick, press to start (or "Stop timer"). It uses the look and projects of the profile's first `toggl` menu, if there is one. Where no popup can be shown, turning picks on the Toggl timer key instead. |
 | `toggl.switch` | key | `projectId` (empty = stop key), `workspaceId`, `projectName`, `projectColor`, `description`, `label`, `icon`. In the editor, pick the project from a dropdown; it fills in the first four. |
+
+## Glance
+
+![Glance: all cards, one route in full, and the key for the next departure](docs/images/glance.png)
+
+*Glance* is a menu that only shows things. It opens with all cards; turn the knob to go through them one by one, each with
+everything it knows. A press closes it, and so do 8 seconds without a turn (`seconds`, 0 = it stays open). With `"look": "single"` it
+starts with the first card instead.
+
+In the editor, click *Glance* on the shelf's *Menus* tab. Cards can be added, sorted, renamed, hidden and removed, and each has its own
+settings. The same kind can be there several times, e.g. one *Train and bus* card per route. You can also make more menus of this kind.
+
+| Card | `show` | Settings |
+|---|---|---|
+| Train and bus | `departures` | The route (below), and `count`: departures in the overview, 1 to 4 |
+| Toggl | `toggl` | `today` (today's hours), `goal` (hours a day, shown as a bar) |
+| PC | `pc` | `processor`, `memory`, `graphics`, `temperature`: what the overview shows |
+| AI usage | `ai` | `provider` (claude, copilot), `claudeLimit` |
+| Countdown | `countdown` | `date` (2027-07-10), `everyYear` |
+
+```jsonc
+"Glance": { "show": "glance", "cards": [
+  { "show": "departures", "name": "To work", "settings": { "from": { … }, "fromWalk": 6, "to": { … }, "backFrom": "13:00" } },
+  { "show": "pc" }, { "show": "toggl", "hidden": true } ] }
+```
+
+A route has these settings, on the card and on the `info.departure` key:
+
+- `from` and `to`: type a stop in the editor and pick it from the results. `alsoFrom` and `alsoTo` add a second stop on each side,
+  e.g. the bus stop next to the station. Only direct rides are shown, trains and buses in one list.
+- `fromWalk`, `alsoFromWalk`: minutes on foot to those stops. What you can't reach any more is left out, and Glance says when to go.
+- `backFrom`: from this time until midnight the route is shown the other way round, with `backWalk` minutes to the stop there.
+- `show` (trains and buses, only trains, only buses and trams) and `lines` (e.g. `["S1", "100"]`; empty = all).
+- `source`: where the data comes from.
+
+The first source is [Transitous](https://transitous.org), a free service run by volunteers, with
+[timetables of many countries](https://transitous.org/sources/). Whether delays are known depends on the operator; without them the card says
+*timetable*. Dockhand asks only while a key or a card shows the route: every 2 minutes before a departure, otherwise every 10 to 30.
 
 ## Themes
 
@@ -544,6 +584,9 @@ Decisions that shape the code, and why. New ones get added here.
 | **ShareNot is run by its command line and watched from outside** (`ShareNotClient`) | [ShareNot](https://github.com/Cosebdd/ShareNot) records GIF and MP4, reads text and edits, and takes commands from a second start of its .exe. It reports nothing back, so a recording is told by the ffmpeg it runs (checked twice a second, only while such a key is visible) and captures by the folder it saves to. Catches: a paused recording looks stopped, and a ShareNot window that is open comes to the front with every command, so keep it in the tray. | Sending ShareNot's hotkeys (breaks when they change), reading its memory, or capturing and encoding here. |
 | **A page's icon and color belong to the page** (`icon`, `color`) | Set once, they show wherever the page does, and keys that lead there follow. A key's own icon still wins. | Setting them again on every key and menu entry. |
 | **Ready-made menus store only differences** (`items` on a menu) | Order, own names and hidden entries are kept by id, and what isn't listed is added at the end. So a later version's new entries appear in menus you have changed. | Turning a ready-made menu into a copy of its entries, which would never get new ones. |
+| **Departures come through one small interface** (`IDepartureSource`) | Keys, cards and the editor don't know the service behind it. Another one (a city's own API, a home server) is a class with two methods, find stops and list departures, and one `AddDepartureSource` line; it then shows up under *Data source*. | Calling one service's API from the key. |
+| **Transitous as the first source** (`TransitousSource`) | Free, needs no key, and has live times where operators publish them. What leaves at one stop and arrives at the other with the same trip id is a direct ride, so a refresh is two small requests and slower rides aren't dropped as they are by its trip planner. Stop ids change with new timetables, so a stop is found again by its name and place. | Reading timetable websites (their terms forbid it); an API key per user. |
+| **Glance cards are data, not drawings** (`GlanceCard`) | A card returns rows (text, note, value, bar) and the menu draws them, so every card fits every theme. A new one is a class and one `AddGlanceCard` line; its form comes from its settings class. | A drawing routine per card. |
 | **Captures are never cached** | The key with the latest capture shows what was on your screen, so its picture stays in memory only. | The frame cache on disk. |
 | **Toggl synced every 5 minutes, ticking locally** | The free plan allows about 30 requests an hour. One request (today's entries) gives the running timer, its start and today's total; the seconds are counted on the PC. Timers started in the Toggl app or website show up within `syncMinutes` (default 5, a setting on the timer key); presses update at once. | Polling every few seconds like the desktop app. |
 | **PC stats from Windows' own counters** (`SystemStats`) | CPU from kernel times, RAM from memory status, GPU and temperature from performance counters, network from adapter byte counts: no driver, no admin rights, no package such as LibreHardwareMonitor. The catch: temperature is the ACPI thermal zone (a board sensor), not the exact CPU core. | LibreHardwareMonitor (needs admin and a kernel driver). |
