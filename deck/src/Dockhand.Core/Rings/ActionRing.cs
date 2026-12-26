@@ -2,44 +2,37 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
-using Dockhand.Core.Runtime;
 using Dockhand.Device;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
 namespace Dockhand.Core.Rings;
 
 /// <summary>
-/// The ring of actions at the mouse pointer. It shows what the program in front offers and runs what is chosen,
+/// The look of a menu that opens at the mouse pointer. It runs what is chosen
 /// without ever taking the focus: "Save" goes to the program you were in. The mouse and keyboard come from the
 /// host, turns and presses from the deck.
 /// </summary>
-public sealed class ActionRing : IRingOpener, IDisposable
+public sealed class ActionRing : IDisposable
 {
     private const int FrameMs = 16;
     private const float FadeMs = 90;
     private const int StillMs = 160;
     private const int LiveMs = 500;
     private const int MovedPixels = 6;
-    private static readonly TimeSpan ModifierLimit = TimeSpan.FromSeconds(1.5);
-
-    private sealed record Entry(RingSlice Slice, RingFace Face, DeckAction? Live, IReadOnlyList<Entry> Fan);
 
     private readonly IRingScreen _screen;
-    private readonly IServiceProvider _provider;
-    private readonly ProfileStore _profiles;
-    private readonly ActionRegistry _registry;
     private readonly PopupMenus _popups;
     private readonly ILogger _log;
     private readonly object _gate = new();
     private readonly Timer _timer;
     private readonly HashSet<Control> _taken = [];
 
-    private IReadOnlyList<Entry> _entries = [];
+    private IReadOnlyList<MenuChoice> _entries = [];
     private RingChoice? _choice; // null while closed
     private volatile bool _open, _held;
     private bool _moved;
+    private Control _opener;
     private OverlayPlace _place;
     private (int X, int Y) _from, _at;
     private float _size = 1;
@@ -49,9 +42,9 @@ public sealed class ActionRing : IRingOpener, IDisposable
     private SKColor _accent;
     private KeyStyle? _style;
 
-    public ActionRing(IRingScreen screen, IServiceProvider provider, ProfileStore profiles, ActionRegistry registry, PopupMenus popups, ILogger<ActionRing> log)
+    public ActionRing(IRingScreen screen, PopupMenus popups, ILogger<ActionRing> log)
     {
-        (_screen, _provider, _profiles, _registry, _popups, _log) = (screen, provider, profiles, registry, popups, log);
+        (_screen, _popups, _log) = (screen, popups, log);
         _timer = new Timer(_ => Tick());
     }
 
@@ -65,52 +58,66 @@ public sealed class ActionRing : IRingOpener, IDisposable
     public event Action<bool>? OpenChanged;
 
     /// <summary>The name of the slice or entry that is chosen now, for tests and the log.</summary>
-    internal string? Chosen { get { lock (_gate) return Current()?.Face.Name; } }
+    internal string? Chosen { get { lock (_gate) return Current()?.Name; } }
 
     internal string Title { get { lock (_gate) return _title; } }
 
-    /// <summary>Opens the ring of the program in front. False if it can't: no screen, locked, or nothing on it.</summary>
+    /// <summary>Shows a menu as a ring. False if there is no screen for it, or it offers nothing now.</summary>
     /// <param name="held">Until the button or key is let go; otherwise until a choice.</param>
-    public bool Open(bool held)
+    internal bool Show(PopupMenu menu, DeckMenu settings, KeyStyle? style, SKColor accent, Control opener, bool held)
     {
-        var runtime = _provider.GetRequiredService<DeckRuntime>();
-        if (!_screen.IsAvailable || runtime.IsLocked)
+        if (!_screen.IsAvailable || Arrange(menu.OnRing()) is not { Count: > 0 } entries)
             return false;
-        var profile = _profiles.Current;
-        var settings = profile.Ring;
-        var app = _screen.FrontApp;
-        var ring = settings?.For(app);
-        if (settings is null || ring is null)
-            return false;
-        var entries = ring.Shown(profile).Select(s => Make(s, ring.Color, profile, fan: true)).ToList();
-        if (entries.Count == 0)
-        {
-            _log.LogInformation("The ring '{Ring}' has nothing on it", ring.Name);
-            return false;
-        }
-        _popups.Cancel(); // one thing at a time
         var pointer = _screen.Pointer;
         var area = _screen.AreaAt(pointer.X, pointer.Y);
-        var size = Math.Clamp(settings.Size, 60, 160) / 100f;
         lock (_gate)
         {
             _entries = entries;
             _choice = new RingChoice([.. entries.Select(e => e.Fan.Count)]);
-            (_held, _moved, _stillSeen) = (held, false, false);
-            _size = size;
-            _place = PlaceIn(area, settings.At == RingSettings.AtCenter ? ((area.Left + area.Right) / 2, (area.Top + area.Bottom) / 2) : pointer, size);
+            (_held, _moved, _stillSeen, _opener) = (held, false, false, opener);
+            _size = style?.Scale ?? 1;
+            _place = PlaceIn(area, settings.At == DeckMenu.AtCenter ? ((area.Left + area.Right) / 2, (area.Top + area.Bottom) / 2) : pointer, _size);
             _from = _at = pointer;
             _openedAt = _movedAt = Environment.TickCount64;
             _open = true;
             _liveAt = 0;
-            _title = ring.Name;
-            _accent = ring.Color is { Length: > 0 } color ? KeyCanvas.Color(color) : Theme.Accent;
-            _style = runtime.PanelStyle;
+            _title = menu.Title;
+            _accent = accent;
+            _style = style?.WithScene(null);
             _timer.Change(0, FrameMs);
         }
-        _log.LogInformation("Ring '{Ring}' opened for {App}", ring.Name, app ?? "no program");
         OpenChanged?.Invoke(true);
         return true;
+    }
+
+    /// <summary>A ring has room for so many slices, and so many entries in a fan.</summary>
+    public const int MaxSlices = 8, MaxFan = 6;
+
+    /// <summary>What doesn't fit goes into the fan of a last slice, "More", as far as there is room.</summary>
+    internal static IReadOnlyList<MenuChoice> Arrange(IReadOnlyList<MenuChoice> choices)
+    {
+        static MenuChoice Trimmed(MenuChoice choice) => choice.Fan.Count > MaxFan ? choice with { Fan = [.. choice.Fan.Take(MaxFan)] } : choice;
+        if (choices.Count <= MaxSlices)
+            return [.. choices.Select(Trimmed)];
+        var rest = choices.Skip(MaxSlices - 1).SelectMany(c => c.Fan.Count > 0 ? c.Fan : [c]).Take(MaxFan).ToList();
+        return [.. choices.Take(MaxSlices - 1).Select(Trimmed), new MenuChoice("More", Theme.Dim, () => "", ActionFaces.IconOf("ellipsis", Theme.Dim)) { Fan = rest }];
+    }
+
+    /// <summary>What a choice shows on the ring.</summary>
+    internal static RingFace FaceOf(MenuChoice choice)
+    {
+        ActionNow? now = null;
+        try
+        {
+            now = choice.Now?.Invoke();
+        }
+        catch (Exception)
+        {
+            // Its service isn't ready: the plain face stays.
+        }
+        RingFace[] fan = [.. choice.Fan.Select(FaceOf)];
+        return now is null ? new RingFace(choice.Name, choice.Color, choice.Icon, fan)
+            : new RingFace(now.Label ?? choice.Name, now.Color, now.Icon is null || choice.OwnIcon ? choice.Icon : ActionFaces.IconOf(now.Icon, now.Color), fan);
     }
 
     /// <summary>The middle of the ring: as close to the point as the monitor's edges allow.</summary>
@@ -142,7 +149,7 @@ public sealed class ActionRing : IRingOpener, IDisposable
     /// <summary>The button or key was let go: runs what is chosen. The middle and a slice with a fan run nothing.</summary>
     public void Release()
     {
-        Entry? run;
+        MenuChoice? run;
         lock (_gate)
         {
             if (_choice is null || !_held)
@@ -150,6 +157,7 @@ public sealed class ActionRing : IRingOpener, IDisposable
             run = _choice.IsComplete ? Current() : null;
             Close();
         }
+        _popups.FromPc = true;
         Ended(run);
     }
 
@@ -167,13 +175,14 @@ public sealed class ActionRing : IRingOpener, IDisposable
             if (MathF.Sqrt(dx * dx + dy * dy) > RingShape.FanOuter + 24)
                 _choice = new RingChoice([]); // nothing chosen
         }
+        _popups.FromPc = true;
         Confirm();
     }
 
     /// <summary>Runs what is chosen, or goes into its fan.</summary>
     public void Confirm()
     {
-        Entry? run;
+        MenuChoice? run;
         lock (_gate)
         {
             if (_choice is null)
@@ -215,19 +224,19 @@ public sealed class ActionRing : IRingOpener, IDisposable
 
     /// <summary>
     /// Input from the deck while the ring is open: any knob turns through it and takes the choice with a press,
-    /// anything else closes it. False = the control does its normal job.
+    /// what opened it closes it, and anything else closes it too. False = the control does its normal job.
     /// </summary>
-    /// <param name="input">The input.</param>
-    /// <param name="opens">The control opens the ring, so another press only closes it.</param>
-    internal bool Handle(InputEvent input, bool opens)
+    internal bool Handle(InputEvent input)
     {
+        bool opened;
         lock (_gate)
         {
             if (input.Kind == InputKind.Up)
                 return _taken.Remove(input.Control);
             if (_choice is null)
                 return false;
-            if (input.Kind == InputKind.Down && (opens || input.Control.Type == ControlType.Knob))
+            opened = input.Control == _opener;
+            if (input.Kind == InputKind.Down && (opened || input.Control.Type == ControlType.Knob))
                 _taken.Add(input.Control);
         }
         if (input.Kind == InputKind.Turn)
@@ -235,18 +244,18 @@ public sealed class ActionRing : IRingOpener, IDisposable
             Turn(input.Delta);
             return true;
         }
-        if (input.Control.Type == ControlType.Knob && (!opens || Chosen is not null))
+        if (input.Control.Type == ControlType.Knob && (!opened || Chosen is not null))
         {
             Confirm();
             return true;
         }
         Cancel();
-        return opens;
+        return opened;
     }
 
     // ---- inside ----
 
-    private Entry? Current() => _choice is not { Slice: >= 0 } c || c.Slice >= _entries.Count ? null
+    private MenuChoice? Current() => _choice is not { Slice: >= 0 } c || c.Slice >= _entries.Count ? null
         : c.Entry >= 0 ? _entries[c.Slice].Fan[c.Entry] : _entries[c.Slice];
 
     private (float X, float Y) Offset()
@@ -273,85 +282,26 @@ public sealed class ActionRing : IRingOpener, IDisposable
         _screen.Hide();
     }
 
-    private void Ended(Entry? run)
+    private void Ended(MenuChoice? run)
     {
         OpenChanged?.Invoke(false);
-        if (run is not null)
-            _ = RunAsync(run);
+        if (run?.Run is { } work)
+            _ = RunAsync(run.Name, work);
     }
 
-    private async Task RunAsync(Entry entry)
+    private async Task RunAsync(string name, Func<Task> work)
     {
         try
         {
-            _log.LogInformation("Ring: {What}", entry.Face.Name);
-            // Let go of Ctrl+Alt+Space first, or "Ctrl+S" would arrive as Ctrl+Alt+S.
-            var until = Environment.TickCount64 + (long)ModifierLimit.TotalMilliseconds;
-            while (_screen.ModifiersHeld && Environment.TickCount64 < until)
-                await Task.Delay(15);
-            await _provider.GetRequiredService<DeckRuntime>().RunFromRingAsync(entry.Slice, entry.Face.Name);
+            _log.LogInformation("Ring: {What}", name);
+            await _popups.ModifiersUpAsync();
+            await Task.Run(work);
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "{What} on the ring failed", entry.Face.Name);
-            _popups.Tell($"{entry.Face.Name}: {ex.GetBaseException().Message}");
+            _log.LogWarning(ex, "{What} on the ring failed", name);
+            _popups.Tell($"{name}: {ex.GetBaseException().Message}");
         }
-    }
-
-    private Entry Make(RingSlice slice, string? color, Profile profile, bool fan)
-    {
-        var entries = fan ? slice.FanOf(profile).Select(s => Make(s, color, profile, fan: false)).ToList() : [];
-        var face = FaceOf(slice, color, profile, _registry, _provider);
-        DeckAction? live = null;
-        if (slice.Menu is null && _registry.Find(slice.Action) is { } type && ShowsNow(type))
-        {
-            try
-            {
-                live = (DeckAction)ActivatorUtilities.CreateInstance(_provider, type);
-                live.Setup(slice.Name, slice.Settings);
-            }
-            catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
-            {
-                live = null; // the plain face will do
-            }
-        }
-        return new Entry(slice, face with { Fan = [.. entries.Select(e => e.Face)] }, live, entries);
-    }
-
-    private static bool ShowsNow(Type type) => type.GetProperty(nameof(DeckAction.StateNow))?.DeclaringType != typeof(DeckAction);
-
-    /// <summary>What a slice shows: its own name, icon and colour, and the action's or the ring's for what is left open.</summary>
-    public static RingFace FaceOf(RingSlice slice, string? ringColor, Profile? profile, ActionRegistry registry, IServiceProvider services)
-    {
-        var own = string.IsNullOrEmpty(slice.Color) ? string.IsNullOrEmpty(slice.Icon) && slice.Fan is not { Count: > 0 } ? null : ringColor : slice.Color;
-        if (slice.Fan is { Count: > 0 } || (slice.Action.Length == 0 && slice.Menu is null))
-        {
-            var tint = string.IsNullOrEmpty(own) ? Theme.Accent : KeyCanvas.Color(own);
-            return new RingFace(string.IsNullOrWhiteSpace(slice.Name) ? "More" : slice.Name, tint, ActionFaces.IconOf(string.IsNullOrEmpty(slice.Icon) ? "ellipsis" : slice.Icon, tint), []);
-        }
-        var press = slice.AsPress();
-        press.Color = own;
-        var (face, _) = ActionFaces.Of(press, profile, registry, services);
-        return new RingFace(face.Label, face.Color, face.Icon, []);
-    }
-
-    private static RingFace WithNow(Entry entry)
-    {
-        ActionNow? now = null;
-        try
-        {
-            now = entry.Live?.StateNow;
-        }
-        catch (Exception)
-        {
-            // Its service isn't ready: the plain face stays.
-        }
-        var fan = entry.Fan.Count == 0 ? entry.Face.Fan : [.. entry.Fan.Select(WithNow)];
-        if (now is null)
-            return entry.Face with { Fan = fan };
-        var own = entry.Slice.Icon;
-        var icon = !string.IsNullOrEmpty(own) ? own : now.Icon;
-        return new RingFace(now.Label ?? entry.Face.Name, now.Color, icon is null ? entry.Face.Icon : ActionFaces.IconOf(icon, now.Color), fan);
     }
 
     private IReadOnlyList<RingFace> _faces = [];
@@ -362,7 +312,7 @@ public sealed class ActionRing : IRingOpener, IDisposable
             return;
         var now = Environment.TickCount64;
         if (_liveAt == 0 || now - _liveAt >= LiveMs)
-            (_faces, _liveAt) = ([.. _entries.Select(WithNow)], now);
+            (_faces, _liveAt) = ([.. _entries.Select(FaceOf)], now);
         _screen.Show(new RingPicture(_title, _accent, _faces, _choice.Slice, _choice.Entry, _style, _size,
             Math.Clamp((now - _openedAt) / FadeMs, 0.2f, 1), _place));
     }
@@ -382,7 +332,7 @@ public sealed class ActionRing : IRingOpener, IDisposable
                     _stillSeen = true;
                     Point(still: true);
                 }
-                if (fading || (now - _liveAt >= LiveMs && _entries.Any(e => e.Live is not null || e.Fan.Any(f => f.Live is not null))))
+                if (fading || (now - _liveAt >= LiveMs && _entries.Any(e => e.Now is not null || e.Fan.Any(f => f.Now is not null))))
                     Draw();
                 if (!fading && (_stillSeen || !_moved))
                     _timer.Change(LiveMs, LiveMs); // nothing moves: only the states

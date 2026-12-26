@@ -29,7 +29,7 @@ internal sealed partial class Inspector : FormPanel
         _draggable = draggable;
     }
 
-    private string SelectionKey => $"{_session.OnSaver}|{_session.OnSaver && _session.SaverShows}|{(_session.OnSaver ? _session.TileOf(_session.Selected)?.Show : null)}|{_session.EditingDeckStyle}|{(_session.EditingDeckStyle ? _session.ScreenKey : null)}|{_session.Page}|{_session.PadShape?.Rows}x{_session.PadShape?.Columns}|{_session.Selected}|{_session.SelectedSlot?.Chord}|{_session.SelectedSlot?.TurnLeft}|{_session.SelectedSlot?.TurnRight}|{_session.SelectedSlot?.Action}|{_session.SelectedSlot?.Menu}|{_session.SelectedSlot?.Display?.Action}|{MenuKey}|{_session.Document.Pages.Count}|{_session.ActivePart}|{_session.Live}|{_session.Revision}|{_session.GroupsKey}|{_session.SelectedSlot?.Indicator}|{_session.Row}|{_session.ChoosingExtra}|{ExtraKey(_session.SelectedSlot?.Double)}|{ExtraKey(_session.SelectedSlot?.Long)}|{_session.SelectedSlot?.PressAtOnce}|{RingKey}";
+    private string SelectionKey => $"{_session.OnSaver}|{_session.OnSaver && _session.SaverShows}|{(_session.OnSaver ? _session.TileOf(_session.Selected)?.Show : null)}|{_session.EditingDeckStyle}|{(_session.EditingDeckStyle ? _session.ScreenKey : null)}|{_session.Page}|{_session.PadShape?.Rows}x{_session.PadShape?.Columns}|{_session.Selected}|{_session.SelectedSlot?.Chord}|{_session.SelectedSlot?.TurnLeft}|{_session.SelectedSlot?.TurnRight}|{_session.SelectedSlot?.Action}|{_session.SelectedSlot?.Menu}|{_session.SelectedSlot?.Display?.Action}|{MenuKey}|{_session.Document.Pages.Count}|{_session.ActivePart}|{_session.Live}|{_session.Revision}|{_session.GroupsKey}|{_session.SelectedSlot?.Indicator}|{_session.Row}|{_session.ChoosingExtra}|{ExtraKey(_session.SelectedSlot?.Double)}|{ExtraKey(_session.SelectedSlot?.Long)}|{_session.SelectedSlot?.PressAtOnce}";
 
     private static string ExtraKey(ExtraPress? press) => press is null ? "" : $"{press.Action}/{press.Menu}";
 
@@ -61,11 +61,6 @@ internal sealed partial class Inspector : FormPanel
             if (_session.EditingMenu is { } editing && _session.MenuOf(editing) is { } edited)
             {
                 BuildMenu(editing, edited);
-                return;
-            }
-            if (_session.OnRing)
-            {
-                BuildRing();
                 return;
             }
             if (_session.OnSaver)

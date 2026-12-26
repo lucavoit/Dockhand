@@ -8,7 +8,7 @@ public readonly record struct RingArea(int Left, int Top, int Right, int Bottom,
 /// <summary>What the ring needs from the PC's screen.</summary>
 public interface IRingScreen
 {
-    /// <summary>False where nothing can be shown; nothing opens the ring then.</summary>
+    /// <summary>False where nothing can be shown; menus then keep to their other looks.</summary>
     bool IsAvailable { get; }
 
     /// <summary>Where the mouse pointer is, in physical pixels.</summary>
@@ -36,16 +36,4 @@ public sealed class NoRingScreen : IRingScreen
     public bool ModifiersHeld => false;
     public void Show(IOverlayPicture picture) { }
     public void Hide() { }
-}
-
-/// <summary>Opens the ring. The editor has one that does nothing: there, actions only show what they look like.</summary>
-public interface IRingOpener
-{
-    /// <summary>False if there is nothing to open, or no screen for it.</summary>
-    bool Open(bool held);
-}
-
-public sealed class NoRing : IRingOpener
-{
-    public bool Open(bool held) => false;
 }

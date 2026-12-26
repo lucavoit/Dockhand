@@ -38,8 +38,6 @@ public sealed partial class MainWindow : Window
     private readonly Button _deckButton = Ui.Button("", "tab", "Brightness, the look of all keys, and trying them out");
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Foreground = Ui.Dim };
     private readonly Button _saverTab = Ui.Button("", "tab", "What the deck shows when nobody uses it, or while Windows is locked");
-    private readonly Button _ringTab = Ui.Button("", "tab", "A ring of actions at the mouse pointer, for each program");
-    private readonly RingView _ringView;
     private readonly List<Control> _unused = [];
     private readonly Ellipse _statusDot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _startButton = Ui.Button("Start", "primary", "Start Dockhand in the background");
@@ -91,7 +89,6 @@ public sealed partial class MainWindow : Window
         _buttonLabels = new TextBlock[session.Buttons];
         _knobLabels = new TextBlock[session.Knobs];
         _inspector = new Inspector(session, MakeDraggable);
-        _ringView = new RingView(session);
         _shelf = new Shelf(session, MakeDraggable, Pick) { Name = "Shelf" };
         _edgeScroll.Tick += (_, _) => ScrollAtEdge();
 
@@ -272,12 +269,6 @@ public sealed partial class MainWindow : Window
         _saverTab.Click += (_, _) => _session.SelectSaver();
         pageBar.Children.Add(new Border { Width = 1, Height = 20, Background = Ui.Line, Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center });
         pageBar.Children.Add(_saverTab);
-        _ringTab.Name = "RingTab";
-        _ringTab.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { FormPanel.IconView("circle-dashed", 14)!, new TextBlock { Text = "Ring", VerticalAlignment = VerticalAlignment.Center } } };
-        _ringTab.Padding = new Thickness(12, 5);
-        _ringTab.VerticalAlignment = VerticalAlignment.Center;
-        _ringTab.Click += (_, _) => _session.SelectRing();
-        pageBar.Children.Add(_ringTab);
         _undo.Click += (_, _) => _session.Undo();
         _redo.Click += (_, _) => _session.Redo();
         pageBar.Children.Add(_undo);
@@ -391,11 +382,10 @@ public sealed partial class MainWindow : Window
             }
         }
         _saverTab.Classes.Set("selected", _session.OnSaver);
-        _ringTab.Classes.Set("selected", _session.OnRing);
         foreach (var pair in _pageTabs.Children.OfType<StackPanel>())
         {
             var (tab, more) = ((Button)pair.Children[0], (Button)pair.Children[1]);
-            var selected = !_session.OnSaver && !_session.OnRing && string.Equals((string?)tab.Tag, _session.Page, StringComparison.OrdinalIgnoreCase);
+            var selected = !_session.OnSaver && string.Equals((string?)tab.Tag, _session.Page, StringComparison.OrdinalIgnoreCase);
             if (selected && !tab.Classes.Contains("selected"))
                 Dispatcher.UIThread.Post(() => pair.BringIntoView());
             tab.Classes.Set("selected", selected);
@@ -1004,13 +994,6 @@ public sealed partial class MainWindow : Window
                 ? "Drag a tile onto a key: top for its display, bottom for its press, middle for both."
                 : "Drag a tile onto a key: top for its display, bottom for its press, middle for both. Dockhand isn't running, so live values are missing.";
 
-        if (_session.OnRing)
-        {
-            _hint.Text = _session.AppRing.Page is { } page ? $"This ring shows the keys of \u201C{page}\u201D." : "Click a slice to change it. Drag a tile into the list on the right, or click it, to add it.";
-            _ringView.Refresh();
-            _shelf.Refresh();
-            return;
-        }
         if (_session.OnPad)
         {
             for (var i = 0; i < _padKeyLabels.Length; i++)
@@ -1091,17 +1074,12 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows the deck for a normal page and a grid of the pad's own shape for a pad's page.</summary>
     private void SyncDevice()
     {
-        var shape = _session.OnRing ? null : _session.PadShape;
-        var key = _session.OnRing ? "ring" : shape is null ? null : $"{_session.Page}|{shape.Rows}|{shape.Columns}|{shape.Knobs}";
+        var shape = _session.PadShape;
+        var key = shape is null ? null : $"{_session.Page}|{shape.Rows}|{shape.Columns}|{shape.Knobs}";
         if (key == _shownShape)
             return;
         _shownShape = key;
         _controls.Clear();
-        if (_session.OnRing)
-        {
-            _deviceHost.Content = _ringView;
-            return;
-        }
         if (shape is null)
         {
             _controls.AddRange(_ajazzControls);

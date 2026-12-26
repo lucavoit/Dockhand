@@ -181,18 +181,6 @@ public sealed class ProfileDocument
         Changed(mergeKey, ScreensaverPage);
     }
 
-    /// <summary>The same for the ring at the mouse pointer.</summary>
-    internal const string RingPage = "\0ring";
-
-    public void EditRing(Action<RingSettings> change, string? mergeKey = null)
-    {
-        change(Profile.Ring!);
-        Changed(mergeKey, RingPage);
-    }
-
-    /// <summary>Every slice and fan entry of every ring.</summary>
-    private IEnumerable<RingSlice> RingSlices() => Profile.Ring!.Rings.SelectMany(r => r.Slices).SelectMany(s => (s.Fan ?? []).Prepend(s));
-
     public string AddPage(string? name = null)
     {
         name = string.IsNullOrWhiteSpace(name) ? UniqueName("page") : name.Trim();
@@ -252,17 +240,14 @@ public sealed class ProfileDocument
             obj["page"] = to;
             return JsonSerializer.SerializeToElement(obj);
         }
-        foreach (var slot in Slots().Select(s => s.Slot).Concat(Profile.Menus.Values.SelectMany(m => m.Entries ?? [])))
+        foreach (var slot in Slots().Select(s => s.Slot).Concat(Profile.Menus.Values.SelectMany(m => m.AllEntries)))
         {
             slot.Settings = Renamed(slot.Action, slot.Settings);
             foreach (var extra in slot.Extras)
                 extra.Settings = Renamed(extra.Action, extra.Settings);
         }
-        foreach (var slice in RingSlices())
-            slice.Settings = Renamed(slice.Action, slice.Settings);
-        foreach (var ring in Profile.Ring!.Rings.Where(r => string.Equals(r.Page, from, StringComparison.OrdinalIgnoreCase)))
-            ring.Page = to;
         ChangePagePicks(p => string.Equals(p.Id, from, StringComparison.OrdinalIgnoreCase) ? p with { Id = to, Name = to } : p);
+        ChangeKeysOf(from, to);
         Changed();
     }
 
@@ -283,10 +268,16 @@ public sealed class ProfileDocument
         Profile.Pages.Remove(name);
         if (string.Equals(Profile.StartPage, name, StringComparison.OrdinalIgnoreCase))
             Profile.StartPage = null;
-        foreach (var ring in Profile.Ring!.Rings.Where(r => string.Equals(r.Page, name, StringComparison.OrdinalIgnoreCase)))
-            ring.Page = null; // back to its own slices
         ChangePagePicks(p => string.Equals(p.Id, name, StringComparison.OrdinalIgnoreCase) ? null : p);
+        ChangeKeysOf(name, null);
         Changed();
+    }
+
+    /// <summary>The same for menus that offer the keys of a page.</summary>
+    private void ChangeKeysOf(string page, string? to)
+    {
+        foreach (var (name, menu) in Profile.Menus.Where(m => m.Value.Show == DeckMenu.Keys && string.Equals(m.Value.Source, page, StringComparison.OrdinalIgnoreCase)).ToList())
+            Profile.Menus[name] = menu with { Source = to };
     }
 
     // ---- menus ----
@@ -333,8 +324,8 @@ public sealed class ProfileDocument
             foreach (var extra in slot.Extras.Where(e => string.Equals(e.Menu, from, StringComparison.OrdinalIgnoreCase)))
                 extra.Menu = to;
         }
-        foreach (var slice in RingSlices().Where(s => string.Equals(s.Menu, from, StringComparison.OrdinalIgnoreCase)))
-            slice.Menu = to;
+        foreach (var entry in Profile.Menus.Values.SelectMany(m => m.AllEntries).Where(e => string.Equals(e.Menu, from, StringComparison.OrdinalIgnoreCase)))
+            entry.Menu = to;
         Changed();
     }
 
@@ -358,14 +349,15 @@ public sealed class ProfileDocument
             if (slot.Action.Length == 0 && slot.Menu is null && slot.Display is null && !slot.Extras.Any())
                 Place(page, control, null);
         }
-        foreach (var ring in Profile.Ring!.Rings)
+        bool Leads(Slot entry) => string.Equals(entry.Menu, name, StringComparison.OrdinalIgnoreCase);
+        foreach (var (other, menu) in Profile.Menus.Where(m => m.Value.AllEntries.Any(Leads)).ToList())
         {
-            foreach (var slice in ring.Slices)
-                slice.Fan?.RemoveAll(s => Opened(s));
-            ring.Slices.RemoveAll(s => Opened(s));
+            foreach (var entry in menu.Entries!)
+                entry.Fan?.RemoveAll(Leads);
+            var left = menu.Entries!.Where(e => !Leads(e)).ToList();
+            Profile.Menus[other] = menu with { Entries = left.Count == 0 ? null : left };
         }
         Changed();
-        bool Opened(RingSlice slice) => string.Equals(slice.Menu, name, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

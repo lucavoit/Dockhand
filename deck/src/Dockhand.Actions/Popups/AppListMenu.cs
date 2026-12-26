@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Connect;
+using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 
 namespace Dockhand.Actions.Popups;
@@ -12,7 +13,7 @@ namespace Dockhand.Actions.Popups;
 /// </summary>
 public sealed class AppListMenu(ConnectHub hub) : ChoiceMenu
 {
-    private List<Choice>? _choices;
+    private List<MenuChoice>? _choices;
     private List<ConnectChoice> _items = [];
 
     private (string App, string List)? Target =>
@@ -27,14 +28,14 @@ public sealed class AppListMenu(ConnectHub hub) : ChoiceMenu
         : !hub.IsOnline(t.App) && hub.LaunchOf(t.App) is null ? $"{AppName} is not running"
         : hub.List(t.App, t.List) is null ? $"{AppName} has no list '{t.List}'" : "Loading…";
 
-    protected override IReadOnlyList<Choice> Choices
+    protected override IReadOnlyList<MenuChoice> Choices
     {
         get
         {
             if (_choices is { Count: > 0 } || Target is not { } t || hub.List(t.App, t.List) is not { Count: > 0 } items)
                 return _choices ?? [];
             _items = [.. items];
-            _choices = [.. _items.Select(i => new Choice(i.Label ?? i.Value, Theme.Accent, () => "",
+            _choices = [.. _items.Select(i => new MenuChoice(i.Label ?? i.Value, Theme.Accent, () => "",
                 i.Icon is { } icon ? (c, x, y, size) => c.Icon(icon, x, y, size, Theme.Accent) : null))];
             return _choices;
         }

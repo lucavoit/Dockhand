@@ -33,7 +33,7 @@ public sealed class RingPicture(string title, SKColor accent, IReadOnlyList<Ring
         {
             using var path = RingShape.Slice(i, faces.Count);
             var chosen = i == slice;
-            var chord = 2 * 88 * MathF.Sin(MathF.PI / faces.Count) - 14;
+            var chord = faces.Count < 3 ? 84 : 2 * 88 * MathF.Sin(MathF.PI / faces.Count) - 14;
             Piece(keys, path, faces[i], tone, chosen, RingShape.At(87, RingShape.Middle(i, faces.Count)), Math.Min(chord, 84), 24);
             if (faces[i].Fan.Count > 0)
                 FanMark(keys, RingShape.Middle(i, faces.Count));

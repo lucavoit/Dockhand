@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.LogicalTree;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Rings;
 using Dockhand.Editor;
@@ -10,107 +9,85 @@ using Control = Dockhand.Device.Control;
 
 namespace Dockhand.Tests;
 
-/// <summary>Designing the ring at the mouse pointer in the editor.</summary>
+/// <summary>Editing menus as rings, their fans, and what opens them.</summary>
 public sealed class RingEditorTests : EditorWindowTests
 {
     private static RingInput Input(string text) => RingInput.TryParse(text, out var input) ? input.Value : throw new FormatException(text);
 
-    private static string[] Names(EditorSession session) => [.. session.RingItems.Select(s => s.Name ?? s.Action)];
+    /// <summary>Entries by name, with those of a fan in brackets.</summary>
+    private static string Entries(EditorSession session, string menu) => string.Join(' ', (session.MenuOf(menu)!.Entries ?? [])
+        .Select(e => (e.Title ?? e.Menu ?? e.Action) + (e.Fan is { } fan ? $"({string.Join(' ', fan.Select(f => f.Title ?? f.Action))})" : "")));
+
+    private const string Tools = """
+        { "startPage": "main", "pages": { "main": {}, "other": { "keys": [ { "action": "system.url" } ] } },
+          "menus": { "Links": { "entries": [ { "action": "system.url", "title": "L" } ] },
+                     "Tools": { "look": "ring", "entries": [ { "action": "system.url", "title": "A" }, { "title": "F", "fan": [ { "action": "system.url", "title": "x" }, { "action": "system.url", "title": "y" } ] }, { "action": "system.url", "title": "B" }, { "title": "G", "fan": [] } ] } } }
+        """;
 
     [Fact]
-    public void Slices_are_added_sorted_hidden_and_removed_within_the_limits()
+    public void Entries_move_into_fans_and_out_of_them()
     {
-        using var session = Session(Plain);
-        session.SelectRing();
-        Assert.Equal(AppRing.Everywhere, session.AppRing.Kind);
-        Assert.Equal(8, session.RingItems.Count);
-        Assert.Contains("full", session.AddToRing(new RingSlice { Action = "system.url" }));
-
-        session.ChangeRingItems(l => l[1].Hidden = true); // makes room for one
-        Assert.Null(session.AddToRing(new RingSlice { Action = "system.url" }, 0));
-        Assert.Equal((0, "system.url"), (session.RingItem, session.RingItems[0].Action));
-        Assert.Contains("key of its own", session.WhyNotAfterRoom());
-
-        session.ChangeRingItems(l => (l[0], l[3]) = (l[3], l[0]));
-        Assert.Equal(3, session.RingItem); // what is open stays open when it moves
-
-        while (session.CanTakeRingItem(0))
-            session.ChangeRingItems(l => l.RemoveAt(0));
-        Assert.Equal(3, session.RingItems.Count(s => !s.Hidden));
-    }
-
-    [Fact]
-    public void Fans_hold_up_to_six_and_undo_leads_back_to_the_ring()
-    {
-        using var session = Session(Plain);
-        session.SelectRing(1);
-        session.ChangeRingItems(l => l.RemoveRange(4, l.Count - 4));
-        Assert.Null(session.AddRingFan());
-        Assert.Equal(4, session.RingFan);
-        for (var i = 0; i < RingSettings.MaxFan; i++)
-            Assert.Null(session.AddToRing(new RingSlice { Action = "system.url", Name = "Site " + i }));
-        Assert.Contains("full", session.AddToRing(new RingSlice { Action = "system.url" }));
-        Assert.NotNull(session.AddRingFan()); // one level only
-
-        session.SelectPage("main");
-        Assert.False(session.OnRing);
-        session.Undo();
-        Assert.True(session.OnRing);
-        Assert.Equal((1, 5), (session.RingIndex, session.AppRing.Slices[4].Fan!.Count));
-        while (session.AppRing.Slices.Count > 4)
-            session.Undo(); // the fan that is open goes away
-        Assert.Equal(-1, session.RingFan);
-    }
-
-    [Fact]
-    public void Rings_belong_to_programs_and_the_ready_made_ones_stay()
-    {
-        using var session = Session(Plain);
-        session.SelectRing();
-        var ready = session.Ring.Rings.Count;
-        session.DeleteAppRing();
-        Assert.Equal(ready, session.Ring.Rings.Count);
-
-        session.AddAppRing();
-        Assert.Equal(ready, session.RingIndex);
-        session.SetRingApps(["CODE.exe", "Rider", "rider.exe"]);
-        Assert.Equal(["CODE.exe", "Rider"], session.AppRing.Apps);
-        Assert.Same(session.AppRing, session.Ring.For("Code"));
-        Assert.DoesNotContain(session.Ring.Rings.First(r => r.Kind == AppRing.Code).Apps!, a => a.StartsWith("Code", StringComparison.OrdinalIgnoreCase));
-
-        session.ChangeAppRing(r => r.Slices[0].Name = "Changed"); // a copy, not the same slices
-        Assert.NotEqual("Changed", session.Ring.Rings[0].Slices[0].Name);
-        session.DeleteAppRing();
-        Assert.Equal(ready, session.Ring.Rings.Count);
-        session.SaveIfDirty();
-        Assert.Equal(ready, ProfileJson.Parse(File.ReadAllText(session.Paths.ProfilePath)).Ring!.Rings.Count);
-    }
-
-    [Fact]
-    public void Pages_and_menus_on_the_ring_follow_a_rename_and_a_delete()
-    {
-        using var session = Session("""
-            { "startPage": "main", "pages": { "main": {}, "other": { "keys": [ { "action": "system.url" } ] } },
-              "menus": { "Links": { "show": "own", "entries": [ { "action": "system.url" } ] } } }
-            """);
-        session.SelectRing();
-        session.ChangeRingItems(l =>
+        using var session = Session(Tools);
+        session.EditMenu("Tools");
+        void Move(EntryPlace from, EntryPlace before, string result)
         {
-            l.RemoveRange(4, 4);
-            l.Add(new RingSlice { Menu = "Links" });
-            l[0].Action = "deck.page";
-            l[0].Settings = System.Text.Json.JsonSerializer.SerializeToElement(new { page = "other" });
+            session.MoveEntry("Tools", from, before);
+            Assert.Equal(result, Entries(session, "Tools"));
+        }
+        Assert.Equal("A F(x y) B G()", Entries(session, "Tools"));
+        Move(new(0), new(1, 1), "F(x A y) B G()");
+        Move(new(0, 0), new(int.MaxValue), "F(A y) B G() x");
+        Move(new(1), new(0, 2), "F(A y) G(B) x");
+        Move(new(1), new(0, 1), "F(A y) G(B) x"); // nor into itself
+        Move(new(0), new(0, 1), "G(B) F(A y) x"); // a fan goes beside another one, not into it
+        Move(new(1), new(0), "F(A y) G(B) x");
+        Assert.Equal(new EntryPlace(1, 1), session.MoveEntry("Tools", new(2), new(0), follow: new(1, 0))); // what is open stays open
+        session.Undo();
+        Assert.Equal("F(A y) G(B) x", Entries(session, "Tools"));
+
+        Assert.Equal(new EntryPlace(1, 1), session.AddEntry("Tools", new(9, 1), new Slot { Action = "system.text" }));
+        Assert.Equal(new EntryPlace(2), session.AddEntry("Tools", new(0, 1), new Slot { Title = "H", Fan = [] }));
+        Assert.Equal("F(A y) G(B system.text) H() x", Entries(session, "Tools"));
+
+        session.FillFan(1);
+        Assert.Equal(1, session.FillingFan);
+        session.ChangeEntries("Tools", l => l.RemoveAt(1));
+        Assert.Equal(-1, session.FillingFan);
+    }
+
+    [Fact]
+    public void A_program_has_one_menu_and_the_ready_made_ones_stay()
+    {
+        using var session = Session(Tools);
+        session.SetMenuApps("Tools", ["CODE.exe", "Rider", "rider.exe"]);
+        Assert.Equal(["CODE.exe", "Rider"], session.MenuOf("Tools")!.Apps);
+        Assert.Equal(["Cursor"], session.MenuOf("Code")!.Apps);
+        Assert.Equal("Tools", session.Document.Profile.InPlaceOf("Everywhere", "code"));
+        Assert.Throws<InvalidOperationException>(() => session.DeleteMenu("Everywhere"));
+        session.Undo();
+        Assert.Equal(["Code", "Cursor"], session.MenuOf("Code")!.Apps);
+    }
+
+    [Fact]
+    public void Entries_follow_a_rename_and_a_delete()
+    {
+        using var session = Session(Tools);
+        session.ChangeEntries("Tools", l =>
+        {
+            l.Add(new Slot { Menu = "Links" });
+            l[1].Fan!.Add(new Slot { Menu = "Links" });
+            l[1].Fan![0] = new Slot { Action = "deck.page", Title = "x", Settings = System.Text.Json.JsonSerializer.SerializeToElement(new { page = "other" }) };
         });
-        session.Ring.Rings[1].Page = "other";
+        session.ChangeMenu("Music", m => m with { Show = DeckMenu.Keys, Source = "other" });
         session.Document.RenamePage("other", "tools");
         session.Document.RenameMenu("Links", "Sites");
-        Assert.Equal("tools", session.Ring.Rings[1].Page);
-        Assert.Equal("tools", session.RingItems[0].Settings!.Value.GetProperty("page").GetString());
-        Assert.Equal("Sites", session.RingItems[4].Menu);
+        Assert.Equal("tools", session.MenuOf("Music")!.Source);
+        Assert.Equal("tools", session.EntryAt("Tools", new(0, 1))!.Settings!.Value.GetProperty("page").GetString());
+        Assert.Equal(("Sites", "Sites"), (session.EntryAt("Tools", new(4))!.Menu, session.EntryAt("Tools", new(2, 1))!.Menu));
         session.Document.DeletePage("tools");
         session.Document.DeleteMenu("Sites");
-        Assert.Null(session.Ring.Rings[1].Page);
-        Assert.Equal(4, session.RingItems.Count);
+        Assert.Null(session.MenuOf("Music")!.Source);
+        Assert.Equal("A F(x y) B G()", Entries(session, "Tools"));
     }
 
     [Theory]
@@ -127,71 +104,112 @@ public sealed class RingEditorTests : EditorWindowTests
     public void Only_what_is_free_can_open_it(string input, string? why)
     {
         using var session = Session(Plain);
-        session.SelectRing();
-        var no = session.SetOpener(-1, Input(input));
+        var no = session.SetOpener("Songs", -1, Input(input));
         if (why is null)
             Assert.Null(no);
         else
             Assert.Contains(why, no);
-        Assert.Equal(why is null ? 3 : 2, session.Ring.Open!.Count);
+        Assert.Equal(why is null ? 1 : 0, session.MenuOf("Songs")!.OpenWith?.Count ?? 0);
     }
 
     [Fact]
-    public Task The_window_shows_the_ring_and_takes_tiles_and_clicks() => WithWindow(Session(Plain), async d =>
+    public Task Fans_are_filled_and_sorted_in_the_same_list() => WithWindow(Session(Plain), async d =>
     {
-        await d.Click("RingTab");
-        Assert.Equal(8, d.Find<StackPanel>("RingItems").Children.OfType<Grid>().Count());
-        await d.Click("RingTab_1");
-        Assert.Equal(AppRing.Code, d.Session.AppRing.Kind);
+        await d.Click("ShelfMenus");
+        await d.Click("Tile_Menu_Code");
+        Assert.Equal("Code", d.Session.EditingMenu);
+        Assert.False(d.Session.Document.Dirty);
         d.Shot("ring-editor.png");
+        string Now() => Entries(d.Session, "Code");
+        Assert.Contains("Git(Commit Push Pull Stash)", Now());
 
-        // A click on the picture opens the slice there; to the right is the third of eight.
-        var picture = d.Find<Image>("RingPicture");
-        Point On(float x, float y) => d.At(picture, 0.5 + x / 400, 0.5 + y / 400);
-        async Task ClickAt(Point at)
+        // The picture leads to an entry: to the right is the third of eight, Git is at the bottom.
+        var picture = d.Find<Image>("MenuPreview");
+        async Task ClickOn(float x, float y)
         {
-            d.Window.MouseMove(at);
+            d.Find<Image>("MenuPreview").BringIntoView();
+            await d.Settle();
+            var at = d.At(picture, 0.5 + x / 400, 0.5 + y / 400);
             d.Window.MouseDown(at, MouseButton.Left);
             d.Window.MouseUp(at, MouseButton.Left);
             await d.Settle();
         }
-        await ClickAt(On(87, 0));
-        Assert.Equal(2, d.Session.RingItem);
-        Assert.NotNull(d.Try<StackPanel>("SliceForm"));
-        d.Shot("ring-editor-slice.png");
-
-        // Git is at the bottom, with a fan outside it.
-        await ClickAt(On(0, 87));
-        Assert.Equal(4, d.Session.RingFan);
-        Assert.Equal(4, d.Session.RingItems.Count);
+        await ClickOn(87, 0);
+        Assert.Equal("Find", d.Find<TextBox>("Field_label").Text);
+        await ClickOn(0, 87);
+        Assert.Equal("Git", d.Find<TextBox>("Field_label").Text);
+        await ClickOn(-22, 153);
+        Assert.Equal("Push", d.Find<TextBox>("Field_label").Text);
+        d.Shot("ring-editor-readme.png");
+        d.Find<TextBox>("Field_label").Text = "Send";
+        await d.Settle();
+        Assert.Contains("Git(Commit Send Pull Stash)", Now());
         d.Shot("ring-editor-fan.png");
+
+        // The fan takes the tiles that are clicked, until it is told not to.
+        d.Find<Button>("FillFan_4").BringIntoView();
+        await d.Settle();
+        await d.Click("FillFan_4");
         await d.Click("Tile_Action_system.url");
-        Assert.Equal((5, 4), (d.Session.RingItems.Count, d.Session.RingItem));
-        await d.Click("RingBack");
-        Assert.Equal(-1, d.Session.RingFan);
-
-        // Dragged in at the top, after making room.
-        await d.Click("Remove_0");
-        await d.Drag("Tile_Action_system.url", d.At(d.Find<Button>("RingItem_0"), 0.5, 0.1));
-        Assert.Equal((8, "system.url"), (d.Session.RingItems.Count, d.Session.RingItems[0].Action));
-
-        d.Find<TextBox>("SliceName").Text = "Board";
+        Assert.Contains("Stash system.url)", Now());
+        d.Shot("ring-editor-filling.png");
+        d.Find<Button>("FillFan_4").BringIntoView();
         await d.Settle();
-        Assert.Equal("Board", d.Session.RingItems[0].Name);
+        await d.Click("FillFan_4");
+        await d.Click("Tile_Action_system.text");
+        Assert.EndsWith("Debug system.text", Now());
+        Assert.True(d.Find<TextBlock>("MenuOverflow").IsVisible); // nine
 
-        await d.Click("RingTab_0");
-        d.Session.SelectPage("main");
+        // Dragged into the fan, and out of it with its grip.
+        d.Find<Button>("Grip_5").BringIntoView();
         await d.Settle();
-        Assert.True(d.Window.FrameOf(Control.Key(0)).Bounds.Width > 0); // the deck is back
+        await d.Drag("Tile_Action_system.hotkey", d.At(d.Find<Button>("Grip_5"), 0.5, 0.1));
+        Assert.Contains("Git(system.hotkey Commit", Now());
+        d.Find<Button>("Entry_4").BringIntoView();
+        await d.Settle();
+        var (grip, to) = (d.At(d.Find<Button>("Grip_5")), d.At(d.Find<Button>("Grip_4"), 0.5, 0.1));
+        d.Window.MouseDown(grip, MouseButton.Left);
+        d.Window.MouseMove(grip - new Vector(0, 12));
+        d.Window.MouseMove(to);
+        d.Window.MouseUp(to, MouseButton.Left);
+        await d.Settle();
+        Assert.Contains("Terminal system.hotkey Git(Commit", Now());
+
+        // The arrow keys stay within the fan.
+        d.Find<Button>("Grip_6").RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Up });
+        await d.Settle();
+        Assert.Contains("Git(Commit Send", Now());
+        d.Find<Button>("Grip_6").RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+        await d.Settle();
+        Assert.Contains("Git(Send Commit", Now());
+
+        d.Find<Button>("ResetEntries").BringIntoView();
+        await d.Settle();
+        await d.Click("ResetEntries");
+        Assert.Equal(DeckMenu.KeyOf(ReadyMadeMenus.Get("code")), DeckMenu.KeyOf(d.Session.MenuOf("Code")));
+
+        // The same menu in the other looks.
+        d.Find<ComboBox>("MenuLook").SelectedIndex = 0;
+        await d.Settle();
+        Assert.Equal("list", d.Session.MenuOf("Code")!.Look);
+        d.Shot("ring-editor-as-list.png");
     });
 
     [Fact]
     public Task Shortcuts_and_mouse_buttons_are_recorded() => WithWindow(Session(Plain), async d =>
     {
-        await d.Click("RingTab");
-        await d.Click("RingChangeOpening");
-        await d.Click("AddOpener");
+        MenuTrigger[] Now() => [.. d.Session.MenuOf("Everywhere")!.OpenWith ?? []];
+        async Task Show(string name)
+        {
+            d.Window.GetVisual<Avalonia.Controls.Control>(name).BringIntoView();
+            await d.Settle();
+        }
+        d.Session.EditMenu("Everywhere");
+        await d.Settle();
+        await Show("AddOpener");
         d.Shot("ring-opening.png");
+        await d.Click("AddOpener");
+        await Show("OpenerRecorder");
         var box = d.At(d.Find<Border>("OpenerRecorder"));
         d.Window.MouseDown(box, MouseButton.Left); // refused, and it goes on waiting
         d.Window.MouseUp(box, MouseButton.Left);
@@ -200,27 +218,43 @@ public sealed class RingEditorTests : EditorWindowTests
         d.Window.MouseDown(box, MouseButton.Right, RawInputModifiers.Control);
         d.Window.MouseUp(box, MouseButton.Right, RawInputModifiers.Control);
         await d.Settle();
-        Assert.Equal(("Ctrl+RightClick", RingTrigger.Hold), (d.Session.Ring.Open![2].Input, d.Session.Ring.Open[2].How));
+        Assert.Equal(("Ctrl+RightClick", MenuTrigger.Hold), (Now()[2].Input, Now()[2].How));
 
         d.Find<ComboBox>("OpenerHow_2").SelectedIndex = 2;
         await d.Settle();
-        Assert.Equal(RingTrigger.Double, d.Session.Ring.Open[2].How);
+        Assert.Equal(MenuTrigger.Double, Now()[2].How);
+        d.Find<CheckBox>("OpenerFull_2").IsChecked = true;
+        await d.Settle();
+        Assert.True(Now()[2].InFullScreen);
 
+        await Show("ChangeOpener_2");
         await d.Click("ChangeOpener_2");
         d.Window.KeyPress(Key.Z, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.Z, "Z");
         await d.Settle();
-        Assert.Equal("Ctrl+Shift+Z", d.Session.Ring.Open![2].Input);
+        Assert.Equal("Ctrl+Shift+Z", Now()[2].Input);
+        await Show("RemoveOpener_2");
         await d.Click("RemoveOpener_2");
-        Assert.Equal(2, d.Session.Ring.Open!.Count);
+        Assert.Equal(2, Now().Length);
+
+        // A menu for certain programs says how it opens there.
+        d.Session.EditMenu("Songs");
+        await d.Settle();
+        await Show("AddMenuApps");
+        await d.Click("AddMenuApps");
+        await Show("MenuAppName");
+        d.Find<TextBox>("MenuAppName").Text = "vlc";
+        d.Find<TextBox>("MenuAppName").RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        await d.Settle();
+        Assert.Equal(["vlc"], d.Session.MenuOf("Songs")!.Apps);
+        await Show("EditEverywhere");
+        d.Shot("ring-opening-apps.png");
+        await d.Click("EditEverywhere");
+        Assert.Equal("Everywhere", d.Session.EditingMenu);
     });
 }
 
 internal static class RingEditorTestExtensions
 {
-    /// <summary>Tries an action that keeps its state on a key, on a ring with room.</summary>
-    public static string? WhyNotAfterRoom(this EditorSession session)
-    {
-        session.ChangeRingItems(l => l[5].Hidden = true);
-        return session.AddToRing(new RingSlice { Action = "deck.toggle" });
-    }
+    public static T GetVisual<T>(this Window window, string name) where T : Avalonia.Controls.Control =>
+        Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<T>().First(c => c.Name == name);
 }

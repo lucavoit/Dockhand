@@ -1,3 +1,4 @@
+using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
@@ -17,7 +18,10 @@ public abstract class PopupMenu
     /// <summary>The look picked in the profile, or null for the first one.</summary>
     public string? Look { get; internal set; }
 
-    /// <summary>For menus of a connected app's list: <c>app/list</c>.</summary>
+    /// <summary>The menu's own color in the profile, or null.</summary>
+    public string? Accent { get; internal set; }
+
+    /// <summary>For menus of a connected app's list: <c>app/list</c>. For the keys of a page: its name.</summary>
     public string? Source { get; internal set; }
 
     /// <summary>What the profile says about the entries: their order, names and hidden ones; empty = as they come.</summary>
@@ -37,6 +41,7 @@ public abstract class PopupMenu
     {
         Title = name;
         Look = menu.Look;
+        Accent = menu.Color;
         Source = menu.Source;
         Picks = menu.Items ?? [];
         Others = menu.Others;
@@ -53,6 +58,20 @@ public abstract class PopupMenu
     public abstract void Turn(int delta);
 
     /// <summary>
+    /// Asked before <see cref="Choose"/>: true if the press only went into a fan or out of it, so the menu stays.
+    /// </summary>
+    public virtual bool Enter() => false;
+
+    /// <summary>
+    /// What a ring offers, each with what it runs. Empty = nothing now, so the menu opens in another look; that
+    /// one tells why.
+    /// </summary>
+    public virtual IReadOnlyList<MenuChoice> OnRing() => [];
+
+    /// <summary>For the editor: highlights an entry, or one in its fan.</summary>
+    public virtual void Highlight(int index, int inFan) { }
+
+    /// <summary>
     /// The menu is closing. Returns the work to do, or null if there is nothing to do.
     /// <paramref name="pressed"/> is false when the time ran out.
     /// </summary>
@@ -60,6 +79,28 @@ public abstract class PopupMenu
 
     /// <summary>Draws the content. The panel behind it and the time left are drawn already.</summary>
     public abstract void Draw(KeyCanvas canvas);
+}
+
+/// <summary>
+/// One choice. <paramref name="Note"/> is the small text beside it, <paramref name="Icon"/> draws at
+/// a centre and size, and <paramref name="Mark"/> replaces the initials on a dial.
+/// </summary>
+public sealed record MenuChoice(string Name, SKColor Color, Func<string> Note, Action<KeyCanvas, float, float, float>? Icon = null, string? Mark = null)
+{
+    /// <summary>What choosing it does; null = nothing, or the menu knows.</summary>
+    public Func<Task>? Run { get; init; }
+
+    /// <summary>Further choices that open from this one, which then does nothing itself.</summary>
+    public IReadOnlyList<MenuChoice> Fan { get; init; } = [];
+
+    /// <summary>The state of its action right now, if it has one. A ring shows it.</summary>
+    public Func<ActionNow?>? Now { get; init; }
+
+    /// <summary>True if its icon was picked for it, so a state doesn't replace it.</summary>
+    public bool OwnIcon { get; init; }
+
+    /// <summary>Leads out of a fan.</summary>
+    public bool IsBack { get; init; }
 }
 
 /// <summary>A kind of menu, by the id used as "show" in profile.json.</summary>

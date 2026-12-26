@@ -111,7 +111,7 @@ static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
     {
         builder.Services.AddSingleton<Dockhand.Core.Popups.IPopupDisplay, Dockhand.Host.Tray.PopupOverlay>();
         builder.Services.AddSingleton<Dockhand.Core.Rings.IRingScreen, Dockhand.Host.Tray.RingScreen>();
-        builder.Services.AddHostedService<Dockhand.Host.Tray.RingWatcher>();
+        builder.Services.AddHostedService<Dockhand.Host.Tray.MenuWatcher>();
         builder.Services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Host.Tray.DeckOverlay>();
     }
 

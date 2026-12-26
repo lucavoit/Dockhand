@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Threading.Channels;
 using Dockhand.Actions.Desktop;
 using Dockhand.Core.Configuration;
+using Dockhand.Core.Popups;
 using Dockhand.Core.Rings;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -10,29 +11,32 @@ using Microsoft.Extensions.Logging;
 namespace Dockhand.Host.Tray;
 
 /// <summary>
-/// Opens the ring from the mouse and keyboard, and follows both while it is open. Mouse buttons need a hook that
-/// Windows calls for every mouse event of the PC, so it only exists while a mouse button is set or the ring is
+/// Opens menus from the mouse and keyboard, and follows both while one is open. Mouse buttons need a hook that
+/// Windows calls for every mouse event of the PC, so it only exists while a mouse button is set or a menu is
 /// open, has a thread of its own that never draws or waits, and hands all work to another one.
 /// </summary>
 [SupportedOSPlatform("windows")]
-internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogger<RingWatcher> log) : IHostedService
+internal sealed class MenuWatcher(SteeredMenu menu, ProfileStore profiles, ILogger<MenuWatcher> log) : IHostedService
 {
     private readonly Channel<Action> _work = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
     private readonly ManualResetEventSlim _ready = new();
     private Thread? _thread;
+
+    /// <summary>What one input does.</summary>
+    private sealed record MenuOpener(RingInput Input, string Menu, string How, bool InFullScreen);
     private uint _threadId;
     private Task? _worker;
 
     // Only used on the watcher's thread.
     private readonly RingPresses _presses = new();
-    private readonly Dictionary<RingInput, List<string>> _buttons = [];
-    private readonly Dictionary<int, (RingInput Input, int Key, List<string> Hows)> _shortcuts = [];
+    private readonly Dictionary<RingInput, MenuOpener> _buttons = [];
+    private readonly Dictionary<int, (int Key, MenuOpener Opener)> _shortcuts = [];
     private readonly HashSet<RingButton> _swallowed = [];
     private readonly HashSet<uint> _swallowedKeys = [];
     private HookProc? _mouseProc, _keyboardProc; // kept alive for the native callbacks
     private IntPtr _mouseHook, _keyboardHook;
     private string _set = "";
-    private bool _inFullScreen;
+    private string _opens = "";
     private int _heldKey;
     private IntPtr _timer;
     private long _hookedAt;
@@ -48,17 +52,17 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _worker = Task.Run(WorkAsync, CancellationToken.None);
-        _thread = new Thread(Loop) { IsBackground = true, Name = "Ring", Priority = ThreadPriority.AboveNormal };
+        _thread = new Thread(Loop) { IsBackground = true, Name = "Menu input", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
         _ready.Wait(TimeSpan.FromSeconds(5), cancellationToken);
-        ring.OpenChanged += OnOpenChanged;
+        menu.OpenChanged += OnOpenChanged;
         profiles.Changed += OnProfileChanged;
         return Task.CompletedTask;
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        ring.OpenChanged -= OnOpenChanged;
+        menu.OpenChanged -= OnOpenChanged;
         profiles.Changed -= OnProfileChanged;
         PostThreadMessageW(_threadId, WmQuit, 0, 0);
         _thread?.Join(TimeSpan.FromSeconds(2));
@@ -81,7 +85,7 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
             }
             catch (Exception ex)
             {
-                log.LogError(ex, "The ring failed");
+                log.LogError(ex, "A menu failed");
             }
         }
     }
@@ -112,10 +116,10 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
                         ReadSettings();
                         break;
                     case OpenMessage:
-                        UpdateHooks(ring.IsOpen);
+                        UpdateHooks(menu.IsOpen);
                         break;
                     case WmHotkey when _shortcuts.TryGetValue((int)msg.wParam, out var shortcut):
-                        OnShortcut(shortcut.Input, shortcut.Key, shortcut.Hows);
+                        OnShortcut(shortcut.Opener, shortcut.Key);
                         break;
                     case WmTimer:
                         OnTimer();
@@ -124,7 +128,7 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
             }
             catch (Exception ex)
             {
-                log.LogError(ex, "Watching for the ring failed");
+                log.LogError(ex, "Watching for menus failed");
             }
         }
         Unhook(ref _mouseHook);
@@ -137,10 +141,8 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
 
     private void ReadSettings()
     {
-        var settings = profiles.Current.Ring;
-        _inFullScreen = settings?.InFullScreen == true;
-        var open = settings?.Open ?? [];
-        var set = string.Join('|', open.Select(t => $"{t.Input}>{t.How}"));
+        var open = profiles.Current.Menus.SelectMany(m => (m.Value?.OpenWith ?? []).Select(t => (Menu: m.Key, Trigger: t))).ToList();
+        var set = string.Join('|', open.Select(o => $"{o.Menu}>{o.Trigger.Input}>{o.Trigger.How}>{o.Trigger.InFullScreen}"));
         if (set != _set)
         {
             _set = set;
@@ -149,30 +151,29 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
             foreach (var id in _shortcuts.Keys)
                 UnregisterHotKey(0, id);
             _shortcuts.Clear();
-            foreach (var trigger in open)
-                Add(trigger);
+            foreach (var (name, trigger) in open)
+                Add(name, trigger);
         }
-        UpdateHooks(ring.IsOpen);
+        UpdateHooks(menu.IsOpen);
     }
 
-    private void Add(RingTrigger trigger)
+    private void Add(string name, MenuTrigger trigger)
     {
         if (!RingInput.TryParse(trigger.Input, out var parsed) || !parsed.Value.IsAllowed)
         {
-            log.LogWarning("'{Input}' can't open the ring", trigger.Input);
+            log.LogWarning("'{Input}' can't open the menu '{Menu}'", trigger.Input, name);
             return;
         }
         var input = parsed.Value;
-        if (input.IsMouse)
+        var opener = new MenuOpener(input, name, trigger.How, trigger.InFullScreen);
+        if (_buttons.ContainsKey(input) || _shortcuts.Values.Any(s => s.Opener.Input == input))
         {
-            if (!_buttons.TryGetValue(input, out var hows))
-                _buttons[input] = hows = [];
-            hows.Add(trigger.How);
+            log.LogWarning("'{Input}' opens another menu already, not '{Menu}'", trigger.Input, name);
             return;
         }
-        if (_shortcuts.Values.FirstOrDefault(s => s.Input == input) is { Hows: { } known })
+        if (input.IsMouse)
         {
-            known.Add(trigger.How);
+            _buttons[input] = opener;
             return;
         }
         int key;
@@ -182,16 +183,16 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
         }
         catch (Exception ex) when (ex is FormatException or ArgumentOutOfRangeException)
         {
-            log.LogWarning("'{Input}' can't open the ring: unknown key", trigger.Input);
+            log.LogWarning("'{Input}' can't open the menu '{Menu}': unknown key", trigger.Input, name);
             return;
         }
         var modifiers = (input.Modifiers.HasFlag(RingModifiers.Alt) ? 1 : 0) | (input.Modifiers.HasFlag(RingModifiers.Ctrl) ? 2 : 0)
             | (input.Modifiers.HasFlag(RingModifiers.Shift) ? 4 : 0) | (input.Modifiers.HasFlag(RingModifiers.Win) ? 8 : 0);
         var id = _shortcuts.Count + 1;
         if (RegisterHotKey(0, id, modifiers | ModNoRepeat, key))
-            _shortcuts[id] = (input, key, [trigger.How]);
+            _shortcuts[id] = (key, opener);
         else
-            log.LogWarning("Ring shortcut {Input} is taken by another app", trigger.Input);
+            log.LogWarning("The shortcut {Input} for the menu '{Menu}' is taken by another app", trigger.Input, name);
     }
 
     private void UpdateHooks(bool open)
@@ -211,7 +212,7 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
             hook = SetWindowsHookExW(id, proc, GetModuleHandleW(null), 0);
             _hookedAt = Environment.TickCount64;
             if (hook == 0)
-                log.LogWarning("Windows won't report the {What} (error {Error}); the ring can't follow it", id == WhMouseLl ? "mouse" : "keyboard", Marshal.GetLastWin32Error());
+                log.LogWarning("Windows won't report the {What} (error {Error}); menus can't follow it", id == WhMouseLl ? "mouse" : "keyboard", Marshal.GetLastWin32Error());
         }
     }
 
@@ -224,16 +225,16 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
 
     // ---- shortcuts ----
 
-    private void OnShortcut(RingInput input, int key, List<string> hows)
+    private void OnShortcut(MenuOpener opener, int key)
     {
-        if (ring.IsOpen)
+        if (menu.IsOpen)
         {
-            Do(ring.Cancel); // the shortcut also closes it
+            Do(menu.Cancel); // the shortcut also closes it
             return;
         }
         GetCursorPos(out var at);
-        _heldKey = key;
-        Run(_presses.Down(input, hows, at.X, at.Y, Environment.TickCount64));
+        (_heldKey, _opens) = (key, opener.Menu);
+        Run(_presses.Down(opener.Input, [opener.How], at.X, at.Y, Environment.TickCount64));
         UpdateTimer();
     }
 
@@ -258,7 +259,7 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
             Run(_presses.Up(null, now, out _));
         Run(_presses.Tick(now));
         // Windows drops a hook that once answered too late, without a word. A fresh one costs nothing.
-        if (now - _hookedAt > 55_000 && _mouseHook != 0 && _presses is { Held: null, DueAt: null } && _swallowed.Count == 0 && !ring.IsOpen)
+        if (now - _hookedAt > 55_000 && _mouseHook != 0 && _presses is { Held: null, DueAt: null } && _swallowed.Count == 0 && !menu.IsOpen)
         {
             Unhook(ref _mouseHook);
             UpdateHooks(open: false);
@@ -292,9 +293,17 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
         {
             if (_presses.Held is not null)
                 Run(_presses.Move(e.X, e.Y));
-            if (ring.IsOpen)
+            if (menu.IsOpen)
                 QueueMove(e.X, e.Y);
             return false; // the pointer moves as always
+        }
+        if (message == WmMouseWheel)
+        {
+            if (!menu.IsOpen)
+                return false;
+            var up = unchecked((short)(e.Data >> 16)) > 0;
+            Do(() => menu.Turn(up ? -1 : 1));
+            return true;
         }
         if (Decode(message, e.Data) is not var (button, down))
             return false;
@@ -313,21 +322,22 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
             return mine;
         }
         _swallowed.Remove(button); // its release got lost, e.g. while the PC was locked
-        if (ring.IsOpen)
+        if (menu.IsOpen)
         {
             _swallowed.Add(button);
-            if (button == RingButton.Left && !ring.IsHeld)
-                Do(() => ring.Click(e.X, e.Y));
+            if (button == RingButton.Left && !menu.IsHeld)
+                Do(() => menu.Click(e.X, e.Y));
             else
-                Do(ring.Cancel);
+                Do(menu.Cancel);
             return true;
         }
         var input = new RingInput(HeldModifiers(), button, null);
-        if (!_buttons.TryGetValue(input, out var hows) || (!_inFullScreen && RingScreen.FullScreenInFront()))
+        if (!_buttons.TryGetValue(input, out var opener) || (!opener.InFullScreen && RingScreen.FullScreenInFront()))
             return false;
         if ((input.Modifiers & (RingModifiers.Alt | RingModifiers.Win)) != 0)
             Do(() => WindowsInput.Tap(NoKey)); // or letting go of them would open the program's menu bar or Start
-        Run(_presses.Down(input, hows, e.X, e.Y, Environment.TickCount64));
+        _opens = opener.Menu;
+        Run(_presses.Down(input, [opener.How], e.X, e.Y, Environment.TickCount64));
         UpdateTimer();
         return true;
     }
@@ -354,24 +364,25 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
         {
             Interlocked.Exchange(ref _moveQueued, 0);
             var at = Interlocked.Read(ref _at);
-            ring.Move((int)(at >> 32), (int)at);
+            menu.Move((int)(at >> 32), (int)at);
         });
     }
 
     private void Run(IReadOnlyList<(RingStep Step, RingInput Input)> steps)
     {
+        var opens = _opens;
         foreach (var (step, input) in steps)
         {
             switch (step)
             {
                 case RingStep.OpenHeld:
-                    Do(() => ring.Open(held: true));
+                    Do(() => menu.Open(opens, held: true));
                     break;
                 case RingStep.OpenStaying:
-                    Do(() => ring.Open(held: false));
+                    Do(() => menu.Open(opens, held: false));
                     break;
                 case RingStep.Release:
-                    Do(ring.Release);
+                    Do(menu.Release);
                     break;
                 case RingStep.PassClick when input.Button is { } button:
                     Do(() => WindowsInput.Click(Native(button)));
@@ -424,14 +435,14 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
             PostThreadMessageW(_threadId, OpenMessage, 0, 0);
             return true;
         }
-        if (injected || !ring.IsOpen || message is not (WmKeyDown or WmSysKeyDown))
+        if (injected || !menu.IsOpen || message is not (WmKeyDown or WmSysKeyDown))
             return false;
         Action? work = key switch
         {
-            0x1B => ring.Cancel,
-            0x0D => ring.Confirm,
-            0x27 or 0x28 => () => ring.Turn(1), // right, down
-            0x25 or 0x26 => () => ring.Turn(-1), // left, up
+            0x1B => menu.Cancel,
+            0x0D => menu.Confirm,
+            0x27 or 0x28 => () => menu.Turn(1), // right, down
+            0x25 or 0x26 => () => menu.Turn(-1), // left, up
             _ => null,
         };
         if (work is null)
@@ -444,7 +455,7 @@ internal sealed class RingWatcher(ActionRing ring, ProfileStore profiles, ILogge
     // ---- Win32 ----
 
     private const int SetMessage = 0x8001, OpenMessage = 0x8002, WmQuit = 0x12, WmHotkey = 0x312, WmTimer = 0x113;
-    private const int WmMouseMove = 0x200, WmKeyDown = 0x100, WmKeyUp = 0x101, WmSysKeyDown = 0x104, WmSysKeyUp = 0x105;
+    private const int WmMouseMove = 0x200, WmMouseWheel = 0x20A, WmKeyDown = 0x100, WmKeyUp = 0x101, WmSysKeyDown = 0x104, WmSysKeyUp = 0x105;
     /// <summary>A key code that means nothing to any program.</summary>
     private const ushort NoKey = 0xE8;
     private const int WhKeyboardLl = 13, WhMouseLl = 14, ModNoRepeat = 0x4000;

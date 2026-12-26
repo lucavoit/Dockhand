@@ -76,7 +76,7 @@ public sealed partial class MainWindow
         (_itemTarget, _itemEntry, _itemRow) = (null, -1, null);
         _dragLayer.Children.Clear();
 
-        if ((item.Kind == DragKind.Entry || (_session.FillingMenu is not null && item.Kind == DragKind.Action) || (_session.OnRing && !_session.RingOpening))
+        if ((item.Kind == DragKind.Entry || (_session.FillingMenu is not null && item.Kind == DragKind.Action))
             && _inspector.EntrySlotAt(at, this) is { } place)
         {
             _itemEntry = place.Index;
@@ -91,7 +91,7 @@ public sealed partial class MainWindow
                 _itemTarget = (over.Control, parts[index].Part);
             ShowZones(over.Control, over.Area, [.. parts.Select(p => p.Text)], no is null ? index : -1);
         }
-        else if (!_session.OnRing && item.Kind is DragKind.Action or DragKind.Menu && _inspector.RowAt(at, this) is { } onRow)
+        else if (item.Kind is DragKind.Action or DragKind.Menu && _inspector.RowAt(at, this) is { } onRow)
         {
             var no = item.Kind == DragKind.Menu ? onRow.Row == ControlRow.Picture ? "A menu goes on a press" : null
                 : onRow.Row is ControlRow.Double or ControlRow.Long ? _session.WhyNotExtra(item.Id)
@@ -213,11 +213,6 @@ public sealed partial class MainWindow
 
     private void Drop(DragItem item, (DeckControl Control, KeyPart Part)? target, int entry)
     {
-        if (entry >= 0 && _session.OnRing && item.Kind != DragKind.Entry)
-        {
-            AddToRing(item, entry);
-            return;
-        }
         if (entry >= 0 && (item.Kind == DragKind.Entry || _session.FillingMenu is not null))
         {
             if (item.Kind == DragKind.Entry)
@@ -253,22 +248,11 @@ public sealed partial class MainWindow
         }
     }
 
-    private void AddToRing(DragItem item, int index)
-    {
-        var slice = item.Kind == DragKind.Menu ? new Core.Configuration.RingSlice { Menu = item.Id } : new Core.Configuration.RingSlice { Action = item.Id };
-        _shelf.Note(_session.AddToRing(slice, index) is { } no ? no + "." : "");
-    }
-
     /// <summary>A click on a tile: uses it on the selected control or in the open menu, or opens the menu.</summary>
     private void Pick(DragItem item)
     {
         if (_itemDropped)
             return; // the end of a drag, not a click
-        if (_session.OnRing)
-        {
-            AddToRing(item, int.MaxValue);
-            return;
-        }
         switch (item.Kind)
         {
             case DragKind.Action when _session.FillingMenu is not null:
@@ -314,7 +298,7 @@ public sealed partial class MainWindow
     /// <summary>Scrolls a long menu while a tile is held near its top or bottom edge.</summary>
     private void ScrollAtEdge()
     {
-        if (_item is null || !_itemMoved || (_session.FillingMenu is null && !_session.OnRing && _item.Kind != DragKind.Entry) || AreaOf(_inspector) is not { } area || _itemAt.X < area.X)
+        if (_item is null || !_itemMoved || (_session.FillingMenu is null && _item.Kind != DragKind.Entry) || AreaOf(_inspector) is not { } area || _itemAt.X < area.X)
             return;
         const double edge = 44;
         var by = _itemAt.Y < area.Y + edge ? -12 : _itemAt.Y > area.Bottom - edge && _itemAt.Y < area.Bottom + edge ? 12 : 0;

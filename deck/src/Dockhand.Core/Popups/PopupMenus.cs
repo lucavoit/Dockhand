@@ -1,6 +1,7 @@
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Rendering;
+using Dockhand.Core.Rings;
 using Dockhand.Core.Runtime;
 using Dockhand.Core.Services;
 using Dockhand.Device;
@@ -40,6 +41,8 @@ public sealed class PopupMenus : IDisposable
     private SkiaSharp.SKColor _accent;
     private bool _confirmed;
     private bool _visible;
+    private volatile bool _steered, _held;
+    private ActionRing? _ring;
 
     public PopupMenus(IEnumerable<PopupMenuRegistration> kinds, IServiceProvider provider, ServiceSupervisor supervisor,
         IPopupDisplay display, ILogger<PopupMenus> log)
@@ -54,6 +57,80 @@ public sealed class PopupMenus : IDisposable
 
     /// <summary>True while a menu waits for a choice.</summary>
     public bool IsOpen { get { lock (_gate) return _menu is not null and not NoteMenu && !_confirmed; } }
+
+    /// <summary>A menu that a shortcut or mouse button opened is waiting: the PC's keys and mouse steer it. Never waits.</summary>
+    public bool IsSteered => _steered;
+
+    /// <summary>It closes when what opened it is let go.</summary>
+    public bool IsHeld => _steered && _held;
+
+    /// <summary>Raised when <see cref="IsSteered"/> changes.</summary>
+    public event Action<bool>? SteeredChanged;
+
+    /// <summary>
+    /// Opens a menu of the profile from a shortcut or mouse button. <paramref name="held"/>: until it is let go.
+    /// False if there is no such menu, or nothing may open now.
+    /// </summary>
+    public bool Open(string name, bool held)
+    {
+        if (_provider.GetRequiredService<DeckRuntime>() is not { IsLocked: false } runtime)
+            return false;
+        return Open(name, _provider.GetRequiredService<ProfileStore>().Current.FindMenu(name), runtime.PanelStyle, steered: true, held);
+    }
+
+    /// <summary>Opens a menu that no control of the deck stands for, such as one from an entry of another menu.</summary>
+    internal bool Open(string name, DeckMenu? menu, KeyStyle? style = null, bool? steered = null, bool held = false)
+    {
+        lock (_gate)
+        {
+            _ring?.Cancel();
+            if (_menu is not null)
+                Close();
+            return TryOpen(DeckRuntime.NoControl, name, menu, style ?? _provider.GetRequiredService<DeckRuntime>().PanelStyle, steered ?? FromPc, held);
+        }
+    }
+
+    /// <summary>What opened it was let go: takes the choice, if there was a turn.</summary>
+    public void Release()
+    {
+        lock (_gate)
+        {
+            if (IsHeld && !_confirmed)
+                Choose(pressed: false);
+        }
+    }
+
+    public void Turn(int delta)
+    {
+        lock (_gate)
+        {
+            if (!_steered || _menu is not { } menu)
+                return;
+            menu.Turn(delta);
+            Restart(_wait);
+        }
+    }
+
+    /// <summary>Takes the choice.</summary>
+    public void Confirm()
+    {
+        lock (_gate)
+        {
+            if (_steered && _menu is not null)
+                Choose(pressed: true);
+        }
+    }
+
+    /// <summary>
+    /// Waits until Ctrl, Alt, Shift and Win are up, or "Ctrl+S" of a menu opened with Ctrl+Alt+Space would
+    /// arrive as Ctrl+Alt+S.
+    /// </summary>
+    internal async Task ModifiersUpAsync()
+    {
+        var until = Environment.TickCount64 + 1500;
+        while (_provider.GetService<IRingScreen>()?.ModifiersHeld == true && Environment.TickCount64 < until)
+            await Task.Delay(15);
+    }
 
     /// <summary>Says something on the screen for a moment, for controls without a screen. An open menu is more important.</summary>
     public void Note(ActionFace face, string detail, KeyStyle? style = null)
@@ -129,17 +206,32 @@ public sealed class PopupMenus : IDisposable
         }
         if (input.Kind != InputKind.Down && (!onTurn || IsOpen) || string.IsNullOrEmpty(name))
             return false; // turning another knob must not replace an open menu
+        if (!TryOpen(input.Control, name, opens, style, steered: false, held: false))
+            return false;
+        if (input.Kind == InputKind.Turn && _menu is null)
+            _ring?.Turn(input.Delta);
+        else if (input.Kind == InputKind.Turn && input.Control == _knob)
+            _menu!.Turn(input.Delta);
+        return true;
+    }
+
+    private bool TryOpen(Control opener, string name, DeckMenu? opens, KeyStyle? style, bool steered, bool held)
+    {
+        if (opens?.Preset == ReadyMadeMenus.Everywhere)
+        {
+            var profile = _provider.GetRequiredService<ProfileStore>().Current;
+            var place = profile.InPlaceOf(name, _provider.GetService<IRingScreen>()?.FrontApp);
+            (name, opens) = (place, profile.FindMenu(place));
+        }
         var kind = Kind(opens?.Show);
         if (opens is null || kind is null || !_display.IsAvailable)
         {
-            _log.LogWarning("{Control} can't open menu '{Menu}': {Reason}", input.Control, name,
+            _log.LogWarning("{Control} can't open menu '{Menu}': {Reason}", opener == DeckRuntime.NoControl ? "The PC" : opener, name,
                 opens is null ? "there is no menu with that name" : kind is null ? $"unknown kind '{opens.Show}'" : "menus can't be shown here");
             return false;
         }
-        _log.LogInformation("{Control} opens menu '{Menu}', turned with {Knob}", input.Control, name, Control.Knob(opens.Knob));
-        Open(input.Control, kind, name, opens, style);
-        if (input.Kind == InputKind.Turn && input.Control == _knob)
-            _menu!.Turn(input.Delta);
+        _log.LogInformation("{Control} opens menu '{Menu}', turned with {Knob}", opener == DeckRuntime.NoControl ? "The PC" : opener, name, Control.Knob(opens.Knob));
+        Open(opener, kind, name, opens, style, steered, held);
         return true;
     }
 
@@ -153,7 +245,7 @@ public sealed class PopupMenus : IDisposable
         }
     }
 
-    private void Open(Control opener, PopupMenuRegistration kind, string name, DeckMenu settings, KeyStyle? style)
+    private void Open(Control opener, PopupMenuRegistration kind, string name, DeckMenu settings, KeyStyle? style, bool steered, bool held)
     {
         _style = KeyStyle.Merge(style, settings.Style);
         _accent = kind.AccentOf(settings);
@@ -165,12 +257,31 @@ public sealed class PopupMenus : IDisposable
         var menu = (PopupMenu)ActivatorUtilities.CreateInstance(_provider, kind.Type);
         menu.Bind(name, settings);
         // Not in the constructor: the runtime needs this class to be created itself.
-        menu.Press = (action, title) => _provider.GetRequiredService<DeckRuntime>()
-            .PressAsync(action.Action, action.Settings, flash: ok => { if (!ok) Fail($"{title} failed"); });
-        _wait = settings.Seconds <= 0 ? 0 : Math.Min(settings.Seconds, 60) * 1000L;
+        menu.Press = (entry, title) => _provider.GetRequiredService<DeckRuntime>().RunEntryAsync(entry, title);
+        FromPc = steered;
+        if (settings.Look == DeckMenu.Ring && (_ring ??= _provider.GetService<ActionRing>())?.Show(menu, settings, _style, _accent, opener, held) == true)
+        {
+            if (_menu is not null)
+                Close();
+            return;
+        }
+        _held = held;
+        _wait = held || settings.Seconds <= 0 ? 0 : Math.Min(settings.Seconds, 60) * 1000L;
         (_opener, _knob) = (opener, Control.Knob(settings.Knob));
         _openedAt = Environment.TickCount64;
         Show(menu, _wait);
+        Steer(steered);
+    }
+
+    /// <summary>The menu now, or the last one, was used with the PC's keys or mouse. A menu that its entry opens is too.</summary>
+    internal bool FromPc { get; set; }
+
+    private void Steer(bool steered)
+    {
+        if (_steered == steered)
+            return;
+        _steered = steered;
+        SteeredChanged?.Invoke(steered);
     }
 
     private void Show(PopupMenu menu, long span)
@@ -191,6 +302,13 @@ public sealed class PopupMenus : IDisposable
 
     private void Choose(bool pressed)
     {
+        if (_confirmed)
+            return;
+        if (pressed && _menu!.Enter())
+        {
+            Restart(_wait);
+            return;
+        }
         var work = _menu!.Choose(pressed);
         if (work is null)
         {
@@ -199,6 +317,7 @@ public sealed class PopupMenus : IDisposable
         }
         // The frame lights up for a moment, so it is clear that the choice was taken.
         _confirmed = true;
+        Steer(false);
         _closesAt = Environment.TickCount64 + ConfirmedMs;
         _ = RunAsync(work);
     }
@@ -207,6 +326,8 @@ public sealed class PopupMenus : IDisposable
     {
         try
         {
+            if (FromPc)
+                await ModifiersUpAsync();
             await Task.Run(work);
         }
         catch (Exception ex)
@@ -236,6 +357,7 @@ public sealed class PopupMenus : IDisposable
         if (_visible)
             _display.Hide();
         _visible = false;
+        Steer(false);
     }
 
     private void Tick()

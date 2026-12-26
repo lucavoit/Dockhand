@@ -637,7 +637,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         Binding? binding;
         lock (_gate)
             _bindings.TryGetValue(input.Control, out binding);
-        if (RingTakes(input, binding))
+        if (Ring?.Handle(input) == true)
             return;
         if (input.Kind == InputKind.Down && input.Control.HasDisplay && binding is not null && Motion.Press != MotionSettings.None)
             _animator.Press(input.Control.Index, Motion.Press);

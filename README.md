@@ -45,10 +45,11 @@ Ready-made ones switch Toggl projects and skip songs; you can build your own for
 
 ![Project lists, a dial, and a now-playing menu](deck/docs/images/knob-popups.png)
 
-### A ring at the mouse pointer
-Hold the middle mouse button, move toward an action and let go. The ring changes with the program in
-front: run and Git in VS Code, tabs in the browser, volume and next song in the music player. Pick
-your own shortcut or mouse button to open it, and drag in any action a key can do.
+### Menus at the mouse pointer
+A menu can also open as a ring around the pointer. Hold the middle mouse button, move toward an action
+and let go. The ring changes with the program in front: run and Git in VS Code, tabs in the browser,
+volume and next song in the music player. Any menu can have its own shortcut or mouse button, holds any
+action a key can do, and an entry can fan out into more.
 
 ![The rings for everywhere, VS Code, a browser and music, three of them with a fan open](deck/docs/images/ring.png)
 

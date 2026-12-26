@@ -4,6 +4,7 @@ using Dockhand.Actions;
 using Dockhand.Core;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
+using Dockhand.Core.Popups;
 using Dockhand.Core.Rings;
 using Dockhand.Device;
 using Dockhand.Host.Tray;
@@ -21,10 +22,12 @@ public sealed class RingWindowsTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     private const string Profile = """
-        { "ring": { "inFullScreen": true, "open": [ { "input": "MiddleClick", "how": "hold" }, { "input": "Ctrl+Alt+F7", "how": "press" } ],
-          "rings": [ { "name": "All", "kind": "everywhere", "slices": [
-            { "name": "Top", "action": "note", "settings": { "what": "top" } }, { "name": "Right", "action": "note", "settings": { "what": "right" } },
-            { "name": "Bottom", "action": "note", "settings": { "what": "bottom" } }, { "name": "Left", "action": "note", "settings": { "what": "left" } } ] } ] },
+        { "menus": {
+            "All": { "preset": "everywhere", "look": "ring", "openWith": [ { "input": "MiddleClick", "how": "hold", "inFullScreen": true }, { "input": "Ctrl+Alt+F7", "how": "press" } ], "entries": [
+              { "title": "Top", "action": "note", "settings": { "what": "top" } }, { "title": "Right", "action": "note", "settings": { "what": "right" } },
+              { "title": "Bottom", "action": "note", "settings": { "what": "bottom" } }, { "title": "Left", "action": "note", "settings": { "what": "left" } } ] },
+            "List": { "seconds": 0, "openWith": [ { "input": "Ctrl+Alt+F8" } ], "entries": [
+              { "title": "One", "action": "note", "settings": { "what": "one" } }, { "title": "Two", "action": "note", "settings": { "what": "two" } }, { "title": "Three", "action": "note", "settings": { "what": "three" } } ] } },
           "pages": { "main": {} } }
         """;
 
@@ -41,15 +44,16 @@ public sealed class RingWindowsTests : IDisposable
         builder.Services.AddDeckRuntime(new DeckPaths(path, Path.Combine(_dir, "data")), new FakeDeviceSource(DeviceModels.Find(0x0300, 0x3002)!));
         builder.Services.AddBuiltInActions();
         builder.Services.AddDeckAction<RingTests.NoteAction>("note");
+        builder.Services.AddSingleton<IPopupDisplay, PopupOverlay>();
         builder.Services.AddSingleton<IRingScreen, RingScreen>();
-        builder.Services.AddSingleton<RingWatcher>();
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<RingWatcher>());
+        builder.Services.AddSingleton<MenuWatcher>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<MenuWatcher>());
         using var host = builder.Build();
         await host.StartAsync();
         var ring = host.Services.GetRequiredService<ActionRing>();
         var ran = host.Services.GetRequiredService<RingTests.Ran>();
         var screen = (RingScreen)host.Services.GetRequiredService<IRingScreen>();
-        var watcher = host.Services.GetRequiredService<RingWatcher>();
+        var watcher = host.Services.GetRequiredService<MenuWatcher>();
         Assert.True(watcher.WatchesMouse);
         Assert.False(watcher.WatchesKeyboard); // only while it is open
 
@@ -77,8 +81,7 @@ public sealed class RingWindowsTests : IDisposable
         await Task.Delay(400);
         Assert.False(ring.IsOpen);
 
-        foreach (var (key, flags) in new[] { (0x11, 0), (0x12, 0), (0x76, 0), (0x76, 2), (0x12, 2), (0x11, 2) })
-            keybd_event((byte)key, 0, flags, 0);
+        Shortcut(0x76);
         await Wait.Until(() => ring.IsOpen, because: "the shortcut opens it");
         Assert.False(ring.IsHeld);
         await Wait.Until(() => watcher.WatchesKeyboard);
@@ -88,8 +91,35 @@ public sealed class RingWindowsTests : IDisposable
         mouse_event(LeftUp, 0, 0, 0, 0);
         await Wait.Until(() => ran.All is ["right", "top"], because: "a click chose it");
         await Wait.Until(() => !watcher.WatchesKeyboard && watcher.WatchesMouse);
+
+        // A list opened by its own shortcut: the wheel and arrows turn, Enter chooses.
+        var menu = host.Services.GetRequiredService<SteeredMenu>();
+        Shortcut(0x77);
+        await Wait.Until(() => menu.IsOpen && watcher.WatchesKeyboard, because: "its shortcut opens the list");
+        Assert.False(ring.IsOpen);
+        mouse_event(Wheel, 0, 0, -120, 0);
+        Tap(0x28);
+        Tap(0x0D);
+        await Wait.Until(() => ran.All is ["right", "top", "three"], because: "the wheel, an arrow and Enter chose it");
+        await Wait.Until(() => !watcher.WatchesKeyboard);
         await host.StopAsync();
         Assert.False(watcher.WatchesMouse);
+    }
+
+    private static void Tap(int key)
+    {
+        keybd_event((byte)key, 0, 0, 0);
+        keybd_event((byte)key, 0, 2, 0);
+    }
+
+    /// <summary>With Ctrl and Alt.</summary>
+    private static void Shortcut(int key)
+    {
+        keybd_event(0x11, 0, 0, 0);
+        keybd_event(0x12, 0, 0, 0);
+        Tap(key);
+        keybd_event(0x12, 0, 2, 0);
+        keybd_event(0x11, 0, 2, 0);
     }
 
     /// <summary>The last pixel as a mouse does it: what SetCursorPos does alone, no hook gets to see.</summary>
@@ -99,7 +129,7 @@ public sealed class RingWindowsTests : IDisposable
         mouse_event(Move, 1, 0, 0, 0);
     }
 
-    private const int Move = 1, LeftDown = 2, LeftUp = 4, MiddleDown = 0x20, MiddleUp = 0x40;
+    private const int Move = 1, LeftDown = 2, LeftUp = 4, MiddleDown = 0x20, MiddleUp = 0x40, Wheel = 0x800;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }

@@ -15,19 +15,19 @@ namespace Dockhand.Editor;
 internal sealed partial class Inspector
 {
     /// <summary>Entry whose settings are open.</summary>
-    private int _openEntry = -1;
+    private EntryPlace? _openEntry;
     private string? _openEntryOf;
 
     /// <summary>Draws the menu's preview again; null while there is none.</summary>
     private Action? _refreshPreview;
 
     /// <summary>Without the lists: they update themselves, and a rebuild would scroll away from them.</summary>
-    private string? MenuKey => _session.EditingMenu is { } name && _session.MenuOf(name) is { } m ? $"{name}|{m.Show}|{m.Look}|{m.Knob}|{m.Seconds}|{m.Source}" : string.Join('/', _session.Menus);
+    private string? MenuKey => _session.EditingMenu is { } name && _session.MenuOf(name) is { } m ? $"{name}|{m.Show}|{m.Look}|{m.Knob}|{m.Seconds}|{m.Source}|{m.At}|{string.Join(',', m.Apps ?? [])}|{string.Join(',', m.OpenWith ?? [])}|{_addingApps}" : string.Join('/', _session.Menus);
 
     private void BuildMenu(string name, DeckMenu menu)
     {
         if (_openEntryOf != name)
-            (_openEntryOf, _openEntry) = (name, -1);
+            (_openEntryOf, _openEntry, _addingApps) = (name, null, false);
         var kinds = _session.Catalog.MenuKinds;
         var kind = kinds.FirstOrDefault(k => k.Id == menu.Show);
         var back = Ui.Button("", "ghost", "Leave this menu");
@@ -77,6 +77,8 @@ internal sealed partial class Inspector
         _refreshPreview = null;
         if (menu.Show == DeckMenu.Own)
             BuildEntries(name);
+        else if (menu.Show == DeckMenu.Keys)
+            BuildKeysOf(name, menu);
         else if (menu.Show == "app")
         {
             var lists = _session.Catalog.AppLists.ToList();
@@ -95,65 +97,44 @@ internal sealed partial class Inspector
             Section("Entries", "This menu has no list. A turn to the right plays the next song, to the left the previous one.");
 
         var looks = kind?.Looks.Count > 1;
-        if (!readyMade || looks)
-            card = Section(readyMade ? "Look" : "Kind and look");
-        if (!readyMade) // another kind would be as good as deleting it
-            card.Children.Add(Dropdown("Shows", "MenuShow", kinds.Select(k => (k.Id, k.Name)), menu.Show,
-            id => _session.ChangeMenu(name, m => m with { Show = id, Look = null }), kind?.Description));
+        var ring = looks && menu.Look == DeckMenu.Ring;
+        var fixedKind = readyMade && menu.Preset is null; // another kind would be as good as deleting it
+        if (!fixedKind || looks)
+            card = Section(fixedKind ? "Look" : "Kind and look");
         if (looks)
             card.Children.Add(Dropdown("Look", "MenuLook", kind!.Looks.Select(l => (l.Id, l.Name)), menu.Look ?? kind.Looks[0].Id,
-                id => _session.ChangeMenu(name, m => m with { Look = id })));
+                id => _session.ChangeMenu(name, m => m with { Look = id }),
+                ring ? "A ring at the mouse pointer. Point at an entry, or turn any knob and press it." : null));
+        if (ring)
+            card.Children.Add(Dropdown("Opens", "MenuAt", [("", "At the mouse pointer"), (DeckMenu.AtCenter, "In the middle of the screen")], menu.At ?? "",
+                at => _session.ChangeMenu(name, m => m with { At = at.Length == 0 ? null : at })));
+        if (!fixedKind)
+            card.Children.Add(Dropdown("Shows", "MenuShow", kinds.Select(k => (k.Id, k.Name)), menu.Show,
+                id => _session.ChangeMenu(name, m => m with { Show = id, Source = null, Look = kinds.First(k => k.Id == id).Looks.Any(l => l.Id == m.Look) ? m.Look : null }), kind?.Description));
 
-        var turning = Section("Turning and choosing");
-        turning.Children.Add(Dropdown("Turned with", "MenuKnob", new[] { 1, 0, 2 }.Append(menu.Knob).Distinct().Select(k => (k, Heading(DeckControl.Knob(k)))), menu.Knob,
-            knob => _session.ChangeMenu(name, m => m with { Knob = knob }), "Turning moves, pressing it chooses. It does its normal job again when the menu is closed."));
-        turning.Children.Add(Dropdown("Closes after", "MenuSeconds",
-            new[] { 2, 3, 4, 6, 10 }.Append(menu.Seconds).Where(s => s > 0).Distinct().Order().Append(0).Select(s => (s, s == 0 ? "Never by itself" : s == 1 ? "1 second" : $"{s} seconds")), menu.Seconds,
-            seconds => _session.ChangeMenu(name, m => m with { Seconds = seconds }),
-            menu.Seconds == 0 ? "Only a press of the knob chooses."
-                : menu.Show == "media" ? "Counted from the last turn."
-                : "Counted from the last turn, and then it takes your choice. Without a turn it only closes."));
+        BuildOpening(name, menu, ring);
 
-        var look = Section("Keys that open it", "For keys with no action of their own.");
+        if (!ring)
+        {
+            var turning = Section("Turning and choosing");
+            turning.Children.Add(Dropdown("Turned with", "MenuKnob", new[] { 1, 0, 2 }.Append(menu.Knob).Distinct().Select(k => (k, Heading(DeckControl.Knob(k)))), menu.Knob,
+                knob => _session.ChangeMenu(name, m => m with { Knob = knob }), "Turning moves, pressing it chooses. It does its normal job again when the menu is closed."));
+            turning.Children.Add(Dropdown("Closes after", "MenuSeconds",
+                new[] { 2, 3, 4, 6, 10 }.Append(menu.Seconds).Where(s => s > 0).Distinct().Order().Append(0).Select(s => (s, s == 0 ? "Never by itself" : s == 1 ? "1 second" : $"{s} seconds")), menu.Seconds,
+                seconds => _session.ChangeMenu(name, m => m with { Seconds = seconds }),
+                menu.Seconds == 0 ? "Only a press of the knob chooses."
+                    : menu.Show == "media" ? "Counted from the last turn."
+                    : "Counted from the last turn, and then it takes your choice. Without a turn it only closes."));
+        }
+
+        var look = Folded("menu-face", "Icon and color", "For keys with no action of their own, and as the color of the menu.");
         var editor = new SettingsEditor(_session.Catalog.MenuFields, System.Text.Json.JsonSerializer.SerializeToElement(new { icon = menu.Icon, color = menu.Color }));
         foreach (var field in _session.Catalog.MenuFields)
             look.Children.Add(FieldEditor(editor, field, _ =>
             {
-                string? Value(string key) => editor.Get(key)?.ToString() is { Length: > 0 } v ? v : null;
-                _session.ChangeMenu(name, m => m with { Icon = Value("icon"), Color = Value("color") }, "face");
+                _session.ChangeMenu(name, m => m with { Icon = Text(editor, "icon"), Color = Text(editor, "color") }, "face");
                 _refreshPreview?.Invoke();
             }));
-        var openers = _session.Document.OpenersOf(name);
-        if (openers.Count == 0)
-            look.Children.Add(new TextBlock { Text = "Nothing opens this menu yet. Use the button below, or drag the menu from the shelf onto a key, button or knob.", Foreground = Ui.Amber, FontSize = 12, TextWrapping = TextWrapping.Wrap });
-        else
-        {
-            var links = new WrapPanel();
-            foreach (var (page, control) in openers)
-            {
-                var link = Ui.Button($"{Heading(control)} \u00B7 {page}", "ghost", "Go there");
-                link.Click += (_, _) =>
-                {
-                    _session.SelectPage(page);
-                    _session.Select(control);
-                };
-                links.Children.Add(link);
-            }
-            look.Children.Add(Field("Opened by", links, null));
-        }
-        var target = _session.Selected;
-        if (!string.Equals(_session.SlotOf(target)?.Menu, name, StringComparison.OrdinalIgnoreCase))
-        {
-            var open = Ui.Button($"Open with {Heading(target).ToLowerInvariant()}", "ghost", $"A press of {Heading(target).ToLowerInvariant()} on {_session.Page} opens this menu");
-            open.Name = "OpenWithSelected";
-            open.HorizontalAlignment = HorizontalAlignment.Left;
-            open.Click += (_, _) =>
-            {
-                _session.SetMenu(target, name);
-                Rebuild();
-            };
-            look.Children.Add(open);
-        }
 
         var appearance = Folded("menu-look", "Look of this menu", "What you leave empty follows the key that opens the menu, and then the look of all keys.");
         var style = new SettingsEditor(_session.Catalog.MenuStyleFields, EditorSession.StyleValues(menu.Style));
@@ -170,9 +151,15 @@ internal sealed partial class Inspector
     private Action<int, int>? _moveEntry;
     private Action? _showEntries;
 
+    /// <summary>How far the entries of a fan are moved in.</summary>
+    private const double FanIndent = 24;
+
+    /// <summary>The place each row of the open list stands for; the row that ends a fan stands for the place after its last entry.</summary>
+    private readonly List<EntryPlace> _places = [];
+
     /// <summary>
-    /// The entries of a menu. Tiles are dragged in from the shelf, the grips sort, and a click opens
-    /// an entry's name and settings below it.
+    /// The entries of a menu, with those of its fans below them. Tiles are dragged in from the shelf, the grips
+    /// sort, also into a fan and out of it, and a click opens an entry's name and settings below it.
     /// </summary>
     private void BuildEntries(string name)
     {
@@ -184,55 +171,91 @@ internal sealed partial class Inspector
             Name = "MenuEntryHint", Padding = new Thickness(12, 10), CornerRadius = new CornerRadius(10), BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
             Child = new TextBlock { Text = "Drag tiles from below into this list, or click one to add it at the end.", Foreground = Ui.Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
         };
-        List<Slot> Entries() => [.. _session.MenuOf(name)?.Entries ?? []];
+        var full = Note($"A ring has {Dockhand.Core.Rings.ActionRing.MaxSlices} places. The last one becomes \u201CMore\u201D and holds up to {Dockhand.Core.Rings.ActionRing.MaxFan} of the rest.");
+        full.Name = "MenuOverflow";
+        IReadOnlyList<Slot> Entries() => _session.MenuOf(name)?.Entries ?? [];
 
         void ShowPreview()
         {
-            var png = _session.MenuOf(name) is { } menu ? _session.Catalog.Preview(name, menu, _session.StyleBehind(name)) : null;
+            var menu = _session.MenuOf(name);
+            var png = menu is null ? null : _session.Catalog.Preview(name, menu, _session.StyleBehind(name), _session.Document.Profile, _openEntry);
             preview.IsVisible = png is not null;
             preview.Source = png is null ? null : new Bitmap(new MemoryStream(png));
+            preview.Cursor = menu?.Look == DeckMenu.Ring ? new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) : null;
+            full.IsVisible = menu?.Look == DeckMenu.Ring && Entries().Count(Dockhand.Actions.Popups.OwnMenu.IsShown) > Dockhand.Core.Rings.ActionRing.MaxSlices;
         }
+        // On a ring, a click on the picture opens the entry there.
+        preview.PointerPressed += (_, e) =>
+        {
+            var at = e.GetPosition(preview);
+            if (_session.MenuOf(name) is not { } menu || preview.Bounds.Width <= 0
+                || _session.Catalog.EntryAt(name, menu, _session.Document.Profile, _openEntry, at.X / preview.Bounds.Width - 0.5, at.Y / preview.Bounds.Height - 0.5) is not { } place)
+                return;
+            _openEntry = place;
+            Show();
+            var opened = rows.Children.OfType<Border>().FirstOrDefault(r => r.Child?.Name == "MenuEntryForm");
+            // Only its beginning, so that the picture stays in sight.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => opened?.BringIntoView(new Rect(0, 0, 1, 90)), Avalonia.Threading.DispatcherPriority.Loaded);
+        };
         void Change(Action<List<Slot>> edit)
         {
-            var entries = Entries();
-            var open = entries.ElementAtOrDefault(_openEntry);
-            edit(entries);
-            _openEntry = open is null ? -1 : entries.IndexOf(open); // it stays open when it moves
-            _session.ChangeMenu(name, m => m with { Entries = entries.Count == 0 ? null : entries });
+            _openEntry = _session.ChangeEntries(name, edit, follow: _openEntry); // it stays open when it moves
             Show();
         }
+        void Swap(EntryPlace place, int to) => Change(l =>
+        {
+            var list = place.Fan < 0 ? l : l[place.Fan].Fan!;
+            (list[place.Index], list[to]) = (list[to], list[place.Index]);
+        });
         void Show()
         {
             ShowPreview();
-            var entries = Entries();
+            var accent = _session.MenuOf(name)?.Color;
             var building = _building;
             _building = true;
             rows.Children.Clear();
-            for (var i = 0; i < entries.Count; i++)
+            _places.Clear();
+            void AddRow(EntryPlace place, Slot entry, int count)
             {
-                var index = i;
-                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
-                var grip = Grip(name, index, entries.Count, rows, to => Change(l => (l[index], l[to]) = (l[to], l[index])));
+                var inside = place.Fan >= 0;
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), Margin = new Thickness(inside ? FanIndent : 0, 0, 0, 0) };
+                var flat = _places.Count;
+                var grip = Grip(name, flat, rows, step =>
+                {
+                    if (place.Index + step < 0 || place.Index + step >= count)
+                        return null;
+                    Swap(place, place.Index + step);
+                    return _places.IndexOf(place with { Index = place.Index + step });
+                });
                 var head = Ui.Button("", "ghost", "Change this entry's name and settings");
+                head.Name = $"Entry_{flat}";
                 head.HorizontalAlignment = HorizontalAlignment.Stretch;
                 head.HorizontalContentAlignment = HorizontalAlignment.Left;
                 head.Padding = new Thickness(6, 5);
-                head.Content = EntryView(entries[i]);
+                var room = inside ? 130 : 155;
+                head.Content = EntryView(entry, accent, room);
                 head.Click += (_, _) =>
                 {
-                    _openEntry = _openEntry == index ? -1 : index;
+                    _openEntry = _openEntry == place ? null : place;
                     Show();
                 };
-                var remove = Ui.Button("\u2715", "ghost", "Remove");
-                remove.Padding = new Thickness(9, 4);
+                var hide = Ui.Button("", "ghost", entry.Hidden ? "Show in the menu" : "Hide from the menu");
+                hide.Name = $"Hide_{flat}";
+                hide.Content = IconView(entry.Hidden ? "eye-off" : "eye", 16);
+                hide.Padding = new Thickness(7, 6);
+                hide.VerticalAlignment = VerticalAlignment.Center;
+                hide.Click += (_, _) => Change(l => (place.Fan < 0 ? l : l[place.Fan].Fan!)[place.Index].Hidden = !entry.Hidden);
+                var remove = Ui.Button("\u2715", "ghost", entry.Fan is null ? "Remove" : "Remove this fan and what is in it");
+                remove.Name = $"Remove_{flat}";
+                remove.Padding = new Thickness(8, 4);
                 remove.VerticalAlignment = VerticalAlignment.Center;
-                remove.Click += (_, _) => Change(l => l.RemoveAt(index));
+                remove.Click += (_, _) => Change(l => (place.Fan < 0 ? l : l[place.Fan].Fan!).RemoveAt(place.Index));
                 Grid.SetColumn(head, 1);
-                Grid.SetColumn(remove, 3);
+                Grid.SetColumn(hide, 3);
+                Grid.SetColumn(remove, 4);
                 row.Children.Add(grip);
                 row.Children.Add(head);
-                row.Children.Add(remove);
-                if (_session.Catalog.Registry.Get(entries[i].Action)?.AppId is { } id && _session.Catalog.ConnectedApps.FirstOrDefault(a => a.Id == id) is { } app)
+                if (_session.Catalog.Registry.Get(entry.Action)?.AppId is { } id && _session.Catalog.ConnectedApps.FirstOrDefault(a => a.Id == id) is { } app)
                 {
                     var badge = Shelf.Badge(app, 18);
                     badge.VerticalAlignment = VerticalAlignment.Center;
@@ -240,45 +263,145 @@ internal sealed partial class Inspector
                     Grid.SetColumn(badge, 2);
                     row.Children.Add(badge);
                 }
+                row.Children.Add(hide);
+                row.Children.Add(remove);
                 rows.Children.Add(row);
-                if (index == _openEntry)
-                    rows.Children.Add(EntryForm(name, index, entries[i], () =>
+                _places.Add(place);
+                if (place == _openEntry)
+                {
+                    var form = EntryForm(name, place, entry, () =>
                     {
-                        if (Entries().ElementAtOrDefault(index) is { } now)
-                            head.Content = EntryView(now);
+                        if (_session.EntryAt(name, place) is { } now)
+                            head.Content = EntryView(now, accent, room);
                         ShowPreview();
-                    }));
+                    });
+                    rows.Children.Add(form);
+                }
+            }
+            var entries = Entries();
+            for (var i = 0; i < entries.Count; i++)
+            {
+                AddRow(new EntryPlace(i), entries[i], entries.Count);
+                if (entries[i].Fan is not { } fan)
+                    continue;
+                for (var j = 0; j < fan.Count; j++)
+                    AddRow(new EntryPlace(j, i), fan[j], fan.Count);
+                rows.Children.Add(FanEnd(i, Show));
+                _places.Add(new EntryPlace(fan.Count, i));
             }
             _building = building;
         }
         _refreshPreview = ShowPreview;
         (_entryRows, _entryHint, _showEntries) = (rows, hint, Show);
-        _moveEntry = (from, to) => Change(l => Move(l, from, to));
+        _moveEntry = (from, before) =>
+        {
+            _openEntry = _session.MoveEntry(name, _places[from], PlaceAt(before), _openEntry);
+            Show();
+        };
         Show();
+        // A ring's picture leads to its entries, so it comes first.
+        var ring = _session.MenuOf(name)?.Look == DeckMenu.Ring;
+        if (ring)
+        {
+            preview.Margin = new Thickness(0, -24, 0, -20);
+            card.Children.Add(preview);
+            card.Children.Add(full);
+        }
         card.Children.Add(rows);
         card.Children.Add(hint);
-        card.Children.Add(preview);
+
+        var more = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var addFan = Ui.Link("Add a fan", "AddFan", "An entry that opens more entries");
+        addFan.Click += (_, _) =>
+        {
+            _openEntry = _session.AddEntry(name, new EntryPlace(int.MaxValue), new Slot { Fan = [] });
+            _session.FillFan(_openEntry.Value.Index);
+            Show();
+        };
+        more.Children.Add(addFan);
+        var others = _session.Menus.Where(m => !string.Equals(m, name, StringComparison.OrdinalIgnoreCase)).ToList();
+        var addMenu = Ui.Link("Add a menu", "AddMenuEntry", "An entry that opens another menu");
+        var list = new MenuFlyout();
+        foreach (var other in others)
+        {
+            var item = new MenuItem { Header = other };
+            item.Click += (_, _) => AddNew(new Slot { Menu = other }, int.MaxValue);
+            list.Items.Add(item);
+        }
+        addMenu.Flyout = list;
+        more.Children.Add(addMenu);
+        if (_session.MenuOf(name)?.Preset is { } preset && ReadyMadeMenus.Get(preset) is { Entries: { } original })
+        {
+            var reset = Ui.Button("Original entries", "ghost", "Brings back the entries this menu came with. Undo brings yours back.");
+            reset.Name = "ResetEntries";
+            reset.Padding = new Thickness(8, 5);
+            reset.Click += (_, _) =>
+            {
+                _openEntry = null;
+                _session.ChangeMenu(name, m => m with { Entries = original });
+                Show();
+            };
+            more.Children.Add(reset);
+        }
+        card.Children.Add(more);
+        if (!ring)
+        {
+            card.Children.Add(full);
+            card.Children.Add(preview);
+        }
     }
 
-    /// <summary>Adds an entry to the open menu and opens its settings. False for actions that need a key.</summary>
-    public bool AddEntry(int index, string actionId)
+    /// <summary>The last row of a fan: what is dropped on it goes in there, and after a click so do the tiles that are clicked.</summary>
+    private Grid FanEnd(int fan, Action show)
     {
-        if (_session.FillingMenu is not { } menu || !_session.InsertEntry(menu, index, actionId))
+        var filling = _session.FillingFan == fan;
+        var add = Ui.Button("", "ghost", filling ? "Click again to add to the menu itself" : "Click, then pick tiles below. Or drag them here.");
+        add.Name = $"FillFan_{fan}";
+        add.Content = new TextBlock { Text = filling ? "Tiles you click go into this fan" : "+ Add to this fan", FontSize = 12, Foreground = filling ? Ui.Amber : Ui.Dim };
+        add.HorizontalAlignment = HorizontalAlignment.Stretch;
+        add.HorizontalContentAlignment = HorizontalAlignment.Left;
+        add.Padding = new Thickness(8, 5);
+        add.Click += (_, _) =>
+        {
+            _session.FillFan(filling ? -1 : fan);
+            show();
+        };
+        return new Grid { Margin = new Thickness(FanIndent, 0, 0, 4), Children = { add } };
+    }
+
+    /// <summary>The place a row number stands for; after the last row, the end of the menu.</summary>
+    private EntryPlace PlaceAt(int row) => row >= 0 && row < _places.Count ? _places[row] : new EntryPlace(int.MaxValue);
+
+    /// <summary>Adds an entry to the open menu before a row, or at the end, and opens its settings. False for actions that need a key.</summary>
+    public bool AddEntry(int row, string actionId)
+    {
+        if (_session.FillingMenu is null || !_session.CanBeEntry(actionId))
             return false;
-        _openEntry = Math.Min(index, _session.MenuOf(menu)!.Entries!.Count - 1);
-        _showEntries?.Invoke();
-        // Long menus: bring the new entry into view, once it is laid out.
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => _entryRows?.Children.OfType<Grid>().ElementAtOrDefault(_openEntry)?.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background);
+        AddNew(new Slot { Action = actionId }, row);
         return true;
     }
 
-    /// <summary>Moves an entry of the open menu before the one at <paramref name="before"/>.</summary>
+    private void AddNew(Slot entry, int row)
+    {
+        if (_session.FillingMenu is not { } menu)
+            return;
+        var place = row == int.MaxValue ? new EntryPlace(int.MaxValue, _session.FillingFan) : PlaceAt(row);
+        _openEntry = _session.AddEntry(menu, place, entry);
+        _showEntries?.Invoke();
+        // Long menus: bring the new entry into view, once it is laid out.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _entryRows?.Children.OfType<Grid>().ElementAtOrDefault(_places.IndexOf(_openEntry.Value))?.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>Moves a row of the open menu before the one at <paramref name="before"/>.</summary>
     public void MoveEntry(int from, int before)
     {
-        if (before != from && before != from + 1)
+        if (before != from && (before != from + 1 || PlaceIsElsewhere(from, before)))
             _moveEntry?.Invoke(from, before);
     }
 
+    /// <summary>Next to each other in the list, but in different fans: moving there changes something.</summary>
+    private bool PlaceIsElsewhere(int from, int before) =>
+        _session.FillingMenu is not null && _places.ElementAtOrDefault(from).Fan != PlaceAt(before).Fan;
     private static void Move<T>(List<T> list, int from, int before)
     {
         var moved = list[from];
@@ -297,9 +420,11 @@ internal sealed partial class Inspector
             return null;
         var rows = _entryRows.Children.OfType<Grid>().Select(r => AreaOf(r)).OfType<Rect>().ToList();
         var index = rows.TakeWhile(r => r.Center.Y < at.Y).Count();
+        // Inside a fan the line starts further right, so it shows where the entry will belong.
+        var inside = _session.FillingMenu is not null && _places.ElementAtOrDefault(index) is { Fan: >= 0 } ? FanIndent : 0;
         var y = index < rows.Count ? rows[index].Y - 2 : (AreaOf(_entryHint)?.Y ?? 0) - 7;
         var list = AreaOf(_entryHint) ?? panel;
-        return (index, y >= panel.Y && y <= panel.Bottom ? new Rect(list.X, y, list.Width, 0) : null);
+        return (index, y >= panel.Y && y <= panel.Bottom ? new Rect(list.X + inside, y, list.Width - inside, 0) : null);
     }
 
     /// <summary>Scrolls the form. Returns false at its end.</summary>
@@ -313,55 +438,102 @@ internal sealed partial class Inspector
         return true;
     }
 
-    private Avalonia.Controls.Control EntryView(Slot entry)
+    private Avalonia.Controls.Control EntryView(Slot entry, string? accent, double room)
     {
-        var (face, kind) = _session.Catalog.FaceOf(entry);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        var (face, kind) = _session.Catalog.FaceOf(entry, accent, _session.Document.Profile);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = entry.Hidden ? 0.45 : 1 };
         row.Children.Add(new Image { Source = new Bitmap(new MemoryStream(_session.Catalog.EntryIcon(face))), Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = face.Label, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210 });
+        text.Children.Add(new TextBlock { Text = face.Label, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = room });
         if (!string.Equals(kind, face.Label, StringComparison.OrdinalIgnoreCase))
             text.Children.Add(new TextBlock { Text = kind, Foreground = Ui.Faint, FontSize = 11.5 });
         row.Children.Add(text);
         return row;
     }
 
-    /// <summary>The same form a key with this action has.</summary>
-    private Border EntryForm(string name, int index, Slot entry, Action changed)
+    private static string? Text(SettingsEditor editor, string key) => editor.Get(key)?.ToString() is { Length: > 0 } v ? v : null;
+
+    /// <summary>An entry's name, icon and color, and the settings of its action.</summary>
+    private Border EntryForm(string name, EntryPlace place, Slot entry, Action changed)
     {
         var form = new StackPanel { Spacing = 14, Name = "MenuEntryForm" };
-        var fields = _session.Catalog.Fields(entry.Action);
-        var editor = new SettingsEditor(fields, entry.Settings);
         void Set(Action<Slot> edit)
         {
-            _session.ChangeMenu(name, m =>
-            {
-                List<Slot> entries = [.. m.Entries ?? []];
-                if (index >= entries.Count)
-                    return m;
-                var copy = new Slot { Action = entries[index].Action, Title = entries[index].Title, Settings = entries[index].Settings };
-                edit(copy);
-                entries[index] = copy;
-                return m with { Entries = entries };
-            }, $"entry {index}");
+            _session.ChangeEntry(name, place, edit, $"entry {place.Fan} {place.Index}");
             changed();
         }
-        if (fields.All(f => f.Key != "label"))
+        // Older entries keep their look among the action's settings. It moves to the entry with the first change.
+        string? Old(string key) => entry.Settings is { ValueKind: System.Text.Json.JsonValueKind.Object } s && s.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+        var looks = _session.Catalog.ExtraFields;
+        var look = new SettingsEditor(looks, System.Text.Json.JsonSerializer.SerializeToElement(new { label = entry.Title ?? Old("label"), icon = entry.Icon ?? Old("icon"), color = entry.Color ?? Old("color") }));
+        var fields = _session.Catalog.Fields(entry.Action);
+        var editor = new SettingsEditor(fields, entry.Settings);
+        void AddLook(Func<SettingField, bool> which)
         {
-            var title = new TextBox { Text = entry.Title ?? "", PlaceholderText = "Optional" };
-            title.TextChanged += (_, _) =>
-            {
-                var value = string.IsNullOrWhiteSpace(title.Text) ? null : title.Text;
-                if (!_building && value != _session.MenuOf(name)?.Entries?.ElementAtOrDefault(index)?.Title)
-                    Set(e => e.Title = value);
-            };
-            form.Children.Add(Field("Name", title, null));
+            foreach (var field in looks.Where(which))
+                form.Children.Add(FieldEditor(look, field, _ => Set(e =>
+                {
+                    (e.Title, e.Icon, e.Color) = (Text(look, "label"), Text(look, "icon"), Text(look, "color"));
+                    if (e.Settings is { ValueKind: System.Text.Json.JsonValueKind.Object } settings && looks.Any(l => settings.EnumerateObject().Any(p => p.Name == l.Key)))
+                    {
+                        var left = System.Text.Json.Nodes.JsonNode.Parse(settings.GetRawText())!.AsObject();
+                        foreach (var l in looks)
+                            left.Remove(l.Key);
+                        e.Settings = left.Count == 0 ? null : System.Text.Json.JsonSerializer.SerializeToElement(left);
+                    }
+                })));
         }
-        foreach (var field in fields.OrderBy(f => f.IsLook ? 1 : f.Advanced ? 2 : 0)) // the same order as on a key
-            form.Children.Add(FieldEditor(editor, field, v => Set(e => e.Settings = v)));
-        return new Border { Child = form, Padding = new Thickness(8, 12), Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(10), Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1) };
+        AddLook(f => f.Key == "label");
+        if (entry.Fan is not null)
+            form.Children.Add(Note("Opens the entries below it: on a ring outside its slice, in a list or on a dial with a press."));
+        else if (entry.Menu is { } menu)
+        {
+            form.Children.Add(Note(_session.MenuOf(menu)?.Show == DeckMenu.Own ? "Opens the entries of this menu like a fan." : "Opens this menu."));
+            var edit = Ui.Link("Edit this menu", "EditEntryMenu");
+            edit.Click += (_, _) => _session.EditMenu(menu);
+            form.Children.Add(edit);
+        }
+        else
+            foreach (var field in fields.Where(f => !f.IsLook).OrderBy(f => f.Advanced))
+                form.Children.Add(FieldEditor(editor, field, v => Set(e =>
+                {
+                    // The form still has the look it began with, and that may have moved since.
+                    var had = e.Settings;
+                    e.Settings = WithoutLook(v, looks, had);
+                })));
+        AddLook(f => f.Key != "label");
+        return new Border { Child = form, Padding = new Thickness(8, 12), Margin = new Thickness(place.Fan >= 0 ? FanIndent : 0, 0, 0, 8), CornerRadius = new CornerRadius(10), Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1) };
     }
 
+    /// <summary>Settings without the look fields that <paramref name="now"/> no longer has.</summary>
+    private static System.Text.Json.JsonElement? WithoutLook(System.Text.Json.JsonElement? values, IReadOnlyList<SettingField> looks, System.Text.Json.JsonElement? now)
+    {
+        if (values is not { ValueKind: System.Text.Json.JsonValueKind.Object } v)
+            return values;
+        var left = System.Text.Json.Nodes.JsonNode.Parse(v.GetRawText())!.AsObject();
+        foreach (var look in looks)
+            if (now is not { ValueKind: System.Text.Json.JsonValueKind.Object } || !now.Value.TryGetProperty(look.Key, out _))
+                left.Remove(look.Key);
+        return left.Count == 0 ? null : System.Text.Json.JsonSerializer.SerializeToElement(left);
+    }
+
+    /// <summary>The page whose keys a menu offers.</summary>
+    private void BuildKeysOf(string name, DeckMenu menu)
+    {
+        var card = Section("Entries", "The keys of this page, in their order. Change them on the page.");
+        card.Children.Add(Dropdown("Page", "MenuSource", _session.Document.Profile.Pages.Where(p => p.Value.Pad is null).Select(p => (p.Key, p.Key)).Prepend(("", "None picked")), menu.Source ?? "",
+            page => _session.ChangeMenu(name, m => m with { Source = page.Length == 0 ? null : page })));
+        var preview = new Image { MaxWidth = 290, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -8, 0, -14), Name = "MenuPreview" };
+        void ShowPreview()
+        {
+            var png = _session.MenuOf(name) is { } now ? _session.Catalog.Preview(name, now, _session.StyleBehind(name), _session.Document.Profile) : null;
+            preview.IsVisible = png is not null;
+            preview.Source = png is null ? null : new Bitmap(new MemoryStream(png));
+        }
+        ShowPreview();
+        _refreshPreview = ShowPreview;
+        card.Children.Add(preview);
+    }
     private Avalonia.Controls.Control Dropdown<T>(string label, string id, IEnumerable<(T Value, string Name)> choices, T current, Action<T> set, string? help = null)
     {
         var list = choices.ToList();
@@ -380,8 +552,11 @@ internal sealed partial class Inspector
         return Field(label, box, help);
     }
 
-    /// <summary>The handle in front of a row: drag it, or move the row with the arrow keys.</summary>
-    private Button Grip(string menu, int index, int count, StackPanel rows, Action<int> swap)
+    /// <summary>
+    /// The handle in front of a row: drag it, or move the row with the arrow keys. <paramref name="move"/> moves it by
+    /// so many places and returns the number of its row then, or null if it can't.
+    /// </summary>
+    private Button Grip(string menu, int index, StackPanel rows, Func<int, int?> move)
     {
         var grip = Ui.Button("", "ghost", "Drag to sort. Or use the up and down arrow keys.");
         grip.Name = $"Grip_{index}";
@@ -390,12 +565,11 @@ internal sealed partial class Inspector
         grip.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.SizeNorthSouth);
         grip.KeyDown += (_, e) =>
         {
-            var to = e.Key switch { Avalonia.Input.Key.Up => index - 1, Avalonia.Input.Key.Down => index + 1, _ => -1 };
-            if (to < 0 || to >= count)
+            var step = e.Key switch { Avalonia.Input.Key.Up => -1, Avalonia.Input.Key.Down => 1, _ => 0 };
+            if (step == 0 || move(step) is not { } now)
                 return;
             e.Handled = true;
-            swap(to);
-            rows.Children.OfType<Grid>().ElementAt(to).Children[0].Focus();
+            rows.Children.OfType<Grid>().ElementAt(now).Children[0].Focus();
         };
         _draggable(grip, new DragItem(DragKind.Entry, menu, index));
         return grip;
@@ -485,7 +659,14 @@ internal sealed partial class Inspector
                 hide.Padding = new Thickness(8, 6);
                 hide.VerticalAlignment = VerticalAlignment.Center;
                 hide.Click += (_, _) => Change(l => l[index] = l[index] with { Hidden = !l[index].Hidden });
-                row.Children.Add(Grip(name, index, items.Count, rows, to => Change(l => (l[index], l[to]) = (l[to], l[index]))));
+                row.Children.Add(Grip(name, index, rows, step =>
+                {
+                    var to = index + step;
+                    if (to < 0 || to >= items.Count)
+                        return null;
+                    Change(l => (l[index], l[to]) = (l[to], l[index]));
+                    return to;
+                }));
                 Grid.SetColumn(head, 1);
                 row.Children.Add(head);
                 Grid.SetColumn(hide, 2);

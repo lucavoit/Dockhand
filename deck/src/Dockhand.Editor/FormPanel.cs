@@ -146,7 +146,7 @@ internal abstract partial class FormPanel : UserControl
                 void Paint() => swatch.Background = Color.TryParse(box.Text, out var c) ? new SolidColorBrush(c) : Brushes.Transparent;
                 Paint();
                 box.TextChanged += (_, _) => { Paint(); Apply(box.Text); };
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+                var row = new WrapPanel { ItemSpacing = 7, LineSpacing = 7 };
                 row.Children.Add(swatch);
                 row.Children.Add(box);
                 foreach (var (hex, name) in Swatches)

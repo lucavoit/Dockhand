@@ -26,7 +26,7 @@ public sealed partial class EditorSession
     public bool ChoosingExtra { get; private set; }
 
     /// <summary>True while the tiles go to a double or long press.</summary>
-    public bool OnExtra => Row is ControlRow.Double or ControlRow.Long && !OnSaver && !OnRing && !EditingDeckStyle && EditingMenu is null;
+    public bool OnExtra => Row is ControlRow.Double or ControlRow.Long && !OnSaver && !EditingDeckStyle && EditingMenu is null;
 
     /// <summary>
     /// Opens a row. For a double or long press that isn't set yet this only shows what can be picked;

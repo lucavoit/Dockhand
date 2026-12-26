@@ -86,7 +86,6 @@ public sealed partial class EditorSession : IDisposable
 
     internal void EditDeckStyle(DeckScreen screen)
     {
-        LeaveRing();
         EditingDeckStyle = true;
         ShowScreen(screen);
         _tryKeys = false;
@@ -125,7 +124,6 @@ public sealed partial class EditorSession : IDisposable
     {
         if (OnSaver && !HasScreen(control))
             return;
-        LeaveRing();
         LeaveDeckStyle();
         EditingMenu = null;
         if (control != Selected)
@@ -139,7 +137,6 @@ public sealed partial class EditorSession : IDisposable
         if (!Document.Profile.Pages.ContainsKey(page))
             return;
         LeaveSaver();
-        LeaveRing();
         Page = page;
         if (OnPad)
             Selected = Selected.Type == ControlType.Knob && Selected.Index < PadShape!.Knobs ? Selected : Control.Key(0);
@@ -186,25 +183,18 @@ public sealed partial class EditorSession : IDisposable
             SelectSaver();
             return;
         }
-        if (page == ProfileDocument.RingPage)
-        {
-            Revision++;
-            SelectRing();
-            return;
-        }
-        var stays = (OnSaver || OnRing) && page is null; // about no page, e.g. the brightness
+        var stays = OnSaver && page is null; // about no page, e.g. the brightness
         // Show the page the edit was on. If this page is gone or was renamed, stay at its position.
         if (page is null || !Document.Profile.Pages.ContainsKey(page))
             page = Document.Profile.Pages.ContainsKey(Page) ? Page : Document.Pages[Math.Clamp(index, 0, Document.Pages.Count - 1)];
         if (Live && Document.Profile.Brightness != brightness)
             _ = _client.SendAsync(new DeckRequest("brightness", Value: Document.Profile.Brightness));
         Revision++;
-        CheckRing();
         if (EditingMenu is not null && !Document.Profile.Menus.ContainsKey(EditingMenu))
             EditingMenu = null; // undone, or it has its old name again
         if (stays)
             Page = page;
-        if (page != Page || ((OnSaver || OnRing) && !stays))
+        if (page != Page || (OnSaver && !stays))
             SelectPage(page);
         else
             Changed?.Invoke();
@@ -388,7 +378,8 @@ public sealed partial class EditorSession : IDisposable
         if (MenuOf(name) is null)
             return;
         LeaveDeckStyle();
-        LeaveRing();
+        if (!string.Equals(EditingMenu, name, StringComparison.OrdinalIgnoreCase))
+            FillingFan = -1;
         EditingMenu = Menus.First(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
         Changed?.Invoke();
     }
@@ -486,7 +477,6 @@ public sealed partial class EditorSession : IDisposable
         File.WriteAllText(Document.Path, json);
         Document.Reload(undoable: true);
         LeaveSaver();
-        LeaveRing();
         Page = Document.Profile.FirstPage;
         EditingMenu = null;
         Revision++;
@@ -620,7 +610,6 @@ public sealed partial class EditorSession : IDisposable
             EditingMenu = null;
         if (!Document.Profile.Pages.ContainsKey(Page))
             Page = Document.Profile.FirstPage;
-        CheckRing();
         Changed?.Invoke();
     }
 

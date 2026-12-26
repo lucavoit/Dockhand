@@ -55,7 +55,6 @@ public sealed class ActionCatalogView : IDisposable
             services.AddSingleton<Dockhand.Core.Connect.IExternalActionSource>(new Dockhand.Core.Connect.FileExternalActions(connectDirectory));
         services.AddSingleton<ActionRegistry>();
         services.AddSingleton<IDeckPages>(_pages);
-        services.AddSingleton<IRingOpener, NoRing>();
         services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Core.Popups.NoDeckOverlay>();
         extra?.Invoke(services);
         _provider = services.BuildServiceProvider();
@@ -83,39 +82,6 @@ public sealed class ActionCatalogView : IDisposable
     public IEnumerable<DeckActionRegistration> ForMenus =>
         Registry.All.Where(r => r.Placement == ActionPlacement.Press && r.Id is not ("deck.toggle" or "info.timer"));
 
-    /// <summary>The same, without what only makes sense on a key: a ring can't open itself.</summary>
-    public IEnumerable<DeckActionRegistration> ForRing => ForMenus.Where(r => r.Id != DeckRuntime.RingAction);
-
-    /// <summary>The color of a ring, and the look of a slice.</summary>
-    public IReadOnlyList<SettingField> RingFields { get; } = [.. SettingsSchema.ForSettings(typeof(AppRing)).Where(f => f.Kind is SettingKind.Color)];
-
-    public IReadOnlyList<SettingField> SliceFields { get; } = [.. SettingsSchema.ForSettings(typeof(RingSlice)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
-
-    /// <summary>A slice as the ring shows it, with its fan.</summary>
-    public RingFace FaceOf(RingSlice slice, AppRing ring, Profile profile) =>
-        ActionRing.FaceOf(slice, ring.Color, profile, Registry, _provider) with
-        {
-            Fan = [.. slice.FanOf(profile).Select(s => ActionRing.FaceOf(s, ring.Color, profile, Registry, _provider))],
-        };
-
-    /// <summary>What a slice does, in words: its action's name, "Menu" or "Fan of 3".</summary>
-    public string KindOf(RingSlice slice) =>
-        slice.Fan is { } fan ? fan.Count == 1 ? "Fan of 1 action" : $"Fan of {fan.Count} actions"
-        : slice.Menu is not null ? "Menu"
-        : Registry.Get(slice.Action)?.DisplayName ?? "Not available";
-
-    /// <summary>A PNG of the ring as it opens, at twice its size.</summary>
-    public static byte[] Preview(AppRing ring, IReadOnlyList<RingFace> faces, int slice, int entry, KeyStyle? style)
-    {
-        var accent = ring.Color is { Length: > 0 } color ? KeyCanvas.Color(color) : Theme.Accent;
-        var picture = new RingPicture(ring.Name, accent, faces, slice, entry, style);
-        using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo((int)picture.Size.Width * 2, (int)picture.Size.Height * 2));
-        picture.Paint(surface.Canvas, 2);
-        using var image = surface.Snapshot();
-        using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
-    }
-
     /// <summary>The icon and colour of keys that only open a menu.</summary>
     public IReadOnlyList<SettingField> MenuFields { get; } = [.. SettingsSchema.ForSettings(typeof(DeckMenu)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
 
@@ -132,7 +98,11 @@ public sealed class ActionCatalogView : IDisposable
     public IReadOnlyList<SettingField> PageFields { get; } = [.. SettingsSchema.ForSettings(typeof(Page)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
 
     /// <summary>A menu entry's name, colour and icon, and the name of its action.</summary>
-    public (ActionFace Face, string Kind) FaceOf(Slot entry) => OwnMenu.FaceOf(entry, Registry, _provider);
+    public (ActionFace Face, string Kind) FaceOf(Slot entry, string? accent = null, Profile? profile = null)
+    {
+        var (face, kind) = ActionFaces.Of(entry, accent, profile, Registry, _provider);
+        return (face, entry.Fan is not { } fan ? kind : fan.Count == 1 ? "Opens 1 more" : $"Opens {fan.Count} more");
+    }
 
     /// <summary>A double or long press as it shows when it runs, and the name of its action.</summary>
     public (ActionFace Face, string Kind) FaceOf(ExtraPress press, Profile? profile) => ActionFaces.Of(press, profile, Registry, _provider);
@@ -164,26 +134,75 @@ public sealed class ActionCatalogView : IDisposable
             c.Circle(KeyCanvas.Center, KeyCanvas.Center, 40, face.Color);
     });
 
-    internal OwnMenu Create(string name, DeckMenu menu)
+    internal OwnMenu Create(string name, DeckMenu menu, Profile? profile = null)
     {
-        var popup = ActivatorUtilities.CreateInstance<OwnMenu>(_provider);
+        var popup = menu.Show == DeckMenu.Keys ? ActivatorUtilities.CreateInstance<PageKeysMenu>(_provider) : ActivatorUtilities.CreateInstance<OwnMenu>(_provider);
+        popup.Profile = profile;
         popup.Bind(name, menu);
         return popup;
     }
 
-    /// <summary>A PNG of a menu as it opens on the screen, at twice its size, or null for menus that need live data.</summary>
-    public byte[]? Preview(string name, DeckMenu menu, KeyStyle? behind = null)
+    /// <summary>An entry's place among those that show, as the menu itself counts them; -1 for one that doesn't.</summary>
+    private static (int Index, int InFan) Shown(DeckMenu menu, EntryPlace? open)
     {
-        if (menu.Show != DeckMenu.Own || menu.Entries is not { Count: > 0 })
+        if (open is not { } place || menu.Entries is not { } entries)
+            return (-1, -1);
+        static int Among(IReadOnlyList<Slot> list, int index, Func<Slot, bool> shows) =>
+            index >= 0 && index < list.Count && shows(list[index]) ? list.Take(index).Count(shows) : -1;
+        return place.Fan < 0 ? (Among(entries, place.Index, OwnMenu.IsShown), -1)
+            : (Among(entries, place.Fan, OwnMenu.IsShown), entries.ElementAtOrDefault(place.Fan)?.Fan is { } fan ? Among(fan, place.Index, OwnMenu.IsShownInFan) : -1);
+    }
+
+    /// <summary>
+    /// A PNG of a menu as it opens on the screen, at twice its size, with <paramref name="open"/> chosen in it.
+    /// Null for menus that need live data, and empty ones.
+    /// </summary>
+    public byte[]? Preview(string name, DeckMenu menu, KeyStyle? behind = null, Profile? profile = null, EntryPlace? open = null)
+    {
+        if (menu.Show is not (DeckMenu.Own or DeckMenu.Keys))
             return null;
-        var popup = Create(name, menu);
-        var picture = new PopupPicture(popup.Size, popup.Round, 1, menu.Seconds > 0 ? 0.7f : 0, false, popup.Draw,
-            KeyStyle.Merge(behind, menu.Style), MenuKinds.First(k => k.Id == DeckMenu.Own).AccentOf(menu));
+        var popup = Create(name, menu, profile);
+        if (popup.OnRing() is not { Count: > 0 } choices)
+            return null;
+        var (index, inFan) = Shown(menu, open);
+        var style = KeyStyle.Merge(behind, menu.Style);
+        var accent = MenuKinds.First(k => k.Id == menu.Show).AccentOf(menu);
+        IOverlayPicture picture;
+        if (menu.Look == DeckMenu.Ring)
+        {
+            var faces = ActionRing.Arrange(choices).Select(ActionRing.FaceOf).ToList();
+            var overflow = choices.Count > ActionRing.MaxSlices && index >= ActionRing.MaxSlices - 1;
+            picture = new RingPicture(name, accent, faces, overflow ? ActionRing.MaxSlices - 1 : index, overflow ? -1 : inFan, style?.WithScene(null), style?.Scale ?? 1);
+        }
+        else
+        {
+            popup.Highlight(index, inFan);
+            picture = new PopupPicture(popup.Size, popup.Round, 1, menu.Seconds > 0 ? 0.7f : 0, false, popup.Draw, style, accent);
+        }
         using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo((int)picture.Size.Width * 2, (int)picture.Size.Height * 2));
         picture.Paint(surface.Canvas, 2);
         using var image = surface.Snapshot();
         using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
         return data.ToArray();
+    }
+
+    /// <summary>The entry at a point of a ring's preview, given from its middle in parts of its width. The open entry's fan is on show.</summary>
+    public EntryPlace? EntryAt(string name, DeckMenu menu, Profile profile, EntryPlace? open, double x, double y)
+    {
+        if (menu is not { Show: DeckMenu.Own, Look: DeckMenu.Ring, Entries: { } entries })
+            return null;
+        var slices = ActionRing.Arrange(Create(name, menu, profile).OnRing());
+        var choice = new RingChoice([.. slices.Select(s => s.Fan.Count)]);
+        if (Shown(menu, open) is { Index: >= 0 and var chosen } && chosen < slices.Count)
+            choice.Turn(chosen + 1);
+        choice.Point((float)x * 2 * RingPicture.Radius, (float)y * 2 * RingPicture.Radius, still: true);
+        var shown = entries.Index().Where(e => OwnMenu.IsShown(e.Item)).ToList();
+        if (choice.Slice < 0 || (shown.Count > ActionRing.MaxSlices && choice.Slice == ActionRing.MaxSlices - 1))
+            return null;
+        var (index, entry) = shown[choice.Slice];
+        if (choice.Entry < 0 || entry.Fan is not { } fan)
+            return new EntryPlace(index);
+        return new EntryPlace(fan.Index().Where(e => OwnMenu.IsShownInFan(e.Item)).ElementAt(choice.Entry).Index, index);
     }
 
     public IReadOnlyList<SettingField> StyleFields { get; } = SettingsSchema.ForSettings(typeof(KeyStyle));

@@ -49,7 +49,6 @@ public static class DeckActionsRegistration
 
         // Deck
         services.AddDeckAction<PageAction>("deck.page", "Go to page", "Deck", "Switch page, or go back from a folder.");
-        services.AddDeckAction<OpenRingAction>("deck.ring", "Open the ring", "Deck", "Shows a ring of actions at the mouse pointer. Turn any knob to choose and press it, or click.");
         services.AddDeckAction<OnScreenDeckAction>("deck.screen", "On-screen deck", "Deck", "Shows or hides the deck on your screen.");
         services.AddDeckAction<BrightnessKnobAction>("deck.brightness", "Brightness", "Deck", "Turn to change brightness, press to turn the screen off.", ActionPlacement.Knob);
         services.AddDeckAction<MultiAction>("deck.multi", "Multi action", "Deck", "Runs several actions in order.");
@@ -75,8 +74,9 @@ public static class DeckActionsRegistration
         services.AddDeckAction<TogglKnobAction>("toggl.knob", "Toggl project picker", "Toggl", "Turn or press to open your projects on the screen, turn to pick one, press to start it.", ActionPlacement.Knob, menu: "toggl");
 
         // Menus: what a key, button or knob can open on the screen
-        PopupMenuLook[] looks = [new(ChoiceMenu.List, "List"), new(ChoiceMenu.Dial, "Dial")];
+        PopupMenuLook[] looks = [new(ChoiceMenu.List, "List"), new(ChoiceMenu.Dial, "Dial"), new(ChoiceMenu.Ring, "Ring")];
         services.AddPopupMenu<OwnMenu>(DeckMenu.Own, "Your own entries", "Anything a key can do: apps, websites, scripts, hotkeys, text, pages.", looks: looks);
+        services.AddPopupMenu<PageKeysMenu>(DeckMenu.Keys, "The keys of a page", "What the page's keys do when pressed. It follows the page.", "layout-grid", looks: looks);
         services.AddPopupMenu<TogglMenu>("toggl", "Toggl projects", "Starts the project you choose.",
             "clock", "#e57cd8", typeof(TogglProjectOptions), looks: looks);
         services.AddPopupMenu<AppListMenu>("app", "App list", "A list that a connected app serves, e.g. its projects. What you pick is sent to the app.",

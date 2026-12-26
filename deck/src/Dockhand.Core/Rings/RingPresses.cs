@@ -55,10 +55,10 @@ public sealed class RingPresses
                 Single(waiting.Input, waiting.Press, steps);
             _waiting = null;
         }
-        var hold = hows.Contains(RingTrigger.Hold);
+        var hold = hows.Contains(MenuTrigger.Hold);
         // A key that only holds has nothing to wait for. A mouse button may become a click.
         var atOnce = hold && !input.IsMouse && hows.Count == 1;
-        var held = _held = new Touch(input, hold, hows.Contains(RingTrigger.Press), hows.Contains(RingTrigger.Double), x, y, now + HoldMs);
+        var held = _held = new Touch(input, hold, hows.Contains(MenuTrigger.Press), hows.Contains(MenuTrigger.Double), x, y, now + HoldMs);
         if (second && held.Double)
         {
             held.Done = true;
