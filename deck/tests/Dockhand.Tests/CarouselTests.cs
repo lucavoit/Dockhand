@@ -227,7 +227,11 @@ public sealed class CarouselTests : IDisposable
     [Fact]
     public Task It_turns_by_itself() => WithDeck(Carousel($"{A("a")}, {A("b")}", "\"seconds\": 1"), async (runtime, log, _) =>
     {
-        await Task.Delay(1_900); // turned once, at about 1.2 s
+        byte[]? Picture() => runtime.Snapshot().Frames!.GetValueOrDefault(0);
+        await Wait.Until(() => Picture() is not null);
+        var first = Picture()!;
+        await Wait.Until(() => !Picture()!.AsSpan().SequenceEqual(first), because: "it turned");
+        await Task.Delay(CarouselTurner.AimMs + 50); // sooner, the press would be for "a"
         await Tap(runtime, log, "b");
     });
 
@@ -273,10 +277,17 @@ public sealed class CarouselTests : IDisposable
     public Task A_turn_slides_the_next_picture_in() => WithDeck(Carousel($"{A("a")}, {A("b")}", "\"seconds\": 0"), async (runtime, _, source) =>
     {
         await Task.Delay(400);
-        var before = source.Stream!.Frames(source.Candidate.Model.PacketSize).Count;
-        Turn(runtime, 1);
-        await Task.Delay(600);
-        Assert.True(source.Stream!.Frames(source.Candidate.Model.PacketSize).Count - before >= 2, "more than the last picture");
+        int Sent() => source.Stream!.Frames(source.Candidate.Model.PacketSize).Count;
+        // A machine that stands still skips pictures, by design: one of five turns has to move.
+        for (var i = 0; i < 5; i++)
+        {
+            var before = Sent();
+            Turn(runtime, 1);
+            await Task.Delay(600);
+            if (Sent() - before >= 2)
+                return;
+        }
+        Assert.Fail("Every turn sent only its last picture.");
     });
 }
 
