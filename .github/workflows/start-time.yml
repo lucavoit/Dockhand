@@ -5,17 +5,21 @@ permissions:
 jobs:
   start:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [base, head]
+        n: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
-        with: { path: head, ref: "${{ github.event.pull_request.head.sha }}" }
-      - uses: actions/checkout@v7
-        with: { path: base, ref: main }
+        with: { ref: "${{ matrix.which == 'base' && 'main' || github.event.pull_request.head.sha }}" }
       - uses: actions/setup-dotnet@v6
-        with: { global-json-file: head/deck/global.json }
+        with: { global-json-file: deck/global.json }
+      - run: dotnet publish src/Dockhand.Host -c Release -r win-x64 -o load
+        working-directory: deck
       - run: |
-          foreach ($d in 'base','head') { Push-Location $d/deck; dotnet publish src/Dockhand.Host -c Release -r win-x64 -o ../../out-$d | Select-Object -Last 1; Pop-Location }
-      - run: |
-          foreach ($n in 1..6) { foreach ($d in 'base','head') {
-            Start-Process "out-$d/Dockhand.exe" -ArgumentList 'loadtest', "$d.md", '--quick', '--only=rest' -Wait
-            "$n $d " + ((Get-Content "$d.md" | Select-String 'First key').Line)
-          } }
+          foreach ($n in 1..3) {
+            Start-Process load/Dockhand.exe -ArgumentList 'loadtest', 'r.md', '--quick', '--only=rest' -Wait
+            "RESULT ${{ matrix.which }} run $n " + ((Get-Content r.md | Select-String 'First key').Line)
+          }
+        working-directory: deck
