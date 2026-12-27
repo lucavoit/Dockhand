@@ -1,10 +1,15 @@
-<Project Sdk="InstallKit.Sdk/1.0.0">
+<Project Sdk="InstallKit.Sdk/2.0.0">
   <!--
-    dotnet build deck/installer/Dockhand.Installer -c Release -p:Version=0.1.0   (on Windows)
-    → bin/installer/Release/Dockhand.msi
-    Other OSes: add -p:InstallKitBuildOnBuild=false to only compile the installer program.
+    dotnet build deck/installer/Dockhand.Installer -c Release -p:Version=0.1.0 -p:InstallKitBuildOnBuild=true
+    → bin/installer/Release/: on Windows the MSI, .deb and .rpm; on Linux the AppImage and Flatpak
+    (the .deb and .rpm also build on Linux with -p:InstallKitEngine=Nfpm).
   -->
+  <PropertyGroup>
+    <InstallKitEngine Condition="'$(InstallKitEngine)' == '' and '$(OS)' == 'Windows_NT'">WixSharp;Nfpm</InstallKitEngine>
+    <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">PupNet</InstallKitEngine>
+  </PropertyGroup>
   <ItemGroup>
+    <!-- Listed once: published for win-x64, and again for linux-x64 by the Linux engines. -->
     <InstallerPayload Include="..\..\src\Dockhand.Host\Dockhand.Host.csproj"
                       PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true;PublishSingleFile=true" />
   </ItemGroup>

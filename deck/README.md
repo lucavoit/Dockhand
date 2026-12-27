@@ -93,22 +93,49 @@ dotnet test --solution Dockhand.slnx
 dotnet run --project src/Dockhand.Host            # quit the Stream Dock software first
 ```
 
-Installer (Windows only, WiX is fetched as a local dotnet tool):
+Installers (WiX and PupNet are fetched as local dotnet tools, so run `dotnet tool restore` first). One definition
+in `installer/Dockhand.Installer/Program.cs` builds everything with InstallKit 2.0; the project file picks what
+the machine you build on can make:
 
 ```powershell
 dotnet tool restore
 dotnet build installer/Dockhand.Installer -c Release -p:Version=0.1.0 -p:InstallKitBuildOnBuild=true
-# -> installer/Dockhand.Installer/bin/installer/Release/Dockhand.msi
+# Windows -> installer/Dockhand.Installer/bin/installer/Release/: Dockhand.msi, .deb and .rpm
+# Linux   -> the same folder: AppImage and Flatpak (needs flatpak and flatpak-builder, see below)
+# -p:InstallKitEngine=Nfpm builds the .deb and .rpm on Linux too
 ```
 
 The MSI installs `Dockhand.exe` (self-contained, single file) to Program Files, registers the logon
-task for all users, starts the deck for you, and removes the task on uninstall. 
+task for all users, starts the deck for you, and removes the task on uninstall.
+
 CI (`.github/workflows/ci.yml`) builds and tests on Windows and Linux for every push to main and every
-PR, and attaches the MSI as a build artifact. To publish a release, open Actions > Release > Run workflow,
-keep `main` and enter a version such as `0.2.0` (or push the tag `v0.2.0`): `release.yml` tests,
-builds `Dockhand-0.2.0-x64.msi` and creates the tag and a GitHub release with it. Give each release
+PR, and attaches the installers (MSI, .deb, .rpm, AppImage, Flatpak) as build artifacts. To publish a release,
+open Actions > Release > Run workflow, keep `main` and enter a version such as `0.2.0` (or push the tag
+`v0.2.0`): `release.yml` tests, builds `Dockhand-0.2.0-x64.msi`, the `.deb`, `.rpm`, `.AppImage` and `.flatpak`
+(Windows and Linux jobs) and creates the tag and a GitHub release with all of them. Give each release
 a new middle number, and set the same one in `ci.yml`: Windows won't install an older version over
 a newer one, and test builds are numbered `0.2.<run>`.
+
+## Linux
+
+The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
+everything that needs Windows is switched off there: the tray icon, menus and the ring at the pointer, the
+on-screen deck, media and volume keys, now playing, key presses sent to other windows, system stats and the
+Credential Manager (secrets come from environment variables). The editor is the same Avalonia app
+(`Dockhand edit`). It has not been run on a real Linux desktop with a deck yet, so expect rough edges.
+
+Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`),
+**AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
+
+1. Let your user open the deck: copy `installer/linux/70-dockhand.rules` to `/etc/udev/rules.d/`, run
+   `sudo udevadm control --reload && sudo udevadm trigger`, and plug the deck in again.
+2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
+   With no tray, `Dockhand edit` opens the editor; run it again from the application menu or a terminal.
+3. Autostart at login: `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
+   (`flatpak run io.github.lucavoit.Dockhand autostart enable` for the Flatpak).
+
+The Flatpak is allowed all devices (for hidraw) and the network, and may create the autostart entry. Building the
+Flatpak needs `flatpak` and `flatpak-builder` and the freedesktop 26.08 runtime and SDK; see InstallKit's `docs/linux.md`.
 
 ## First run on the hardware
 
@@ -828,6 +855,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **A knob's release within 20 ms of its press is a bounce** (`KnobFilter`) | Otherwise a bouncing contact would end a long press as it starts. | Taking the first release. |
 | **Turning an integration off changes nothing it is used in** (`Integrations`, `Profile.Off`) | The profile only gets a list of what is off, and the deck and the editor leave it out while drawing, so turning it on is complete. Only *Remove them* edits the keys, as one undo step. | Taking keys and entries out and remembering them elsewhere. |
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
+| **One InstallKit 2.0 definition for MSI, .deb, .rpm, AppImage and Flatpak** | Windows builds the MSI, .deb and .rpm and Linux the AppImage and Flatpak, from the same app description, so the version and name can't drift apart. Bazzite is immutable, so the Flatpak is the one meant for it. The udev rule is a file to copy by hand: InstallKit doesn't write to `/etc` yet. | Own packaging scripts per format; Linux builds from source. |
 
 ## Brand
 

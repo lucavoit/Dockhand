@@ -56,6 +56,8 @@ try
         "toggl" when options.Rest is ["projects"] => await TogglProjectsAsync(paths),
         "autostart" when OperatingSystem.IsWindows() && options.Rest is ["enable", ..] => Autostart.Enable(options.Rest.Contains("--all-users")),
         "autostart" when OperatingSystem.IsWindows() && options.Rest is ["disable", ..] => Autostart.Disable(),
+        "autostart" when OperatingSystem.IsLinux() && options.Rest is ["enable", ..] => LinuxAutostart.Enable(),
+        "autostart" when OperatingSystem.IsLinux() && options.Rest is ["disable", ..] => LinuxAutostart.Disable(),
         _ => Usage(),
     };
 }

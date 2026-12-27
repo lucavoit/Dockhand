@@ -1,7 +1,7 @@
 name: Release
 run-name: Release ${{ inputs.version || github.ref_name }}
 
-# Tests, builds the MSI and publishes it as a GitHub release. Start it from the Actions page
+# Tests, builds the MSI (Windows), the .deb and .rpm, the AppImage and the Flatpak (Linux) and publishes them as a GitHub release. Start it from the Actions page
 # (Run workflow, on main, with the version), or push a tag like v0.2.0.
 # The release notes are built from the pull requests merged since the previous release (title
 # and first paragraph of each), by .github/scripts/release_notes.py.
@@ -27,15 +27,13 @@ env:
   AVALONIA_TELEMETRY_OPTOUT: 1
 
 jobs:
-  release:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: deck
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - name: Version
-        shell: bash
-        working-directory: .
+        id: v
         env:
           INPUT: ${{ inputs.version }}
         run: |
@@ -47,27 +45,96 @@ jobs:
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::'$version' is not a version like 0.2.0."; exit 1
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows (MSI, .deb, .rpm)
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: deck
+    steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          fetch-tags: true
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: deck/global.json
       - name: Test
         run: dotnet test --solution Dockhand.slnx -c Release
-      - name: Build MSI
+      - name: Build MSI, .deb and .rpm
         run: dotnet build installer/Dockhand.Installer -c Release -p:Version=${{ env.VERSION }} -p:InstallKitBuildOnBuild=true
-      - name: Collect MSI
+      - name: Collect
         shell: bash
         run: |
           mkdir -p ../dist
-          cp installer/Dockhand.Installer/bin/installer/Release/*.msi "../dist/Dockhand-${VERSION}-x64.msi"
-          (cd ../dist && sha256sum *.msi > SHA256SUMS.txt)
-      - name: Release notes
-        shell: bash
+          out=installer/Dockhand.Installer/bin/installer/Release
+          cp $out/*.msi "../dist/Dockhand-${VERSION}-x64.msi"
+          cp $out/*.deb "../dist/Dockhand-${VERSION}-x86_64.deb"
+          cp $out/*.rpm "../dist/Dockhand-${VERSION}-x86_64.rpm"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-windows
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux (AppImage, Flatpak)
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: deck
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: deck/global.json
+      - name: Flatpak tools
         working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+      - run: dotnet tool restore
+      - name: Build AppImage and Flatpak
+        run: dotnet build installer/Dockhand.Installer -c Release -p:Version=${{ env.VERSION }} -p:InstallKitBuildOnBuild=true
+      - name: Collect
+        run: |
+          mkdir -p ../dist
+          out=installer/Dockhand.Installer/bin/installer/Release
+          ls -l $out
+          cp $out/*.AppImage "../dist/Dockhand-${VERSION}-x86_64.AppImage"
+          cp $out/*.flatpak "../dist/Dockhand-${VERSION}-x86_64.flatpak"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-linux
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [version, windows, linux]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+      - name: Release notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -75,8 +142,6 @@ jobs:
           python3 .github/scripts/release_notes.py "$VERSION" "$prev" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
       - name: Publish release
-        shell: bash
-        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

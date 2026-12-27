@@ -1,0 +1,5 @@
+# Lets the person at the keyboard talk to an Ajazz AKP03 family stream controller without root.
+# Copy to /etc/udev/rules.d/, then: sudo udevadm control --reload && sudo udevadm trigger
+# (or unplug and plug the deck again).
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0300", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0300", TAG+="uaccess"
