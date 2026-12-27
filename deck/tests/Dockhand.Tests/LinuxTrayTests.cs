@@ -23,7 +23,7 @@ public sealed class LinuxTrayTests : IAsyncDisposable
     private IHost? _host;
 
     /// <summary>What the installer asks for (Dockhand.Installer/Program.cs) that concerns the session's bus.</summary>
-    private static string[] FlatpakPermissions()
+    internal static string[] FlatpakPermissions()
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!Directory.Exists(Path.Combine(folder!.FullName, "installer")))

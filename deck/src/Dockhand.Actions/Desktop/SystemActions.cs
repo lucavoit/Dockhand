@@ -300,22 +300,20 @@ public sealed class MediaKeyAction(Media.NowPlayingService media) : LabelledActi
     protected override string? Glyph => Settings.Key is "next" or "previous" or "stop" or "mute" or "volumeUp" or "volumeDown" ? Settings.Key : "playPause";
     protected override SKColor DefaultAccent => KeyCanvas.Color("#38bdf8");
 
-    public override Task OnKeyDownAsync()
+    public override async Task OnKeyDownAsync()
     {
-        if (Settings.Key is "mute" or "volumeUp" or "volumeDown")
+        var done = Settings.Key switch
         {
-            if (!(Settings.Key == "mute" ? SystemAudio.ToggleMute() : SystemAudio.Change(Settings.Key == "volumeUp" ? 1 : -1)))
-                ShowAlert();
-            return Task.CompletedTask;
-        }
-        WindowsInput.Tap(Settings.Key switch
-        {
-            "next" => WindowsInput.MediaNext,
-            "previous" => WindowsInput.MediaPrevious,
-            "stop" => WindowsInput.MediaStop,
-            _ => WindowsInput.MediaPlayPause,
-        });
-        return Task.CompletedTask;
+            "mute" => SystemAudio.ToggleMute(),
+            "volumeUp" => SystemAudio.Change(1),
+            "volumeDown" => SystemAudio.Change(-1),
+            "next" => await media.PressAsync(Media.MediaCommand.Next),
+            "previous" => await media.PressAsync(Media.MediaCommand.Previous),
+            "stop" => await media.PressAsync(Media.MediaCommand.Stop),
+            _ => await media.PressAsync(Media.MediaCommand.PlayPause),
+        };
+        if (!done)
+            ShowAlert();
     }
 }
 
