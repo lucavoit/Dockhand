@@ -32,8 +32,8 @@ public class GroupOptions
     [DisplayName("Space between the keys")]
     public int Gap { get; set; } = GroupLayouts.DefaultGap;
 
-    [DisplayName("Sign for what a press does")]
-    [Choices(GroupLayouts.Off + "|None", GroupLayouts.IconOnly + "|Icon", GroupLayouts.TextOnly + "|Text", GroupLayouts.Both + "|Icon and text")]
+    [DisplayName("Show what each key does")]
+    [Choices(GroupLayouts.Off + "|No", GroupLayouts.IconOnly + "|Icon", GroupLayouts.TextOnly + "|Text", GroupLayouts.Both + "|Icon and text")]
     public string Indicator { get; set; } = GroupLayouts.Off;
 
     [DisplayName("Sign without a background")]

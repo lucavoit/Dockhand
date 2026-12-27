@@ -173,9 +173,9 @@ Whatever sits on that control on the current page runs, menus included.
 
 A pad can have keys of its own instead: in the editor press **+ Pad**. A pad is a page with a shape,
 `"Keychron": { "pad": { "rows": 4, "columns": 4, "knobs": 2 }, "keys": [ { "chord": "F13", "action": "media.mute" }, ... ], "knobs": [ ... ] }`
-(right-click its tab > Shape sets rows, columns and knobs). Each key is like a deck key (action, settings, title, menu) minus the
-picture, plus the `chord` the pad sends; a knob also has `turnLeft` and `turnRight` chords, which turn the action. The inspector's
-*Shortcut from the pad* card has a *Record* button. A pad's keys work whatever page the deck shows, and the deck never shows a pad page.
+(*Your pad* on its page sets the size and the knobs). Each key is like a deck key (action, settings, title, menu) minus the
+picture, plus the `chord` the pad sends; a knob also has `turnLeft` and `turnRight` chords, which turn the action. *Record all keys*
+goes through the pad: press the key that is lit, and the next one lights up. A single one can be recorded again under *Shortcut from the pad*. A pad's keys work whatever page the deck shows, and the deck never shows a pad page.
 Profiles from the first version (`"pads": { "Name": { "keys": [...] } }`) are turned into pad pages when they are read.
 
 A key can show another action's picture than the one it does when pressed: `"display": { "action": "info.clock" }` next to its `action`. `"display": { "action": "" }` means the action's own picture even if an app gave it a default one.
@@ -197,18 +197,16 @@ then turns and chooses, and does its normal job again once the menu is closed.
 - `knob` is the knob that turns: 0 left, 1 big (default), 2 right. `look` is `list`, `dial` or `ring` (see [The ring](#the-ring)).
 - `show` is `own` (default: your `entries`), `toggl` (projects), `media` (right for the next song,
   left for the previous one), `capture` (screenshot, GIF, MP4, window, screen, read text, your ShareNot workflows),
-  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck) or `keys` (the keys of the page in `source`, in their order). `items` sorts, renames (`label`)
-  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck)
+  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck) `keys` (the keys of the page in `source`, in their order)
   or `glance` (only shows things, see [Glance](#glance)). `items` sorts, renames (`label`)
   and hides (`hidden`) what these menus offer: `"items": [ { "id": "gif", "name": "GIF", "label": "Clip" }, { "id": "last", "name": "…", "hidden": true } ]`.
   Entries that aren't listed follow at the end, so new workflows and pages show up by themselves. Of Toggl's projects only the listed
   ones are offered, unless `"others": true`; without `items` all are, the ones used today first. "Stop recording" always comes first.
 - While ShareNot records, a key that only opens a `capture` menu turns red and shows the time.
-- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages*, *Everywhere*, *Code*, *Browser* and *Music*; if one is missing, it is added. They can be renamed and
-- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages* and *Glance*; if one is missing, it is added. They can be renamed and
+- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages*, *Glance*, *Everywhere*, *Code*, *Browser* and *Music*; if one is missing, it is added. They can be renamed and
   changed, entry by entry, but not deleted. If there are several of a kind, this goes for the first one.
 - An entry is an action with its settings, as on a key, plus a `title`, `icon`, `color` and `hidden` of its own. If it fails, the screen says so.
-  An entry with a `fan` opens more entries. In the editor they stand below it in the same list, and you drag entries in and out.
+  An entry with a `fan` opens more entries. In the editor the arrow on it shows them below it in the same list, and you drag entries in and out.
 - A key with only a menu shows the menu's `icon`, `color` and name. A key with an action and a menu
   keeps showing its action, but a press opens the menu. Both get a small sign in the corner.
 
@@ -232,8 +230,8 @@ Keys with a `label`, `color` and `icon` (hotkey, text, launch, media, page, mult
 `"icon": "mic"`: any of the ~2,500 built-in [Lucide](https://lucide.dev/icons) icons by name, or
 Icons can be animated GIFs too. `"icon": "brand:spotify"`: any of the ~3,400 [Simple Icons](https://simpleicons.org) brand logos,
 drawn in the brand's own colour unless `color` is set; or the path of your own PNG/JPEG. Images
-keep their colours unless `color` is set. The editor's icon picker has an Icons and a Brands tab
-and searches by name and keyword. Brand logos are trademarks of their owners; some brands (Slack,
+keep their colours unless `color` is set. The editor's icon picker starts with the icons on your deck and
+common ones, and one search covers icons and brands by name and keyword. Brand logos are trademarks of their owners; some brands (Slack,
 Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for those.
 
 | Action | Where | Settings |
@@ -458,7 +456,8 @@ on a dial with a press of the knob, where *Back* leads out again. An entry with 
 that name, and opens the other kinds. A fan can't hold another fan. The countdown of a list never opens a fan, and never
 takes a choice inside one that you haven't turned to.
 
-**What opens a menu** besides the deck is its list `openWith` (in the editor *How it opens*). An opener is a shortcut or a mouse button
+**What opens a menu** besides the deck is its list `openWith`. In the editor *How it opens* lists every way at once, also the keys
+that open it, and each can be removed there. An opener is a shortcut or a mouse button
 (middle, right, back, forward, also with Ctrl, Alt, Shift or Win; the left one only with one of these), and one of three ways:
 
 - `hold`: the menu is there while you hold, and letting go chooses. A quick click with the button still does
@@ -540,7 +539,7 @@ A group can hold up to eight pictures. It shows them in turn, and a press does w
 - All keys change together: one picture slides across them. The dots are on the last key.
 
 In the editor, select a key of the group and choose *Add a picture*. Song and PC stats come with presses that suit
-them. The signs are switched on with the second picture, because what a key does then changes.
+them. *Show what each key does* is switched on with the second picture, because what a key does then changes.
 
 ## The editor's shelf
 
@@ -753,6 +752,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **The mouse buttons that open menus come from a low-level hook on a thread of its own** (`MenuWatcher`) | Windows has no other way to take a click before the program below gets it. It calls the hook for every mouse event of the PC, so the hook only sorts and hands the work on, and it exists only while a mouse button is set or such a menu is open. Shortcuts use `RegisterHotKey` and need no hook. | A hook in the deck's thread, where a slow key would make the pointer stutter; a hook that is always there. |
 | **A held button that turns out to be a click is given back** (`RingPresses`) | The button is kept for 0.18 s. If you let go before that, Dockhand clicks for you, so the middle button still opens links in a new tab. | Giving up the button's normal job. |
 | **The direction chooses, not the distance** (`RingShape`, `RingChoice`) | A slice reaches as far as you like, so a quick flick is enough. A fan touches the ring's edge and stays open on the way to its outer entries. | Exact clicking on small targets. |
+| **A pad is recorded in one run, and starting over forgets its shortcuts first** (`EditorSession.RecordPad`) | Windows gives a registered shortcut to Dockhand alone, so the editor wouldn't hear a key that already has one. Undo brings the old ones back. | Pausing all shortcuts while the editor listens. |
 | **The ring is a look of menus** (`ActionRing` shows any `PopupMenu`, `MenuTrigger`, `DeckMenu.Apps`) | There is one kind of thing to learn and edit. Every menu with a list, also Toggl's or a connected app's, can be a ring, and every menu can have a shortcut, a mouse button or programs. | Rings with their own settings and editor, which the first draft had. |
 | **A fan is part of its entry, one level deep** (`Slot.Fan`, `ChoiceMenu`) | The editor shows everything in one list, and dragging is enough to sort it. A fan works in all three looks. For entries used in several places there are menus. | Menus nested without limit; a separate screen for each fan. |
 | **Double and long press are added per control, and only those controls wait** (`double`, `long`) | A press can't be told from the first half of a double press before the time is up, so waiting is the price of having one. Controls without extras never pay it, and *Run without waiting* turns it off where running both is fine. | Telling presses apart everywhere, which delays every key. |

@@ -71,8 +71,11 @@ internal sealed partial class Inspector : FormPanel
             }
             var control = _session.Selected;
             var whole = _session.SelectedSlot;
+            if (_session.OnPad && BuildPad())
+                return; // while recording, nothing else is asked
             AddControlHeading(control, whole is not null, whole is { Action.Length: > 0 });
-            BuildRows(control, whole);
+            // A pad key that only has its shortcut has nothing to do yet.
+            BuildRows(control, _session.OnPad && whole?.IsEmpty == true ? null : whole);
             if (_session.OnPad)
                 BuildPadShortcuts(control);
             BuildGroup(control);
@@ -87,7 +90,7 @@ internal sealed partial class Inspector : FormPanel
     private void AddControlHeading(DeckControl control, bool used, bool acts)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(2, 0, -6, 0) };
-        row.Children.Add(new TextBlock { Text = Heading(control), FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = _session.OnPad ? EditorSession.PadName(control) : Heading(control), FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, VerticalAlignment = VerticalAlignment.Center });
         if (used)
         {
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };

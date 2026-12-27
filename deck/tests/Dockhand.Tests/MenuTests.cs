@@ -802,7 +802,8 @@ public sealed class MenuTests : IDisposable
         await settle();
         Assert.Equal(["Team board", "Next page"], Entries());
 
-        await Pick("MenuLook", 1);
+        Click(Find<Button>(window, "MenuLook_dial"));
+        await settle();
         await Pick("MenuKnob", 2);
         await Pick("MenuSeconds", 5);
         Assert.Equal(("dial", 2, 0), (Menu("Work").Look, Menu("Work").Knob, Menu("Work").Seconds));
@@ -1003,7 +1004,7 @@ public sealed class MenuTests : IDisposable
             Shot(window, "editor-menu-toggl.png");
 
             // Changing the look keeps the list.
-            Find<ComboBox>(window, "MenuLook").SelectedIndex = 1;
+            Click(Find<Button>(window, "MenuLook_dial"));
             await settle();
             Assert.Equal(["Meetings", "Infrastructure", "Web Shop"], Picked());
             await Use("Remove_0");

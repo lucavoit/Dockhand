@@ -32,6 +32,85 @@ public sealed partial class EditorSession
         Changed?.Invoke();
     }
 
+    /// <summary>A pad's knobs are only numbered: which one is big or on the left is up to the pad.</summary>
+    public static string PadName(Control control) => $"{(control.Type == ControlType.Knob ? "Knob" : "Key")} {control.Index + 1}";
+
+    /// <summary>All keys and knobs of the pad in view with what each can send, in the order they are recorded.</summary>
+    public IReadOnlyList<(Control Control, string Kind)> PadInputs => PadShape is not { } shape ? [] :
+    [
+        .. Enumerable.Range(0, shape.KeyCount).Select(i => (Control.Key(i), InputBinding.Press)),
+        .. Enumerable.Range(0, shape.Knobs).SelectMany(i => new[] { (Control.Knob(i), InputBinding.TurnLeft), (Control.Knob(i), InputBinding.TurnRight), (Control.Knob(i), InputBinding.Press) }),
+    ];
+
+    public string? ChordOf(Control control, string kind) => SlotOf(control) is not { } slot ? null
+        : kind == InputBinding.TurnLeft ? slot.TurnLeft : kind == InputBinding.TurnRight ? slot.TurnRight : slot.Chord;
+
+    /// <summary>The input of the pad that is being recorded, as its place in <see cref="PadInputs"/>, or -1.</summary>
+    public int Recording { get; private set; } = -1;
+
+    /// <summary>
+    /// Records the pad from its first input without a shortcut. When all have one it starts over: the old ones are
+    /// forgotten first, since Windows keeps a shortcut in use from reaching the editor.
+    /// </summary>
+    public void RecordPad()
+    {
+        var first = PadInputs.ToList().FindIndex(i => ChordOf(i.Control, i.Kind) is null);
+        if (first < 0)
+        {
+            Document.ForgetChords(Page);
+            first = 0;
+        }
+        RecordAt(first);
+    }
+
+    public void StopRecording() => RecordAt(-1);
+
+    /// <summary>Goes on with the next input without a shortcut, or ends after the last one.</summary>
+    public void RecordNext()
+    {
+        var inputs = PadInputs;
+        var next = Recording + 1;
+        while (next < inputs.Count && ChordOf(inputs[next].Control, inputs[next].Kind) is not null)
+            next++;
+        RecordAt(next < inputs.Count ? next : -1);
+    }
+
+    private void RecordAt(int input)
+    {
+        Recording = input;
+        if (input >= 0)
+            Selected = PadInputs[input].Control;
+        Revision++;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Gives the shortcut to the input that is being recorded and goes on. Returns why it can't have it, or null.</summary>
+    public string? Record(string chord)
+    {
+        if (Recording < 0 || Recording >= PadInputs.Count)
+            return null;
+        if (WhyNotChord(chord) is { } no)
+            return no;
+        var (control, kind) = PadInputs[Recording];
+        SetChord(control, kind, chord);
+        RecordNext();
+        return null;
+    }
+
+    private string? WhyNotChord(string chord)
+    {
+        var parts = chord.Split('+');
+        // Windows takes the shortcut away from every other app, so a plain letter would be gone from the keyboard.
+        if (!parts.SkipLast(1).Any(p => p is "Ctrl" or "Alt" or "Win") && !(parts[^1][0] == 'F' && int.TryParse(parts[^1][1..], out var f) && f >= 13))
+            return $"That sent {chord}, which your keyboard needs too. Set this key of the pad to something like Ctrl+Alt+Shift+F12, then press it again.";
+        bool Same(string? other) => string.Equals(other?.Replace(" ", ""), chord, StringComparison.OrdinalIgnoreCase);
+        foreach (var (control, kind) in PadInputs)
+            if (Same(ChordOf(control, kind)))
+                return $"{chord} already belongs to {PadName(control).ToLowerInvariant()} of this pad. Press the one that is lit, or set it to another shortcut.";
+        return Same((Document.Profile.Popup ?? new PopupSettings()).Hotkey) || Document.Profile.AllInputs().Any(i => Same(i.Chord)) || Document.Profile.Menus.Values.Any(m => (m.OpenWith ?? []).Any(t => Same(t.Input)))
+            ? $"{chord} is in use in Dockhand already. Set this key of the pad to another shortcut, then press it again." : null;
+    }
+
     /// <summary>Sets the shortcut the pad sends for a control: <paramref name="kind"/> is press, turnLeft or turnRight.</summary>
     public void SetChord(Control control, string kind, string? chord)
     {

@@ -383,41 +383,49 @@ internal abstract partial class FormPanel : UserControl
         Show(current);
 
         var choose = Ui.Button("Choose…", "ghost");
+        choose.Name = "ChooseIcon";
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         choose.Flyout = flyout;
 
-        var brands = IconLibrary.Find(current)?.IsBrand == true;
-        var search = new TextBox { Width = 340 };
-        var grid = new WrapPanel { Width = 340 };
-        var count = new TextBlock { Foreground = Ui.Faint, FontSize = 11.5 };
-        var iconsTab = Ui.Button("Icons", "tab");
-        var brandsTab = Ui.Button("Brands", "tab");
-        void Fill()
+        var search = new TextBox { Name = "IconSearch", Width = 340, PlaceholderText = "Search icons and brands: mic, folder, spotify\u2026" };
+        var found = new StackPanel { Name = "IconsFound", Spacing = 8, Width = 340 };
+        void Add(string? title, IReadOnlyList<IconLibrary.Entry> entries)
         {
-            iconsTab.Classes.Set("selected", !brands);
-            brandsTab.Classes.Set("selected", brands);
-            search.PlaceholderText = brands ? "Search 3,500 brands: spotify, discord, obs…" : "Search 2,500 icons: mic, play, folder…";
-            grid.Children.Clear();
-            var results = IconLibrary.Search(search.Text, 80, brands);
-            count.Text = results.Count == 0 ? "No icons match." : results.Count == 80 ? "Showing the first 80 matches." : $"{results.Count} icons";
-            foreach (var entry in results)
+            if (entries.Count == 0)
+                return;
+            if (title is not null)
+                found.Children.Add(Ui.Label(title));
+            var grid = new WrapPanel();
+            foreach (var entry in entries)
             {
-                var b = new Button { Content = IconView(entry.Name, 22), Width = 42, Height = 42, Padding = new Thickness(0), Margin = new Thickness(0, 0, 4, 4) };
+                var b = new Button { Name = "Icon_" + entry.Name, Content = IconView(entry.Name, 22), Width = 42, Height = 42, Padding = new Thickness(0), Margin = new Thickness(0, 0, 4, 4) };
                 b.Classes.Add("ghost");
                 ToolTip.SetTip(b, entry.IsBrand ? entry.Title : entry.Name);
+                Avalonia.Automation.AutomationProperties.SetName(b, entry.IsBrand ? entry.Title : entry.Name);
                 var name = entry.Name;
                 b.Click += (_, _) => { Show(name); apply(name); flyout.Hide(); };
                 grid.Children.Add(b);
             }
+            found.Children.Add(grid);
+        }
+        void Fill()
+        {
+            found.Children.Clear();
+            if (string.IsNullOrWhiteSpace(search.Text))
+            {
+                Add("On your deck", IconSuggestions.OnDeck(_session.Document.Profile));
+                Add("Often used", IconSuggestions.Common);
+                Add("Brands", IconSuggestions.Brands);
+                return;
+            }
+            var results = IconLibrary.Search(search.Text, 80);
+            Add(null, results);
+            if (results.Count is 0 or 80)
+                found.Children.Add(new TextBlock { Text = results.Count == 0 ? $"Nothing called \u201C{search.Text.Trim()}\u201D. Try another word, or use a picture of your own." : "These are the first 80. Type more to narrow it down.", Foreground = Ui.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap });
         }
         search.TextChanged += (_, _) => Fill();
-        iconsTab.Click += (_, _) => { brands = false; Fill(); };
-        brandsTab.Click += (_, _) => { brands = true; Fill(); };
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        tabs.Children.Add(iconsTab);
-        tabs.Children.Add(brandsTab);
 
-        var file = Ui.Button("Image file…", "ghost", "A PNG or JPEG from your PC");
+        var file = Ui.Button("Your own picture\u2026", "ghost", "A PNG, JPEG or GIF from your PC");
         file.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
@@ -442,13 +450,11 @@ internal abstract partial class FormPanel : UserControl
         actions.Children.Add(none);
 
         var body = new StackPanel { Spacing = 10, Margin = new Thickness(2) };
-        body.Children.Add(tabs);
         body.Children.Add(search);
-        body.Children.Add(new ScrollViewer { Content = grid, MaxHeight = 300 });
-        body.Children.Add(count);
+        body.Children.Add(new ScrollViewer { Content = found, MaxHeight = 340 });
         body.Children.Add(actions);
         flyout.Content = body;
-        flyout.Opened += (_, _) => { if (grid.Children.Count == 0) Fill(); search.Focus(); };
+        flyout.Opened += (_, _) => { search.Text = ""; Fill(); search.Focus(); };
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         row.Children.Add(preview);

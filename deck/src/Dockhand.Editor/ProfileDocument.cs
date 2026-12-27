@@ -216,6 +216,23 @@ public sealed class ProfileDocument
         Changed("padshape " + page, page);
     }
 
+    /// <summary>Takes the shortcuts off all keys and knobs of a pad. What they do stays.</summary>
+    public void ForgetChords(string page)
+    {
+        if (Profile.Pages.GetValueOrDefault(page) is not { Pad: not null } p)
+            return;
+        foreach (var list in new[] { p.Keys, p.Knobs })
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] is not { } slot)
+                    continue;
+                (slot.Chord, slot.TurnLeft, slot.TurnRight) = (null, null, null);
+                if (slot.IsEmpty)
+                    list[i] = null;
+            }
+        Changed(null, page);
+    }
+
     /// <summary>Renames a page and updates "go to page" keys that point at it.</summary>
     public void RenamePage(string from, string to)
     {
