@@ -79,7 +79,7 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
         _hotkey = wanted;
         if (string.IsNullOrWhiteSpace(wanted))
             return;
-        if (ParseHotkey(wanted) is not { } parsed)
+        if (Hotkey.Parse(wanted) is not { } parsed)
         {
             log.LogWarning("On-screen deck shortcut '{Hotkey}' is not a valid shortcut", wanted);
             return;
@@ -105,7 +105,7 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
         var next = InputHotkeyBase;
         foreach (var input in wanted)
         {
-            if (ParseHotkey(input.Chord!, allowBareFunctionKey: true) is not { } parsed)
+            if (Hotkey.Parse(input.Chord!, allowBareFunctionKey: true) is not { } parsed)
             {
                 log.LogWarning("Input shortcut '{Chord}' is not valid: use a modifier, or F13 to F24 alone", input.Chord);
                 continue;
@@ -118,37 +118,6 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
             }
             _inputs[next++] = input;
         }
-    }
-
-    /// <summary>"Ctrl+Alt+D" → RegisterHotKey modifiers and virtual key; null if it has no modifier or no key.</summary>
-    internal static (int Modifiers, int Key)? ParseHotkey(string text, bool allowBareFunctionKey = false)
-    {
-        IReadOnlyList<ushort> keys;
-        try
-        {
-            keys = Dockhand.Actions.Desktop.WindowsInput.ParseChord(text);
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
-        var mods = 0;
-        int? key = null;
-        foreach (var k in keys)
-        {
-            switch (k)
-            {
-                case 0x11: mods |= 0x2; break; // Ctrl
-                case 0x12: mods |= 0x1; break; // Alt
-                case 0x10: mods |= 0x4; break; // Shift
-                case 0x5B: mods |= 0x8; break; // Win
-                default: key = k; break;
-            }
-        }
-        if (key is not { } vk)
-            return null;
-        // A pad can send F13 to F24 on their own: no keyboard has those keys, so nothing else needs them.
-        return mods != 0 || (allowBareFunctionKey && vk is >= 0x7C and <= 0x87) ? (mods, vk) : null;
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -263,7 +232,7 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
             if (msg == HotkeyMessage)
             {
                 UpdateHotkey();
-            UpdateInputs();
+                UpdateInputs();
                 return IntPtr.Zero;
             }
             if (msg == UpdateMessage)

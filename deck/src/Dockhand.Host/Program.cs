@@ -9,6 +9,7 @@ using Dockhand.Core.Rendering;
 using Dockhand.Core.Security;
 using Dockhand.Device;
 using Dockhand.Host;
+using Dockhand.Host.Linux;
 using HidSharp;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -110,6 +111,9 @@ static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
         builder.Services.AddHostedService<Dockhand.Host.Tray.MenuWatcher>();
         builder.Services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Host.Tray.DeckOverlay>();
     }
+
+    if (OperatingSystem.IsLinux())
+        builder.Services.AddLinuxScreen();
 
     if (OperatingSystem.IsWindows() && !noTray)
         builder.Services.AddHostedService<Dockhand.Host.Tray.TrayIcon>();
