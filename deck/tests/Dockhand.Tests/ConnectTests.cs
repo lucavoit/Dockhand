@@ -193,6 +193,19 @@ public sealed class ConnectTests : IAsyncDisposable
         Assert.Equal("All", hub.StateOf("demo", "main:key0")!.Title);
     }
 
+    [Theory]
+    [InlineData("16:20", 62, 26, 17)]   // inside the progress ring
+    [InlineData("−12:45", 128, 44, 26)]
+    [InlineData("+0:00", 128, 44, 26)]
+    public void Times_and_amounts_are_drawn_smaller_instead_of_cut_off(string value, float width, float largest, float smallest)
+    {
+        using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(144, 144));
+        var c = new Dockhand.Core.Rendering.KeyCanvas(surface.Canvas);
+        var size = c.FitSize(value, width, largest, smallest, Dockhand.Core.Rendering.FontWeight.Bold);
+        Assert.Equal(value, c.Fit(value, width, size, Dockhand.Core.Rendering.FontWeight.Bold));
+        Assert.Equal(largest, c.FitSize("1", width, largest, smallest, Dockhand.Core.Rendering.FontWeight.Bold));
+    }
+
     [Fact]
     public async Task Browsers_and_foreign_hosts_are_kept_out()
     {
