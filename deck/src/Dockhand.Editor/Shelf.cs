@@ -298,7 +298,7 @@ internal sealed class Shelf : UserControl
         string GroupOf(DeckActionRegistration a) => a.AppId is { } id ? names.GetValueOrDefault(id)?.Name ?? id : a.Group ?? "Other";
         bool Matches(DeckActionRegistration a) => search.Length > 0
             // A search looks everywhere, whatever group is picked.
-            ? new[] { a.DisplayName, a.Description, GroupOf(a) }.Any(t => t?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)
+            ? new[] { a.DisplayName, a.Description, GroupOf(a), a.Id }.Any(t => t?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)
             : _group.Length == 0 || _group == (a.AppId is null ? a.Group : "app:" + a.AppId);
         Button ActionTile(DeckActionRegistration action, bool recent = false)
         {

@@ -77,7 +77,8 @@ public sealed class TogglCardSettings
     public bool Today { get; set; } = true;
 
     [DisplayName("Goal for the day")]
-    [Description("In hours, for a bar. 0 = no bar.")]
+    [Unit("hours")]
+    [Description("Shows a bar. 0 = no bar.")]
     public double Goal { get; set; }
 }
 
@@ -151,11 +152,14 @@ public sealed class PcCard : GlanceCard<PcCardSettings>
 
 public sealed class AiUsageCardSettings
 {
-    [Choices("claude", "copilot")]
+    [DisplayName("Usage of")]
+    [Choices("claude|Claude Code", "copilot|GitHub Copilot")]
     public string Provider { get; set; } = "claude";
 
     [DisplayName("Claude limit")]
-    [Description("In thousands of tokens for 5 hours; 0 = your previous peak.")]
+    [Unit("thousand tokens")]
+    [Description("For 5 hours. 0 = your highest so far.")]
+    [ShowWhen(nameof(Provider), "claude")]
     public double ClaudeLimit { get; set; }
 }
 
@@ -196,7 +200,9 @@ public sealed class AiUsageCard(AiUsageService usage) : GlanceCard<AiUsageCardSe
 
 public sealed class CountdownCardSettings
 {
-    [Description("Year, month and day, e.g. 2027-07-10.")]
+    [Example("2027-07-10")]
+    [Description("Year, month and day.")]
+    [Needed("Add the date to count to.")]
     public string Date { get; set; } = "";
 
     [DisplayName("Every year")]

@@ -189,7 +189,7 @@ public sealed class RingEditorTests : EditorWindowTests
         Assert.Equal(DeckMenu.KeyOf(ReadyMadeMenus.Get("code")), DeckMenu.KeyOf(d.Session.MenuOf("Code")));
 
         // The same menu in the other looks.
-        d.Find<ComboBox>("MenuLook").SelectedIndex = 0;
+        d.Find<Button>("MenuLook_list").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await d.Settle();
         Assert.Equal("list", d.Session.MenuOf("Code")!.Look);
         d.Shot("ring-editor-as-list.png");

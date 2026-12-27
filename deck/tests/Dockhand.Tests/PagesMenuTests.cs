@@ -153,7 +153,7 @@ public sealed class PagesMenuTests : EditorWindowTests
             var panel = (Avalonia.Controls.Control)flyout.Content!;
             if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is { Length: > 0 } output)
                 TopLevel.GetTopLevel(panel)!.CaptureRenderedFrame()!.Save(Path.Combine(output, "page-look.png"));
-            panel.GetLogicalDescendants().OfType<TextBox>().First(b => b.PlaceholderText == "#rrggbb").Text = "#f472b6";
+            panel.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "Color_color_Pink").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await d.Settle();
             Assert.Equal("#f472b6", session.Document.Profile.Pages["Stats"].Color);
             Assert.True(HasIcon("Stats")); // a dot, until there is an icon

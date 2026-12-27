@@ -55,7 +55,7 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
   Halloween, Christmas, New Year and Easter have moving themes that can come and go by date.
 - **No deck plugged in? Use it on screen.** `Ctrl+Alt+D` (changeable), or a left click on the tray
   icon while no deck is plugged in, opens a small window in the bottom right corner with the same keys, buttons and knobs; a
-  click presses them. Press the hotkey again or Esc to close it.
+  click presses them. Press the shortcut again or Esc to close it.
 - **Phone remote.** Turn on *Phone remote* in the editor's settings and open the link it shows on your phone
   (same Wi-Fi): the deck's pages and keys in the browser, no app to install. Off by default.
 - **Backups and moving to another PC.** *Export…* writes a `.dockhand` file with the profile and
@@ -168,14 +168,14 @@ file and keeps the newest `keep`; identical saves are skipped. `connect` (`enabl
 `inputs` lets extra keyboards, macro pads and knobs act as deck controls: each entry is a `chord` the
 device sends (`Ctrl+Alt+Shift+F12`, or `F13` to `F24` on their own), the deck control it stands for
 (`control` key/button/knob, `index` from 0) and its `kind` (`press`, or `turnLeft`/`turnRight` for a
-knob). Settings > Other inputs edits them and has a *Learn* button that reads the shortcut from the pad.
+knob). Settings > Other inputs edits them: *Add* waits for the key on the pad and reads its shortcut.
 Whatever sits on that control on the current page runs, menus included.
 
 A pad can have keys of its own instead: in the editor press **+ Pad**. A pad is a page with a shape,
 `"Keychron": { "pad": { "rows": 4, "columns": 4, "knobs": 2 }, "keys": [ { "chord": "F13", "action": "media.mute" }, ... ], "knobs": [ ... ] }`
-(right-click its tab > Shape sets rows, columns and knobs). Each key is like a deck key (action, settings, title, menu) minus the
-picture, plus the `chord` the pad sends; a knob also has `turnLeft` and `turnRight` chords, which turn the action. The inspector's
-*Shortcut from the pad* card has a Learn button. A pad's keys work whatever page the deck shows, and the deck never shows a pad page.
+(*Your pad* on its page sets the size and the knobs). Each key is like a deck key (action, settings, title, menu) minus the
+picture, plus the `chord` the pad sends; a knob also has `turnLeft` and `turnRight` chords, which turn the action. *Record all keys*
+goes through the pad: press the key that is lit, and the next one lights up. A single one can be recorded again under *Shortcut from the pad*. A pad's keys work whatever page the deck shows, and the deck never shows a pad page.
 Profiles from the first version (`"pads": { "Name": { "keys": [...] } }`) are turned into pad pages when they are read.
 
 A key can show another action's picture than the one it does when pressed: `"display": { "action": "info.clock" }` next to its `action`. `"display": { "action": "" }` means the action's own picture even if an app gave it a default one.
@@ -197,18 +197,16 @@ then turns and chooses, and does its normal job again once the menu is closed.
 - `knob` is the knob that turns: 0 left, 1 big (default), 2 right. `look` is `list`, `dial` or `ring` (see [The ring](#the-ring)).
 - `show` is `own` (default: your `entries`), `toggl` (projects), `media` (right for the next song,
   left for the previous one), `capture` (screenshot, GIF, MP4, window, screen, read text, your ShareNot workflows),
-  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck) or `keys` (the keys of the page in `source`, in their order). `items` sorts, renames (`label`)
-  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck)
+  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck) `keys` (the keys of the page in `source`, in their order)
   or `glance` (only shows things, see [Glance](#glance)). `items` sorts, renames (`label`)
   and hides (`hidden`) what these menus offer: `"items": [ { "id": "gif", "name": "GIF", "label": "Clip" }, { "id": "last", "name": "…", "hidden": true } ]`.
   Entries that aren't listed follow at the end, so new workflows and pages show up by themselves. Of Toggl's projects only the listed
   ones are offered, unless `"others": true`; without `items` all are, the ones used today first. "Stop recording" always comes first.
 - While ShareNot records, a key that only opens a `capture` menu turns red and shows the time.
-- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages*, *Everywhere*, *Code*, *Browser* and *Music*; if one is missing, it is added. They can be renamed and
-- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages* and *Glance*; if one is missing, it is added. They can be renamed and
+- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages*, *Glance*, *Everywhere*, *Code*, *Browser* and *Music*; if one is missing, it is added. They can be renamed and
   changed, entry by entry, but not deleted. If there are several of a kind, this goes for the first one.
 - An entry is an action with its settings, as on a key, plus a `title`, `icon`, `color` and `hidden` of its own. If it fails, the screen says so.
-  An entry with a `fan` opens more entries. In the editor they stand below it in the same list, and you drag entries in and out.
+  An entry with a `fan` opens more entries. In the editor the arrow on it shows them below it in the same list, and you drag entries in and out.
 - A key with only a menu shows the menu's `icon`, `color` and name. A key with an action and a menu
   keeps showing its action, but a press opens the menu. Both get a small sign in the corner.
 
@@ -232,8 +230,8 @@ Keys with a `label`, `color` and `icon` (hotkey, text, launch, media, page, mult
 `"icon": "mic"`: any of the ~2,500 built-in [Lucide](https://lucide.dev/icons) icons by name, or
 Icons can be animated GIFs too. `"icon": "brand:spotify"`: any of the ~3,400 [Simple Icons](https://simpleicons.org) brand logos,
 drawn in the brand's own colour unless `color` is set; or the path of your own PNG/JPEG. Images
-keep their colours unless `color` is set. The editor's icon picker has an Icons and a Brands tab
-and searches by name and keyword. Brand logos are trademarks of their owners; some brands (Slack,
+keep their colours unless `color` is set. The editor's icon picker starts with the icons on your deck and
+common ones, and one search covers icons and brands by name and keyword. Brand logos are trademarks of their owners; some brands (Slack,
 Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for those.
 
 | Action | Where | Settings |
@@ -245,8 +243,8 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `sharenot.latest` | key | The newest ShareNot capture as the key's picture, `showTime`. A press opens the menu *Latest capture*. |
 | `sharenot.use` | key/button | `do`: edit, copy, pin, readText, folder. Does it with the newest capture. |
 | `sharenot.text` | key/button | Reads the text in an area you pick. |
-| `sharenot.workflow` | key/button | `workflow`: the description of a workflow in ShareNot's hotkey settings |
-| `system.password` | key/button | `secret` (saved with `Dockhand secret set <name>`), `pressEnter` |
+| `sharenot.workflow` | key/button | `workflow`: the description of a workflow in ShareNot's shortcut settings |
+| `system.password` | key/button | `secret`: the name of a password. Save the password itself in the editor (or with `Dockhand secret set <name>`); it never goes into the profile. `pressEnter` |
 | `system.script` | key/button | `file` (.ps1) or `script` (inline PowerShell), `shell` (powershell, pwsh), `hidden`, `showOutput`, `timeoutSeconds`. Flashes green or red by exit code. |
 | `mouse.event` | key/button | `action`: click, rightClick, middleClick, doubleClick, scrollUp/Down/Left/Right, moveTo, moveBy; `x`, `y`, `amount` |
 | `system.launch`, `system.url` | key/button | `path`, `arguments`, `workingDirectory`, `hidden`, `browser` (websites: chrome, msedge, firefox, … or an .exe) |
@@ -458,7 +456,8 @@ on a dial with a press of the knob, where *Back* leads out again. An entry with 
 that name, and opens the other kinds. A fan can't hold another fan. The countdown of a list never opens a fan, and never
 takes a choice inside one that you haven't turned to.
 
-**What opens a menu** besides the deck is its list `openWith` (in the editor *How it opens*). An opener is a shortcut or a mouse button
+**What opens a menu** besides the deck is its list `openWith`. In the editor *How it opens* lists every way at once, also the keys
+that open it, and each can be removed there. An opener is a shortcut or a mouse button
 (middle, right, back, forward, also with Ctrl, Alt, Shift or Win; the left one only with one of these), and one of three ways:
 
 - `hold`: the menu is there while you hold, and letting go chooses. A quick click with the button still does
@@ -490,7 +489,7 @@ The Git entries in *Code* type the command into VS Code's command list and leave
 ## Key groups
 
 Neighbouring display keys can show **one bigger picture** together while every key keeps its own
-action. Select a key in the editor and, under *Group keys*, pick a size that starts at it: 2 wide,
+action. Select a key in the editor and, under *Merge with neighbours*, pick a size that starts at it: 2 wide,
 3 wide, 2 tall, 2 × 2 or all six. A group is always a rectangle.
 
 ![Key groups: clock, PC stats, now playing and text across keys](docs/images/groups.png)
@@ -540,7 +539,7 @@ A group can hold up to eight pictures. It shows them in turn, and a press does w
 - All keys change together: one picture slides across them. The dots are on the last key.
 
 In the editor, select a key of the group and choose *Add a picture*. Song and PC stats come with presses that suit
-them. The signs are switched on with the second picture, because what a key does then changes.
+them. *Show what each key does* is switched on with the second picture, because what a key does then changes.
 
 ## The editor's shelf
 
@@ -647,8 +646,10 @@ public sealed class PingAction : DeckAction<PingSettings>
 Then one line in `DeckActionsRegistration.cs`:
 `services.AddDeckAction<PingAction>("net.ping", "Ping", "Network", "Round-trip time to a host.");`.
 The editor builds the settings form from the settings class: `[Description]` adds help text,
-`[Choices(...)]` makes a drop-down, `[Color]` a colour picker, `[Multiline]` a text area,
-`[Format(...)]` a shortcut recorder or a folder or file button. `[Advanced]` folds a setting under *More options*.
+`[Choices("cpu|Processor", ...)]` makes a drop-down with a name for each value, `[Color]` a colour picker, `[Multiline]` a text area,
+`[Format(...)]` a shortcut recorder, a folder or file button, a program, a password or a list of actions.
+`[Unit("minutes")]` stands behind a number, `[Example(...)]` in the empty field. `[ShowWhen(nameof(Mode), "countdown")]` hides a
+setting while it does nothing, and `[Needed("Add an address.")]` says what is missing until it is filled in. `[Advanced]` folds a setting under *More options*.
 Draw on a 144×144 canvas; it is scaled and rotated for the device. `Redraw()` is cheap: a frame is
 only uploaded when its pixels changed.
 
@@ -694,7 +695,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Toggl synced every 5 minutes, ticking locally** | The free plan allows about 30 requests an hour. One request (today's entries) gives the running timer, its start and today's total; the seconds are counted on the PC. Timers started in the Toggl app or website show up within `syncMinutes` (default 5, a setting on the timer key); presses update at once. | Polling every few seconds like the desktop app. |
 | **PC stats from Windows' own counters** (`SystemStats`) | CPU from kernel times, RAM from memory status, GPU and temperature from performance counters, network from adapter byte counts: no driver, no admin rights, no package such as LibreHardwareMonitor. The catch: temperature is the ACPI thermal zone (a board sensor), not the exact CPU core. | LibreHardwareMonitor (needs admin and a kernel driver). |
 | **Scripts run as `-EncodedCommand`** | Inline PowerShell is passed base64-encoded, so quotes and newlines never break. Scripts run off the input queue, so the key shows "running" and other keys stay responsive. | Writing temp .ps1 files, or quoting on the command line. |
-| **Passwords from Credential Manager** | `system.password` types a secret saved with `Dockhand secret set`; nothing in the profile. | Passwords in profile.json. |
+| **Passwords from Credential Manager** | `system.password` types a secret saved in the editor or with `Dockhand secret set`; nothing in the profile. The names of Dockhand's own tokens are refused, so a key can't type or replace them. | Passwords in profile.json. |
 | **Dropdowns filled from an account** (`[OptionsFrom]` + `ISettingOptions`) | The editor asks Toggl for your projects itself, so it works without the deck running, and any action can offer such a list without editor code. One request per editor session, because of Toggl's quota. The token is checked, then kept in Credential Manager. | Typing ids by hand; routing the list through the control pipe. |
 | **What a key shows and what it does are two settings** (`display` on a slot) | Any action's picture can go on any key, e.g. an app's live value on a key that does something else. A connected app can give an action a default picture (`display` on the action); the key's own choice overrides it, the press can be changed without touching the picture, and "same as the action" turns the default off. The picture is created as a second action on the same key, so it needs no changes in the actions themselves. Options with the same name are shared between the two, so one setting (e.g. a project) can drive both. | Copying a picture's settings into the press action, or a combined "key preset" that can only be edited as a whole. |
 | **Dockhand Connect: apps declare actions with an options schema over local HTTP+JSON** (`ConnectHub`, `ConnectServer`, [docs/CONNECT.md](docs/CONNECT.md)) | Any language can use it with no library; the schema (text, choice, toggle, number, colour, icon, list) lets the editor draw the form for an app's key exactly like for built-in actions, and Dockhand fits saved values to the schema before an app sees them. One generic `ExternalAction` serves every app, so nothing is compiled in. Apps' actions are saved to disk, so keys and the editor work while the app is off. Presses and turns go out over a server-sent-events stream or a localhost webhook, because both are a few lines in any language. The server reads chunked request bodies, because .NET's `HttpClient` and many others send JSON that way. An app's list is a menu of its own kind (`app`) in the menu system, so it needs no menu code in the app. | A plugin runtime (a process and a protocol per plugin, what the official app does), a DLL plugin API (C# only), MCP (made for AI models calling tools; can be a thin layer on top later). |
@@ -716,6 +717,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Each control only offers actions that work on it** (`ActionPlacement`) | Volume needs a knob, a clock needs a screen. On a knob, actions that react to turning are listed first. | One long list for everything. |
 | **Editor is a separate process** (`Dockhand.exe edit`) | The always-running deck process never loads the UI framework, so it stays small (about 90 MB, no Avalonia). Closing or crashing the editor can't stop the deck. | Editor inside the background process. |
 | **Forms built from the settings classes** | `[Description]`, `[Choices]`, `[Color]`, `[Multiline]` on a settings property give it a form field; adding an action needs no UI code. | A hand-made form per action. |
+| **Forms show only what matters now** (`[ShowWhen]`, `[Needed]`, `[Choices("value\|Name")]`) | A setting that has no effect is a question nobody can answer, and a key that does nothing needs a reason next to the field, not in the log. Values keep their short names in `profile.json` and get plain words in the editor. | All settings at once with notes on when they count; a check when saving. |
 | **Tray icon in plain Win32** | A few API calls; no UI framework in the background process. | Avalonia or WinForms tray icon. |
 | **Named pipe for control**, current user only | The pipe always belongs to your user account, so an administrator terminal and the normally started deck can talk to each other. The editor, tray and CLI talk to the deck without a network port anyone else can reach. | The old plugin's open `127.0.0.1` HTTP port. |
 | **`profile.json` is the single source of truth** | Hand-editable, diffable, reloaded on save; the editor just writes the same file (atomic, with a one-time `.bak` of hand-written files). | A database or hidden settings store. |
@@ -750,6 +752,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **The mouse buttons that open menus come from a low-level hook on a thread of its own** (`MenuWatcher`) | Windows has no other way to take a click before the program below gets it. It calls the hook for every mouse event of the PC, so the hook only sorts and hands the work on, and it exists only while a mouse button is set or such a menu is open. Shortcuts use `RegisterHotKey` and need no hook. | A hook in the deck's thread, where a slow key would make the pointer stutter; a hook that is always there. |
 | **A held button that turns out to be a click is given back** (`RingPresses`) | The button is kept for 0.18 s. If you let go before that, Dockhand clicks for you, so the middle button still opens links in a new tab. | Giving up the button's normal job. |
 | **The direction chooses, not the distance** (`RingShape`, `RingChoice`) | A slice reaches as far as you like, so a quick flick is enough. A fan touches the ring's edge and stays open on the way to its outer entries. | Exact clicking on small targets. |
+| **A pad is recorded in one run, and starting over forgets its shortcuts first** (`EditorSession.RecordPad`) | Windows gives a registered shortcut to Dockhand alone, so the editor wouldn't hear a key that already has one. Undo brings the old ones back. | Pausing all shortcuts while the editor listens. |
 | **The ring is a look of menus** (`ActionRing` shows any `PopupMenu`, `MenuTrigger`, `DeckMenu.Apps`) | There is one kind of thing to learn and edit. Every menu with a list, also Toggl's or a connected app's, can be a ring, and every menu can have a shortcut, a mouse button or programs. | Rings with their own settings and editor, which the first draft had. |
 | **A fan is part of its entry, one level deep** (`Slot.Fan`, `ChoiceMenu`) | The editor shows everything in one list, and dragging is enough to sort it. A fan works in all three looks. For entries used in several places there are menus. | Menus nested without limit; a separate screen for each fan. |
 | **Double and long press are added per control, and only those controls wait** (`double`, `long`) | A press can't be told from the first half of a double press before the time is up, so waiting is the price of having one. Controls without extras never pay it, and *Run without waiting* turns it off where running both is fine. | Telling presses apart everywhere, which delays every key. |

@@ -40,7 +40,7 @@ public sealed class LiveLook
     public string? Color { get; set; }
 
     [DisplayName("Shows as")]
-    [Choices(Icon, Frame, Glow, Fill, Edge, Level, Bar)]
+    [Choices(Icon + "|A colored icon", Frame + "|A frame", Glow + "|A glow", Fill + "|A filled key", Edge + "|A frame that fills up", Level + "|A rising level", Bar + "|A bar")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Look { get; set; }
 

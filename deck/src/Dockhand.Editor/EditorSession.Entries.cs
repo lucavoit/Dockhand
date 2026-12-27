@@ -14,10 +14,26 @@ public sealed partial class EditorSession
     /// <summary>The fan that takes the tiles that are clicked, or -1 for the menu itself.</summary>
     public int FillingFan { get; private set; } = -1;
 
+    /// <summary>The fan whose entries are shown in the list, or -1. A fan that takes tiles is always shown.</summary>
+    public int OpenFan { get; private set; } = -1;
+
     public void FillFan(int entry)
     {
         FillingFan = MenuOf(EditingMenu)?.Entries?.ElementAtOrDefault(entry)?.Fan is null ? -1 : entry;
+        if (FillingFan >= 0)
+            OpenFan = FillingFan;
         Changed?.Invoke();
+    }
+
+    /// <summary>Shows the entries of a fan in the list, or with -1 those of none.</summary>
+    public void ShowFan(int entry)
+    {
+        var filled = FillingFan;
+        OpenFan = entry;
+        if (FillingFan != entry)
+            FillingFan = -1;
+        if (filled != FillingFan)
+            Changed?.Invoke(); // the shelf says where a tile goes
     }
 
     /// <summary>The entries of a menu, or with null those of the selected key's carousel.</summary>
@@ -37,7 +53,10 @@ public sealed partial class EditorSession
         List<Slot> entries = [.. EntriesOf(menu).Select(CopyOf)];
         var followed = follow is { } place ? ListOf(entries, place.Fan)?.ElementAtOrDefault(place.Index) : null;
         var filling = menu is not null && EditingMenu == menu ? entries.ElementAtOrDefault(FillingFan) : null;
+        var open = menu is not null && EditingMenu == menu ? entries.ElementAtOrDefault(OpenFan) : null;
         edit(entries);
+        if (open is not null)
+            OpenFan = entries.IndexOf(open);
         if (filling is not null)
             FillingFan = entries.IndexOf(filling);
         if (menu is null)
@@ -160,6 +179,23 @@ public sealed partial class EditorSession
                 l.Add(new MenuTrigger { Input = input.ToString(), How = input.IsMouse ? MenuTrigger.Hold : MenuTrigger.Press });
         });
         return null;
+    }
+
+    /// <summary>Takes a menu off a control, whichever of its presses opens it. The rest of the control stays.</summary>
+    public void RemoveOpener(string menu, string page, Dockhand.Device.Control control)
+    {
+        if (Document.Get(page, control) is not { } old)
+            return;
+        var slot = Clone(old);
+        bool Opens(string? other) => string.Equals(other, menu, StringComparison.OrdinalIgnoreCase);
+        if (Opens(slot.Menu))
+            slot.Menu = null;
+        if (Opens(slot.Double?.Menu))
+            slot.Double = null;
+        if (Opens(slot.Long?.Menu))
+            slot.Long = null;
+        Document.Set(page, control, slot is { IsEmpty: true, Chord: null, TurnLeft: null, TurnRight: null } ? null : slot);
+        Changed?.Invoke();
     }
 
     public void ChangeOpeners(string menu, Action<List<MenuTrigger>> edit) => ChangeMenu(menu, m =>

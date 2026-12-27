@@ -64,6 +64,12 @@ public sealed class ActionCatalogView : IDisposable
 
     public ActionRegistry Registry { get; }
 
+    /// <summary>Where passwords and tokens are kept.</summary>
+    public ISecretStore Secrets => _provider.GetRequiredService<ISecretStore>();
+
+    /// <summary>Names in that store which belong to Dockhand itself, so a password can't take their place.</summary>
+    public static IReadOnlyList<string> OwnSecrets { get; } = [Dockhand.Actions.Toggl.TogglApi.SecretName, Dockhand.Actions.AiUsage.CopilotQuotaClient.SecretName];
+
     /// <summary>The kinds of menus a press can open on the screen.</summary>
     public IReadOnlyList<PopupMenuRegistration> MenuKinds { get; }
 
@@ -90,6 +96,7 @@ public sealed class ActionCatalogView : IDisposable
         .Select(f => f.Key switch
         {
             "textSize" => f with { Label = "Size", Description = "The size of the whole menu in percent. 100 is normal." },
+            "preset" => f with { Label = "Style" }, // "Look" is the part of the page it stands in
             "background" => f with { Description = "The background of the menu." },
             _ => f,
         })];
@@ -353,6 +360,12 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
 
     public IReadOnlyList<SettingField> Fields { get; } = fields;
 
+    /// <summary>A value changed; fields that depend on another one look again whether they show.</summary>
+    public event Action? Changed;
+
+    public bool Shows(SettingField field) =>
+        field.When is not { } when || Fields.FirstOrDefault(f => f.Key == when.Key) is not { } other || field.ShowsFor(GetText(other));
+
     public JsonNode? Get(string key) => _values[key];
 
     public string GetText(SettingField field)
@@ -401,6 +414,12 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
                 if (text.Trim().Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), "^#[0-9a-fA-F]{6}$")) return "Use #rrggbb.";
                 node = text.Trim().Length == 0 ? null : JsonValue.Create(text.Trim());
                 break;
+            case SettingKind.Choice when field.Default is { ValueKind: JsonValueKind.Number } && long.TryParse(text, out var number):
+                node = JsonValue.Create(number);
+                break;
+            case SettingKind.Text when text.Length == 0 && field.Default is { ValueKind: JsonValueKind.String }:
+                node = JsonValue.Create(""); // cleared on purpose; without a value the default would come back
+                break;
             default:
                 node = text.Length == 0 ? null : JsonValue.Create(text);
                 break;
@@ -419,6 +438,7 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
             else
                 _values.Remove(key);
         }
+        Changed?.Invoke();
     }
 
     /// <summary>Writes a value as it is; null clears it.</summary>
@@ -428,6 +448,7 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
             _values.Remove(key);
         else
             _values[key] = value.DeepClone();
+        Changed?.Invoke();
     }
 
     public void SetBool(SettingField field, bool value) => Put(field, JsonValue.Create(value));
@@ -438,6 +459,7 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
             _values.Remove(field.Key);
         else
             _values[field.Key] = node;
+        Changed?.Invoke();
     }
 
     public JsonElement? ToElement() => _values.Count == 0 ? null : JsonSerializer.SerializeToElement(_values);

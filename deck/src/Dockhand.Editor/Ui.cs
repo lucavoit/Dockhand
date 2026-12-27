@@ -98,6 +98,9 @@ internal static class Ui
             Setters = { new Setter(Avalonia.Controls.Primitives.TemplatedControl.FontFamilyProperty, Font), new Setter(Avalonia.Controls.Primitives.TemplatedControl.ForegroundProperty, Text) },
         });
 
+        // A button that is off says why.
+        app.Styles.Add(new Style(x => x.OfType<Button>()) { Setters = { new Setter(ToolTip.ShowOnDisabledProperty, true) } });
+
         // Primary: amber fill, dark text.
         AddButton(app, "primary", Amber, AmberHover, AmberPressed, OnAmber);
         // Ghost: no fill until hovered.

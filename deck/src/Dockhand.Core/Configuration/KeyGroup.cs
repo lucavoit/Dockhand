@@ -14,29 +14,30 @@ public class GroupOptions
 {
     public const string ClockKind = "clock", StatsKind = "stats", MediaKind = "media", TextKind = "text", ImageKind = "image", AppKind = "app";
 
-    [Description("What the keys show together. App: what the connected app's action on the first key shows (title, value, progress).")]
-    [Choices(ClockKind, StatsKind, MediaKind, TextKind, ImageKind, AppKind)]
+    [Choices(ClockKind, StatsKind + "|PC stats", MediaKind + "|Current song", TextKind, ImageKind + "|Picture", AppKind + "|What the app on the first key shows")]
     public string Show { get; set; } = ClockKind;
 
-    [Description("A layout made for the size of the group. Empty: the first one that fits. Layouts that don't fit the group are ignored.")]
     [Choices(GroupLayouts.Time, GroupLayouts.Digits, GroupLayouts.Side, GroupLayouts.Cover, GroupLayouts.Ring, GroupLayouts.Bar, GroupLayouts.Panel)]
     public string? Layout { get; set; }
 
-    [Description("For Text: the words to show. They are spread over the keys, so no word is cut.")]
+    [Description("Spread over the keys, so no word is cut.")]
     public string? Text { get; set; }
 
-    [Description("For Image: a picture or an icon, drawn across all keys.")]
+    [DisplayName("Picture")]
+    [Description("A picture or an icon, across all keys.")]
     [Icon]
     public string? Image { get; set; }
 
-    [Description("The space between two keys, as the picture sees it (0–40). The real gap hides this much of it, so shapes carry on across keys.")]
+    [Description("0 to 40. The gap hides this much of the picture, so that lines carry on from key to key.")]
+    [DisplayName("Space between the keys")]
     public int Gap { get; set; } = GroupLayouts.DefaultGap;
 
-    [Description("What each key says about its action, on top of the picture. Off keeps the picture clean.")]
-    [Choices(GroupLayouts.Off, GroupLayouts.IconOnly, GroupLayouts.TextOnly, GroupLayouts.Both)]
+    [DisplayName("Show what each key does")]
+    [Choices(GroupLayouts.Off + "|No", GroupLayouts.IconOnly + "|Icon", GroupLayouts.TextOnly + "|Text", GroupLayouts.Both + "|Icon and text")]
     public string Indicator { get; set; } = GroupLayouts.Off;
 
-    [Description("Draw the indicator without the dark pill behind it.")]
+    [DisplayName("Sign without a background")]
+    [ShowWhen(nameof(Indicator), "!" + GroupLayouts.Off)]
     public bool Plain { get; set; }
 }
 

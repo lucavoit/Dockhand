@@ -7,10 +7,9 @@ namespace Dockhand.Actions.Departures;
 
 public sealed class NextDepartureSettings : RouteSettings
 {
-    [Description("The text at the bottom. Without one, where it goes.")]
+    [Example("Where it goes")]
     public string? Label { get; set; }
 
-    [Description("Without one: the usual blue.")]
     [Color]
     public string? Color { get; set; }
 }
