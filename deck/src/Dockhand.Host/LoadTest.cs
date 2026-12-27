@@ -24,7 +24,9 @@ internal static class LoadTest
     /// <param name="MaxCpu">Percent of one processor core.</param>
     private sealed record Scenario(string Name, string What, string Profile, double MaxCpu, Func<Bench, CancellationToken, Task>? Act = null);
 
-    private sealed record Result(Scenario Scenario, double Cpu, double PicturesPerSecond, double KilobytesPerSecond, double AllocatedPerMinute, double Memory, double? Reaction);
+    /// <param name="Cpu">Without <paramref name="Compiling"/>.</param>
+    /// <param name="Compiling">What .NET spent on compiling, which happens once after a start and not for as long as Dockhand runs.</param>
+    private sealed record Result(Scenario Scenario, double Cpu, double Compiling, double PicturesPerSecond, double KilobytesPerSecond, double AllocatedPerMinute, double Memory, double? Reaction);
 
     /// <summary>All of them together, at the end and after collecting garbage.</summary>
     private const double MaxMemory = 110, MaxGrowth = 15, MaxReaction = 100, MaxStart = 5000;
@@ -126,7 +128,7 @@ internal static class LoadTest
 
         var results = new List<Result>();
         double start;
-        // The first seconds also cost what .NET spends on compiling, which would count against whatever comes first.
+        // The first seconds also cost what .NET spends on compiling. This takes most of it away; the rest is counted apart.
         Console.Error.WriteLine("Warming up …");
         await using (var bench = await Bench.StartAsync(root, flipping))
         {
@@ -148,7 +150,8 @@ internal static class LoadTest
             await stop.CancelAsync();
             try { await act; } catch (OperationCanceledException) { }
             var seconds = (after.Clock - before.Clock).TotalSeconds;
-            var result = new Result(scenario, (after.Cpu - before.Cpu).TotalSeconds / seconds * 100, (after.Pictures - before.Pictures) / seconds,
+            var compiling = (after.Compiling - before.Compiling).TotalSeconds / seconds * 100;
+            var result = new Result(scenario, Math.Max(0, (after.Cpu - before.Cpu).TotalSeconds / seconds * 100 - compiling), compiling, (after.Pictures - before.Pictures) / seconds,
                 (after.Bytes - before.Bytes) / 1024.0 / seconds, (after.Allocated - before.Allocated) / 1048576.0 / seconds * 60, after.Memory, bench.Reaction);
             results.Add(result);
             Limit($"Processor in \"{scenario.Name}\"", result.Cpu, scenario.MaxCpu, "% of one core");
@@ -176,11 +179,11 @@ internal static class LoadTest
 
         var text = new StringBuilder();
         text.AppendLine($"### Load test on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {Environment.ProcessorCount} cores").AppendLine();
-        text.AppendLine("| | Processor, one core | Whole PC | Limit | Pictures/s | KB/s to the deck | Garbage, MB/min | Memory, MB | Press to picture |");
-        text.AppendLine("|---|--:|--:|--:|--:|--:|--:|--:|--:|");
+        text.AppendLine("| | Processor, one core | .NET compiling, once | Whole PC | Limit | Pictures/s | KB/s to the deck | Garbage, MB/min | Memory, MB | Press to picture |");
+        text.AppendLine("|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
         foreach (var r in results)
             text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"| **{r.Scenario.Name}**: {r.Scenario.What} | {r.Cpu:0.0} % | {r.Cpu / Environment.ProcessorCount:0.0} % | {r.Scenario.MaxCpu:0} % | {r.PicturesPerSecond:0.0} | {r.KilobytesPerSecond:0} | {r.AllocatedPerMinute:0} | {r.Memory:0} | {(r.Reaction is { } ms ? $"{ms:0} ms" : "")} |"));
+                $"| **{r.Scenario.Name}**: {r.Scenario.What} | {r.Cpu:0.0} % | {r.Compiling:0.0} % | {r.Cpu / Environment.ProcessorCount:0.0} % | {r.Scenario.MaxCpu:0} % | {r.PicturesPerSecond:0.0} | {r.KilobytesPerSecond:0} | {r.AllocatedPerMinute:0} | {r.Memory:0} | {(r.Reaction is { } ms ? $"{ms:0} ms" : "")} |"));
         text.AppendLine();
         text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"- First key lit {start:0} ms after the start (limit {MaxStart:0})."));
         text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"- {pages} page changes: memory from {early:0.0} to {late:0.0} MB (may grow {MaxGrowth:0}, limit {MaxMemory:0} in all), handles {handles:+0;-0;0}. {GC.GetTotalMemory(false) / 1048576.0:0.0} MB of it is .NET's."));
@@ -243,14 +246,14 @@ internal static class LoadTest
         return me.HandleCount;
     }
 
-    private sealed record Reading(TimeSpan Clock, TimeSpan Cpu, long Pictures, long Bytes, long Allocated, double Memory)
+    private sealed record Reading(TimeSpan Clock, TimeSpan Cpu, TimeSpan Compiling, long Pictures, long Bytes, long Allocated, double Memory)
     {
         private static readonly Stopwatch Watch = Stopwatch.StartNew();
 
         public static Reading Take(Bench bench)
         {
             using var me = Process.GetCurrentProcess();
-            return new(Watch.Elapsed, me.TotalProcessorTime, bench.Stream.Pictures, bench.Stream.Bytes, GC.GetTotalAllocatedBytes(), LoadTest.Memory());
+            return new(Watch.Elapsed, me.TotalProcessorTime, System.Runtime.JitInfo.GetCompilationTime(), bench.Stream.Pictures, bench.Stream.Bytes, GC.GetTotalAllocatedBytes(), LoadTest.Memory());
         }
     }
 
