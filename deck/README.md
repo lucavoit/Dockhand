@@ -119,8 +119,8 @@ a newer one, and test builds are numbered `0.2.<run>`.
 ## Linux
 
 The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
-so do menus, the ring at the pointer, the on-screen deck and pages that follow the program in front (see below for which desktops).
-What still needs Windows is switched off there: media and volume keys, now playing, key presses sent to other windows, system stats and the
+so do volume and mute, menus, the ring at the pointer, the on-screen deck and pages that follow the program in front (see below for which desktops).
+What still needs Windows is switched off there: media keys, now playing, key presses sent to other windows, system stats and the
 Credential Manager (secrets come from environment variables). The editor is the same Avalonia app
 (`Dockhand edit`). It has not been run on a real Linux desktop with a deck yet, so expect rough edges.
 
@@ -151,7 +151,7 @@ another program comes to the front, not with a click elsewhere. Linux gives F13 
 other names, so a pad that sends them on their own may do nothing on KDE; let it send shortcuts such as
 Ctrl+Alt+Shift+F12 there.
 
-The Flatpak is allowed all devices (for hidraw), the network and the screen, may talk to KDE's window manager and
+The Flatpak is allowed all devices (for hidraw), the network, the screen and sound, may talk to KDE's window manager and
 shortcuts, and may create the autostart entry. Building the
 Flatpak needs `flatpak` and `flatpak-builder` and the freedesktop 26.08 runtime and SDK; see InstallKit's `docs/linux.md`.
 
@@ -880,6 +880,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Menus, ring and on-screen deck on Linux are X11 windows** (`X11Screen`, `X11Picture`) | Wayland lets no program put a window at the pointer or in a corner, but every Wayland desktop runs Xwayland, where that works. It is the same idea as the Win32 windows: drawn by the deck itself, no focus, no UI framework, about 300 lines. The libraries are there on every desktop and in Flatpak's runtime. | The layer-shell protocol (not on GNOME, needs a Wayland library); Avalonia windows (keep the framework in memory). |
 | **KDE is asked for shortcuts, the pointer and the program in front** (`LinuxShortcuts`, `LinuxFront`) | Wayland tells a program none of these. KDE's shortcut service reports press and release, and its window manager runs a script of a few lines that says which window came to the front. The arrow keys, Enter and Esc are taken only while a menu is open. | The portal for shortcuts (a dialog for every change, and the user picks the keys, not Dockhand); reading `/dev/input` (sees everything typed). |
 | **An invisible window follows the mouse while a menu is open** (`LinuxPointer`) | Only a program's own windows hear about the mouse on Wayland. It covers the screen just as long as the menu is there, so clicks choose instead of reaching the program below, as on Windows. | Choosing with the deck and keyboard only. |
+| **Volume and mute on Linux through libpulse** (`LinuxAudio`) | It works with PipeWire and PulseAudio, and one open connection hears about every change, so the mute key follows other programs without asking them again and again. KDE shows its own volume bar when it is there. | Starting `wpctl` or `pactl` for every click of the knob (not in Flatpak's runtime for sure, and slow); sending volume keys (needs the permission to type). |
 
 ## Brand
 
