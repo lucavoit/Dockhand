@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text.Json;
+using Dockhand.Core;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Remote;
 using Dockhand.Core.Runtime;
@@ -181,6 +182,8 @@ public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dock
             case "reconnect":
                 runtime.ReconnectDeck();
                 return "Reconnected\n";
+            case "version": // a newer version asks before it takes over (Takeover)
+                return AppVersion.Text + "\n";
             case "quit":
                 lifetime.StopApplication();
                 return "Stopping\n";
@@ -190,7 +193,7 @@ public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dock
                 profiles.Reload();
                 return "Profile reloaded\n";
             default:
-                return "Commands: status | page <name> | next | prev | brightness <0-100> | sleep | screensaver | wake | reconnect | reload | connect [list|revoke <app>] | quit\n";
+                return "Commands: status | page <name> | next | prev | brightness <0-100> | sleep | screensaver | wake | reconnect | reload | connect [list|revoke <app>] | version | quit\n";
         }
     }
 
@@ -214,6 +217,18 @@ public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dock
 
     public static async Task<int> SendAsync(string command)
     {
+        if (await AskAsync(command) is not { } answer)
+        {
+            Console.Error.WriteLine("Dockhand is not running.");
+            return 1;
+        }
+        Console.Write(answer);
+        return 0;
+    }
+
+    /// <summary>What the running Dockhand answers. Null if none runs.</summary>
+    internal static async Task<string?> AskAsync(string command)
+    {
         NamedPipeClientStream connected;
         try
         {
@@ -221,14 +236,12 @@ public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dock
         }
         catch (TimeoutException)
         {
-            Console.Error.WriteLine("Dockhand is not running.");
-            return 1;
+            return null;
         }
         await using var pipe = connected;
         using var reader = new StreamReader(pipe);
         await using var writer = new StreamWriter(pipe) { AutoFlush = true };
         await writer.WriteLineAsync(command);
-        Console.Write(await reader.ReadToEndAsync());
-        return 0;
+        return await reader.ReadToEndAsync();
     }
 }
