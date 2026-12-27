@@ -104,6 +104,10 @@ public sealed class Profile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, JsonElement>? Shared { get; set; }
 
+    /// <summary>The integrations that are turned off, by id (see <see cref="Integrations"/>). What is set up with them stays.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Off { get; set; }
+
     public Dictionary<string, Page> Pages { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Menus by name. A slot opens one with its <see cref="Slot.Menu"/>.</summary>
@@ -306,6 +310,9 @@ public sealed class Slot
     /// <summary>In a menu: the entry does nothing itself and opens these. A fan in a fan is ignored: there is one level.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<Slot>? Fan { get; set; }
+
+    /// <summary>A copy to change; what it holds is shared.</summary>
+    internal Slot Copy() => (Slot)MemberwiseClone();
 
     /// <summary>The double and the long press, if set.</summary>
     [JsonIgnore]

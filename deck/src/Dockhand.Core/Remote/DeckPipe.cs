@@ -16,13 +16,16 @@ public static class DeckPipe
     public static NamedPipeServerStream CreateServer(string name) =>
         OperatingSystem.IsWindows()
             ? CreateWindowsServer(name)
-            : new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+            : new NamedPipeServerStream(OnUnix(name), PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
                 PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+    /// <summary>A pipe is a file there. .NET would put it in /tmp, which two starts of a Flatpak don't share.</summary>
+    private static string OnUnix(string name) => Linux.LinuxRuntimeFolder.Path is { } folder ? Path.Combine(folder, name) : name;
 
     /// <summary>Connects, and refuses a pipe that another account created under our name.</summary>
     public static async Task<NamedPipeClientStream> ConnectAsync(string name, int timeoutMs, CancellationToken ct = default)
     {
-        var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut,
+        var pipe = new NamedPipeClientStream(".", OperatingSystem.IsWindows() ? name : OnUnix(name), PipeDirection.InOut,
             OperatingSystem.IsWindows() ? PipeOptions.Asynchronous : PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try
         {

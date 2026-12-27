@@ -424,7 +424,7 @@ public static class GroupPainter
     public static GroupIndicator? IndicatorOf(Slot? slot, KeyGroup group, ActionRegistry registry)
     {
         var mode = slot?.Indicator ?? group.Indicator;
-        if (slot is null || mode == GroupLayouts.Off || (slot.Action.Length == 0 && slot.Menu is null))
+        if (slot is null || mode == GroupLayouts.Off || (slot.Action.Length == 0 && slot.Menu is null) || registry.Integrations.IsActionOff(slot.Action))
             return null;
         var registration = slot.Action.Length > 0 ? registry.Get(slot.Action) : null;
         var text = slot.Title is { Length: > 0 } title ? title : slot.Action.Length == 0 ? slot.Menu ?? "" : registration?.DisplayName ?? slot.Action;

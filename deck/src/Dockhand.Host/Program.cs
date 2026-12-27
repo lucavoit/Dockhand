@@ -9,6 +9,7 @@ using Dockhand.Core.Rendering;
 using Dockhand.Core.Security;
 using Dockhand.Device;
 using Dockhand.Host;
+using Dockhand.Host.Linux;
 using HidSharp;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -49,6 +50,7 @@ try
         "stats" => Stats(paths),
         "detect" => Detect(),
         "test" => await TestPatternAsync(),
+        "udev" when OperatingSystem.IsLinux() => PrintUdevRule(),
         "loadtest" => await LoadTest.RunAsync(options.Rest),
         "ctl" => await ControlPipe.SendAsync(string.Join(' ', options.Rest)),
         "secret" => Secret(options.Rest),
@@ -56,6 +58,8 @@ try
         "toggl" when options.Rest is ["projects"] => await TogglProjectsAsync(paths),
         "autostart" when OperatingSystem.IsWindows() && options.Rest is ["enable", ..] => Autostart.Enable(options.Rest.Contains("--all-users")),
         "autostart" when OperatingSystem.IsWindows() && options.Rest is ["disable", ..] => Autostart.Disable(),
+        "autostart" when OperatingSystem.IsLinux() && options.Rest is ["enable", ..] => LinuxAutostart.Enable(),
+        "autostart" when OperatingSystem.IsLinux() && options.Rest is ["disable", ..] => LinuxAutostart.Disable(),
         _ => Usage(),
     };
 }
@@ -67,19 +71,12 @@ catch (Exception ex) when (options.Verb is not (null or "run"))
 
 static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
 {
-    Mutex? mutex = null;
-    var first = false;
-    try
+    using var single = SingleInstance.TryTake();
+    if (single is null)
     {
-        mutex = new Mutex(initiallyOwned: true, @"Local\Dockhand", out first);
-    }
-    catch (UnauthorizedAccessException)
-    {
-        // Held by an instance running as administrator.
-    }
-    using var single = mutex;
-    if (!first)
-    {
+        // The application menu starts Dockhand itself, so there a second start means "show me something".
+        if (OperatingSystem.IsLinux() && !noTray && defaultPaths && HasDesktop())
+            return Edit(paths);
         Console.Error.WriteLine("Dockhand is already running.");
         return 0;
     }
@@ -115,8 +112,17 @@ static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
         builder.Services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Host.Tray.DeckOverlay>();
     }
 
+    if (OperatingSystem.IsLinux())
+        builder.Services.AddLinuxScreen();
+
     if (OperatingSystem.IsWindows() && !noTray)
         builder.Services.AddHostedService<Dockhand.Host.Tray.TrayIcon>();
+    if (OperatingSystem.IsLinux())
+    {
+        builder.Services.AddHostedService<Dockhand.Host.Linux.LinuxSession>();
+        if (!noTray)
+            builder.Services.AddHostedService<Dockhand.Host.Linux.LinuxTrayIcon>();
+    }
 
     using var host = builder.Build();
     // The very first start opens the editor by itself, with the getting-started wizard.
@@ -125,10 +131,14 @@ static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
         {
             if (OperatingSystem.IsWindows())
                 Dockhand.Host.Tray.TrayIcon.OpenEditor();
+            else if (OperatingSystem.IsLinux() && HasDesktop())
+                Dockhand.Host.Linux.TrayMenu.OpenEditor();
         });
     host.Run();
     return 0;
 }
+
+static bool HasDesktop() => Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 } || Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 };
 
 /// <summary>The editor runs in its own process on an STA thread (Windows UI requirement); the deck keeps running.</summary>
 static int Edit(DeckPaths paths)
@@ -194,8 +204,43 @@ static int Stats(DeckPaths paths)
     return 0;
 }
 
+/// <summary>For "Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules".</summary>
+static int PrintUdevRule()
+{
+    Console.Write(LinuxAccess.Rules);
+    return 0;
+}
+
+static IHidDeviceSource DeckSource() => OperatingSystem.IsLinux() ? new HidrawDeviceSource() : new HidSharpDeviceSource();
+
+[System.Runtime.Versioning.SupportedOSPlatform("linux")]
+static int DetectOnLinux()
+{
+    using var source = new HidrawDeviceSource();
+    var found = source.List().Where(d => d.Vendor == 0x0300).ToList();
+    foreach (var d in found)
+        Console.WriteLine($"{d.Vendor:X4}:{d.Product:X4}  {d.Name}  ->  {DeviceModels.Find(d.Vendor, d.Product)?.ToString() ?? "unknown model, please report"}  {d.Path}{(d.IsDeck ? "" : "  (not the deck's own interface)")}");
+    if (found.Count == 0)
+        Console.WriteLine("No Ajazz/Mirabox deck found. Is it plugged in?");
+    foreach (var c in source.Enumerate())
+    {
+        try
+        {
+            source.Open(c).Dispose();
+            Console.WriteLine($"Usable: {c.Model} serial={c.SerialNumber ?? "-"}");
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine($"Not usable: {ex.Message}");
+        }
+    }
+    return found.Count > 0 ? 0 : 1;
+}
+
 static int Detect()
 {
+    if (OperatingSystem.IsLinux())
+        return DetectOnLinux();
     var devices = DeviceList.Local.GetHidDevices().ToList();
     var found = false;
     foreach (var group in devices.GroupBy(d => (d.VendorID, d.ProductID)))
@@ -211,7 +256,7 @@ static int Detect()
     }
     if (!found)
         Console.WriteLine("No Ajazz/Mirabox deck found. Is it plugged in (and the Stream Dock software closed)?");
-    var source = new HidSharpDeviceSource();
+    using var source = new HidSharpDeviceSource();
     foreach (var c in source.Enumerate())
         Console.WriteLine($"Usable: {c.Model} serial={c.SerialNumber ?? "-"}");
     return found ? 0 : 1;
@@ -219,7 +264,8 @@ static int Detect()
 
 static async Task<int> TestPatternAsync()
 {
-    using var source = new HidSharpDeviceSource();
+    var source = DeckSource();
+    using var _ = source as IDisposable;
     var candidate = source.Enumerate().FirstOrDefault();
     if (candidate is null)
     {
@@ -303,7 +349,7 @@ static async Task<int> CopilotLoginAsync(DeckPaths paths, bool ownWindow)
     {
         using var provider = CliServices(paths);
         await provider.GetRequiredService<CopilotQuotaClient>().LoginAsync(Console.WriteLine, CancellationToken.None, OpenBrowser);
-        Console.WriteLine("Signed in. Token saved to Windows Credential Manager as Dockhand:copilot.");
+        Console.WriteLine($"Signed in. Token saved to {SecretStore.Place} as Dockhand:copilot.");
         return 0;
     }
 }
@@ -369,6 +415,7 @@ static int Usage()
         Dockhand stats                    how often each key was pressed, and keys never used
         Dockhand detect                   list connected decks and their USB ids
         Dockhand test                     light every key and print input (hardware check)
+        Dockhand udev                     Linux: print the rule that lets you use the deck without root
         Dockhand loadtest [report.md]     what Dockhand costs this PC, measured without touching the deck
         Dockhand ctl <command>            status | page <name> | next | prev | brightness <n> | sleep | wake | reload | quit
         Dockhand secret set|delete <name> store a token in Windows Credential Manager

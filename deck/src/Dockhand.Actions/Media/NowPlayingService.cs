@@ -32,21 +32,27 @@ public sealed record MediaTrack(string App, string Title, string Artist, bool Pl
     public float? Progress => Length > TimeSpan.Zero ? (float)(PositionNow / Length) : null;
 }
 
-/// <summary>Where the tracks come from: Windows, or a stand-in in tests.</summary>
+/// <summary>What the keyboard's media keys do. The names are those of the calls on Linux.</summary>
+public enum MediaCommand { PlayPause, Next, Previous, Stop }
+
+/// <summary>Where the tracks come from: Windows, D-Bus on Linux, or a stand-in in tests.</summary>
 public interface IMediaSource : IDisposable
 {
     /// <summary>Raised on any thread when something changed and <see cref="ReadAsync"/> is worth calling.</summary>
     event Action? Changed;
 
-    /// <summary>All apps with something loaded, the one Windows considers current first.</summary>
+    /// <summary>All apps with something loaded, the one the system considers current first.</summary>
     Task<IReadOnlyList<MediaTrack>> ReadAsync(CancellationToken ct);
 
     /// <summary>Asks an app for the next or previous song. False if it can't be asked this way.</summary>
     Task<bool> SkipAsync(string app, bool next) => Task.FromResult(false);
+
+    /// <summary>The same for all media keys, where the system has no keys to press for it.</summary>
+    Task<bool> CommandAsync(string app, MediaCommand command) => Task.FromResult(false);
 }
 
 /// <summary>
-/// Knows what is playing, from the same Windows interface as the media flyout: Spotify, browsers,
+/// Knows what is playing, from the same Windows interface as the media flyout, or MPRIS on Linux: Spotify, browsers,
 /// VLC and others report there, so no account or API key is needed.
 /// Starts with the first now playing key, so nothing is loaded on decks without one.
 /// </summary>
@@ -58,12 +64,12 @@ public sealed class NowPlayingService : DeckService
     private int _pending;
 
     [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
-    public NowPlayingService() : this(Windows) { }
+    public NowPlayingService() : this(System) { }
 
     public NowPlayingService(Func<IMediaSource?> connect) => _connect = connect;
 
-    private static IMediaSource? Windows() =>
-        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) ? new WindowsMediaSource() : null;
+    private static IMediaSource? System() =>
+        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) ? new WindowsMediaSource() : OperatingSystem.IsLinux() ? new LinuxMediaSource() : null;
 
     public override bool StartOnFirstUse => true;
 
@@ -94,6 +100,36 @@ public sealed class NowPlayingService : DeckService
         catch (Exception ex)
         {
             Log.LogInformation("{App} can't skip: {Message}", track.App, ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Presses a media key. On Windows that is the real key, so it also starts a player that is not running a song yet;
+    /// on Linux the player that <see cref="Find"/> shows is asked. False if there is none.
+    /// </summary>
+    public async Task<bool> PressAsync(MediaCommand command)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Desktop.WindowsInput.Tap(command switch
+            {
+                MediaCommand.Next => Desktop.WindowsInput.MediaNext,
+                MediaCommand.Previous => Desktop.WindowsInput.MediaPrevious,
+                MediaCommand.Stop => Desktop.WindowsInput.MediaStop,
+                _ => Desktop.WindowsInput.MediaPlayPause,
+            });
+            return true;
+        }
+        if (_source is not { } source || Find(null) is not { } track)
+            return false;
+        try
+        {
+            return await source.CommandAsync(track.App, command);
+        }
+        catch (Exception ex)
+        {
+            Log.LogInformation("{App} can't do that: {Message}", track.App, ex.Message);
             return false;
         }
     }

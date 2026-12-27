@@ -1,0 +1,3 @@
+# Lets the person at the PC use an Ajazz AKP03 family stream controller without root.
+# "Dockhand udev" prints this file. It belongs in /etc/udev/rules.d/, see the Linux section of the README.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0300", TAG+="uaccess"

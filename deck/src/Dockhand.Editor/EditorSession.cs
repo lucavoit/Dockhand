@@ -571,6 +571,20 @@ public sealed partial class EditorSession : IDisposable
     public static IReadOnlyList<string> OpenPrograms()
     {
         var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (OperatingSystem.IsLinux())
+        {
+            // Programs can't see each other's windows there; the running deck notes what was in front.
+            try
+            {
+                if (Dockhand.Core.Linux.LinuxRuntimeFolder.ProgramsFile is { } file && File.Exists(file))
+                    names.UnionWith(File.ReadLines(file));
+            }
+            catch (IOException)
+            {
+                // Being written right now.
+            }
+            return [.. names];
+        }
         foreach (var process in System.Diagnostics.Process.GetProcesses())
         {
             using (process)

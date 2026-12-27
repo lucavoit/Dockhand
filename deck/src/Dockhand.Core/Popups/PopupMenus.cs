@@ -230,6 +230,11 @@ public sealed class PopupMenus : IDisposable
                 opens is null ? "there is no menu with that name" : kind is null ? $"unknown kind '{opens.Show}'" : "menus can't be shown here");
             return false;
         }
+        if (_provider.GetService<Integrations>()?.IsMenuOff(opens) == true)
+        {
+            _log.LogInformation("Menu '{Menu}' stays closed, its integration is turned off", name);
+            return false;
+        }
         _log.LogInformation("{Control} opens menu '{Menu}', turned with {Knob}", opener == DeckRuntime.NoControl ? "The PC" : opener, name, Control.Knob(opens.Knob));
         Open(opener, kind, name, opens, style, steered, held);
         return true;

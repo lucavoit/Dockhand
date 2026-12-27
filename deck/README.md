@@ -56,6 +56,8 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
 - **No deck plugged in? Use it on screen.** `Ctrl+Alt+D` (changeable), or a left click on the tray
   icon while no deck is plugged in, opens a small window in the bottom right corner with the same keys, buttons and knobs; a
   click presses them. Press the shortcut again or Esc to close it.
+- **Integrations you can turn off.** Toggl, ShareNot, songs, weather, trains and buses, water and AI usage each have a
+  switch, and so does every connected app (see [Turning integrations off](#turning-integrations-off)).
 - **Phone remote.** Turn on *Phone remote* in the editor's settings and open the link it shows on your phone
   (same Wi-Fi): the deck's pages and keys in the browser, no app to install. Off by default.
 - **Backups and moving to another PC.** *Export…* writes a `.dockhand` file with the profile and
@@ -63,7 +65,7 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
   change is saved there too, keeping the last 30.
 - **Which keys do you use?** Every press is counted; the editor shows the count per key and lists
   the keys that were never pressed.
-- **Only your code runs.** Tokens live in Windows Credential Manager, every HTTP client has a host
+- **Only your code runs.** Tokens live in Windows Credential Manager or the Linux desktop's password store, every HTTP client has a host
   allowlist, and the deck is controlled through a named pipe that only your user can open. The
   phone remote is the only network port, and only while you turn it on.
 
@@ -91,22 +93,79 @@ dotnet test --solution Dockhand.slnx
 dotnet run --project src/Dockhand.Host            # quit the Stream Dock software first
 ```
 
-Installer (Windows only, WiX is fetched as a local dotnet tool):
+Installers (WiX and PupNet are fetched as local dotnet tools, so run `dotnet tool restore` first). One definition
+in `installer/Dockhand.Installer/Program.cs` builds everything with InstallKit 2.0; the project file picks what
+the machine you build on can make:
 
 ```powershell
 dotnet tool restore
 dotnet build installer/Dockhand.Installer -c Release -p:Version=0.1.0 -p:InstallKitBuildOnBuild=true
-# -> installer/Dockhand.Installer/bin/installer/Release/Dockhand.msi
+# Windows -> installer/Dockhand.Installer/bin/installer/Release/: Dockhand.msi, .deb and .rpm
+# Linux   -> the same folder: AppImage and Flatpak (needs flatpak and flatpak-builder, see below)
+# -p:InstallKitEngine=Nfpm builds the .deb and .rpm on Linux too
 ```
 
 The MSI installs `Dockhand.exe` (self-contained, single file) to Program Files, registers the logon
-task for all users, starts the deck for you, and removes the task on uninstall. 
+task for all users, starts the deck for you, and removes the task on uninstall.
+
 CI (`.github/workflows/ci.yml`) builds and tests on Windows and Linux for every push to main and every
-PR, and attaches the MSI as a build artifact. To publish a release, open Actions > Release > Run workflow,
-keep `main` and enter a version such as `0.2.0` (or push the tag `v0.2.0`): `release.yml` tests,
-builds `Dockhand-0.2.0-x64.msi` and creates the tag and a GitHub release with it. Give each release
+PR, and attaches the installers (MSI, .deb, .rpm, AppImage, Flatpak) as build artifacts. To publish a release,
+open Actions > Release > Run workflow, keep `main` and enter a version such as `0.2.0` (or push the tag
+`v0.2.0`): `release.yml` tests, builds `Dockhand-0.2.0-x64.msi`, the `.deb`, `.rpm`, `.AppImage` and `.flatpak`
+(Windows and Linux jobs) and creates the tag and a GitHub release with all of them. Give each release
 a new middle number, and set the same one in `ci.yml`: Windows won't install an older version over
 a newer one, and test builds are numbered `0.2.<run>`.
+
+## Linux
+
+The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
+so do key presses, typing and mouse events in other windows, volume and mute, now playing, media keys, menus, the ring
+at the pointer, the on-screen deck, pages that follow the program in front (see below for which desktops), PC stats,
+passwords and tokens, and screenshots. The editor is the same Avalonia app (`Dockhand edit`). It has not been run on a
+real Linux desktop with a deck yet, so expect rough edges.
+
+What still needs Windows: ShareNot (GIFs, videos, its menu), PowerShell scripts and allowing new apps in Connect. In the
+Flatpak, keys that start or close a program and the PC stats key's press don't work either, because the sandbox keeps
+Dockhand away from other programs; websites open fine. The AppImage, .deb and .rpm have no such limit.
+
+Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`),
+**AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
+
+1. Let your user open the deck, once. `Dockhand udev` prints the rule, so for the Flatpak that is
+   `flatpak run io.github.lucavoit.Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules && sudo udevadm control --reload && sudo udevadm trigger`,
+   then plug the deck in again. Without it the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
+   The deck lights up by itself once the rule works; there is no need to restart Dockhand.
+2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
+   The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension).
+   Starting Dockhand again from the application menu opens the editor.
+3. Autostart at login: `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
+   (`flatpak run io.github.lucavoit.Dockhand autostart enable` for the Flatpak).
+
+What the desktop decides:
+
+| | KDE (Bazzite) | Other desktops on X11 | Other desktops on Wayland (GNOME) |
+|---|---|---|---|
+| Menus, ring and on-screen deck opened from the deck or the tray | yes | yes | yes, but the ring may open where the pointer was last |
+| Shortcuts for menus, the on-screen deck and extra pads | yes | yes | no |
+| Pages that follow the program in front | yes | yes | no |
+
+Mouse buttons can't open menus on any of them; use a shortcut. Ctrl+Alt+F1 to F12 belong to Linux itself (it switches
+to a text screen), so pick something else; with Shift added they work. The on-screen deck closes when
+another program comes to the front, not with a click elsewhere. The first shortcut, text or mouse key makes the desktop ask
+whether Dockhand may control the keyboard and mouse; allow it and press again. The answer is remembered if the desktop
+offers that. Text is typed with the keys of your layout, so a character that the layout doesn't have is left out (é on a
+German one): check that for passwords. Tokens and passwords
+are kept in the desktop's password store (KWallet, GNOME Keyring); if it is locked, the desktop asks for its password.
+Screenshots are taken by Spectacle on KDE and by the desktop's own tool elsewhere, which also decide where they go.
+GPU load shows up for AMD cards only. Media keys go to the player that the now playing key
+shows, so one that hasn't played anything yet stays silent. In the Flatpak, covers from the web (Spotify) show up, but
+those that a browser keeps in its own folder don't. Linux gives F13 to F24
+other names, so a pad that sends them on their own may do nothing on KDE; let it send shortcuts such as
+Ctrl+Alt+Shift+F12 there.
+
+The Flatpak is allowed all devices (for hidraw), the network, the screen and sound, may talk to KDE's window manager and
+shortcuts, and may create the autostart entry. Building the
+Flatpak needs `flatpak` and `flatpak-builder` and the freedesktop 26.08 runtime and SDK; see InstallKit's `docs/linux.md`.
 
 ## First run on the hardware
 
@@ -603,6 +662,21 @@ app's icon or initials.
   app's state and *Remove app*. Keys of a removed app stay and show "Removed". Each of an app's lists
   is offered as a ready-made menu.
 
+## Turning integrations off
+
+*Settings > Integrations* has a switch for each built-in integration and for each connected app. While one is off:
+
+- its actions, menus and Glance cards aren't offered, and its service doesn't run or connect,
+- menus, Glance and carousel keys leave out what belongs to it, and *Multi action* skips those steps,
+- keys that use it are dimmed and do nothing. If only the double press, long press or display belongs to it, the rest
+  of the key works as usual,
+- screenshots set to ShareNot use Windows instead. GIF and MP4 recordings need ShareNot,
+- water reminders set to *Only while Toggl runs* come without Toggl.
+
+If keys, buttons or knobs use it, a window lists them and asks whether to keep them dimmed or to remove them. Menus and
+Glance cards always keep their entries. Turning it on again brings everything back that wasn't removed, and *Undo* brings
+back the rest. Sign-ins stay saved. In `profile.json` this is the list `off`, e.g. `"off": ["toggl", "app:demo"]`.
+
 ## Connecting other apps
 
 Any program on the PC can add actions to Dockhand: it registers over a small local HTTP interface
@@ -610,7 +684,7 @@ Any program on the PC can add actions to Dockhand: it registers over a small loc
 as events. The actions show up on the editor's shelf (each app has its own group) and their options get
 a form, like built-in actions. Apps can also push live content to their keys (a value, progress
 ring, badge), pair an action with a default picture that the person can still swap separately from the press, and serve lists that show as knob menus on the deck (menu kind *App list*). Each app
-needs your OK once, in a dialog; *Settings > Connected apps* lists the allowed apps and removes them.
+needs your OK once, in a dialog; *Settings > Integrations* lists the allowed apps, turns them off and removes them.
 Full guide, API reference and security notes: [docs/CONNECT.md](docs/CONNECT.md); runnable examples
 (a one-file C# connector with a sample app, Python, PowerShell) in [examples/connect](examples/connect).
 
@@ -692,6 +766,9 @@ The editor builds the settings form from the settings class: `[Description]` add
 setting while it does nothing, and `[Needed("Add an address.")]` says what is missing until it is filled in. `[Advanced]` folds a setting under *More options*.
 Draw on a 144×144 canvas; it is scaled and rotated for the device. `Redraw()` is cheap: a frame is
 only uploaded when its pixels changed.
+
+An action that belongs to something the user may want to turn off as a whole is named in an `AddIntegration` line there,
+with its menus, Glance cards and services.
 
 ## Adding a service
 
@@ -807,7 +884,21 @@ Decisions that shape the code, and why. New ones get added here.
 | **When a carousel turns is decided in one place** (`CarouselTurner`) | Like `PressSorter` it gets the time with every call, so the rules for presses right after a turn are tested without waiting. | A timer per key. |
 | **A group's pictures share the keys' own actions as the default** (`press`) | A clock has nothing to press, so the keys keep working as before. Only pictures that say otherwise change them, and those actions are ready before their picture shows. | One action list per picture, which would have to be filled in for each. |
 | **A knob's release within 20 ms of its press is a bounce** (`KnobFilter`) | Otherwise a bouncing contact would end a long press as it starts. | Taking the first release. |
+| **Turning an integration off changes nothing it is used in** (`Integrations`, `Profile.Off`) | The profile only gets a list of what is off, and the deck and the editor leave it out while drawing, so turning it on is complete. Only *Remove them* edits the keys, as one undo step. | Taking keys and entries out and remembering them elsewhere. |
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
+| **One InstallKit 2.0 definition for MSI, .deb, .rpm, AppImage and Flatpak** | Windows builds the MSI, .deb and .rpm and Linux the AppImage and Flatpak, from the same app description, so the version and name can't drift apart. Bazzite is immutable, so the Flatpak is the one meant for it. The udev rule is a file to copy by hand: InstallKit doesn't write to `/etc` yet. | Own packaging scripts per format; Linux builds from source. |
+| **Own hidraw code on Linux** (`HidrawDeviceSource`), HidSharp stays on Windows | HidSharp waits for udev's messages to notice a deck being plugged in, and those don't reach a Flatpak. The kernel's files do, and they tell a deck without permission apart from no deck. It is about 200 lines. | HidSharp everywhere (no reconnect in the Flatpak); a second HID library. |
+| **Tray icon on Linux over D-Bus** (StatusNotifierItem and dbusmenu, `LinuxTrayIcon`) | As on Windows, the desktop draws icon and menu, and the running deck loads no UI framework. `Tmds.DBus.Protocol` is the library Avalonia already ships for the editor, so there is nothing new to trust. The same connection tells Dockhand about the lock screen and waking up. | Avalonia's tray icon (keeps the whole framework in memory); GTK or Qt. |
+| **Lock file and control pipe in `XDG_RUNTIME_DIR` on Linux** | Every start of a Flatpak has a `/tmp` of its own, where .NET would put both: a second start would not see the first, and the editor could not talk to the deck. | `/tmp`, as .NET does. |
+| **Menus, ring and on-screen deck on Linux are X11 windows** (`X11Screen`, `X11Picture`) | Wayland lets no program put a window at the pointer or in a corner, but every Wayland desktop runs Xwayland, where that works. It is the same idea as the Win32 windows: drawn by the deck itself, no focus, no UI framework, about 300 lines. The libraries are there on every desktop and in Flatpak's runtime. | The layer-shell protocol (not on GNOME, needs a Wayland library); Avalonia windows (keep the framework in memory). |
+| **KDE is asked for shortcuts, the pointer and the program in front** (`LinuxShortcuts`, `LinuxFront`) | Wayland tells a program none of these. KDE's shortcut service reports press and release, and its window manager runs a script of a few lines that says which window came to the front. The arrow keys, Enter and Esc are taken only while a menu is open. | The portal for shortcuts (a dialog for every change, and the user picks the keys, not Dockhand); reading `/dev/input` (sees everything typed). |
+| **An invisible window follows the mouse while a menu is open** (`LinuxPointer`) | Only a program's own windows hear about the mouse on Wayland. It covers the screen just as long as the menu is there, so clicks choose instead of reaching the program below, as on Windows. | Choosing with the deck and keyboard only. |
+| **Volume and mute on Linux through libpulse** (`LinuxAudio`) | It works with PipeWire and PulseAudio, and one open connection hears about every change, so the mute key follows other programs without asking them again and again. KDE shows its own volume bar when it is there. | Starting `wpctl` or `pactl` for every click of the knob (not in Flatpak's runtime for sure, and slow); sending volume keys (needs the permission to type). |
+| **What's playing on Linux comes from MPRIS over D-Bus** (`LinuxMediaSource`) | Spotify, browsers, VLC and nearly every other player report there, with changes as events, as on Windows. The media keys ask the same player, so they need no permission to type. Covers are fetched from the address the player names, at most 8 MB. | `playerctl` as a program of its own; pressing the keyboard's media keys. |
+| **Key presses on Linux go through the desktop's RemoteDesktop portal** (`LinuxInput`), and through XTEST on X11 | The desktop asks the user once and can take it back, it works inside a Flatpak, and characters follow the user's layout. While the question is open nothing is queued, so a password can't end up in another window. | `/dev/uinput`: needs a rule that lets every program of the user press keys, and knows only key positions, not the layout. `ydotool`, `wtype`: another program to install; `wtype` doesn't work on KDE. |
+| **Secrets on Linux in the Secret Service** (`LinuxSecretStore`) | KWallet, GNOME Keyring and KeePassXC all offer it on D-Bus, also to a Flatpak. After a "no" to unlocking, keys don't ask again for ten minutes. A variable `AJAZZDECK_SECRET_<NAME>` comes first, for machines without a desktop. | A file with a password of its own; `libsecret` (one more library for a few calls). |
+| **Load and temperature on Linux from `/proc` and `/sys`** (`LinuxStats`) | Plain files that need no rights or tools and work in a Flatpak. | NVIDIA's library (not in the Flatpak's reach, and could not be tried); starting `sensors` or `nvidia-smi` every second. |
+| **Screenshots on Linux by Spectacle, else the portal** (`LinuxScreenshot`) | The user's own tool, with its folder, clipboard and editing. | Pressing its shortcuts (they can be changed); taking the picture in Dockhand (Wayland asks each time). |
 
 ## Brand
 

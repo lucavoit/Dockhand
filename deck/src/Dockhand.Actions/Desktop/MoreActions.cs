@@ -27,6 +27,12 @@ public sealed class CloseAction : LabelledAction<CloseSettings>
     protected override string DefaultLabel => string.IsNullOrWhiteSpace(Settings.Process) ? "Close" : $"Close {ProcessName(Settings.Process)}";
     protected override SKColor DefaultAccent => KeyCanvas.Color("#fb7185");
 
+    /// <summary>SIGTERM: Linux programs save and end on it, as they do when the user signs out.</summary>
+    private const int PleaseEnd = 15;
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "kill")]
+    private static extern int SendSignal(int process, int signal);
+
     public static string ProcessName(string value) =>
         Path.GetFileNameWithoutExtension(value.Trim());
 
@@ -49,7 +55,9 @@ public sealed class CloseAction : LabelledAction<CloseSettings>
             {
                 try
                 {
-                    if (Settings.Force || !process.CloseMainWindow())
+                    if (OperatingSystem.IsLinux() && !Settings.Force)
+                        _ = SendSignal(process.Id, PleaseEnd);
+                    else if (Settings.Force || !process.CloseMainWindow())
                         process.Kill(entireProcessTree: Settings.Force);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
@@ -157,7 +165,7 @@ public sealed class PasswordSettings : LabelSettings
     public bool PressEnter { get; set; }
 }
 
-/// <summary>system.password: types a password from Windows Credential Manager.</summary>
+/// <summary>system.password: types a password from the system's password store.</summary>
 public sealed class PasswordAction(ISecretStore secrets) : LabelledAction<PasswordSettings>
 {
     protected override string DefaultIcon => "key-round";

@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Dockhand.Tests" />
+    <EmbeddedResource Include="..\..\installer\linux\70-dockhand.rules" LogicalName="70-dockhand.rules" />
   </ItemGroup>
 </Project>

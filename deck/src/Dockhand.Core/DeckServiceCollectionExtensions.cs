@@ -30,12 +30,20 @@ public static class DeckServiceCollectionExtensions
         services.TryAddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Core.Popups.NoDeckOverlay>(); // the host replaces it where there is a screen
         services.TryAddSingleton<ConnectHub>();
         services.TryAddSingleton<IExternalActionSource>(sp => sp.GetRequiredService<ConnectHub>());
+        services.TryAddSingleton(sp =>
+        {
+            var profiles = sp.GetRequiredService<ProfileStore>();
+            var integrations = new Integrations(sp.GetServices<Integration>());
+            integrations.Use(profiles.Current.Off);
+            profiles.Changed += p => integrations.Use(p.Off); // before the runtime listens, so it finds the new state
+            return integrations;
+        });
         services.TryAddSingleton<ActionRegistry>();
         services.TryAddSingleton<ISecretStore>(_ => SecretStore.CreateDefault());
         if (deviceSource is not null)
             services.TryAddSingleton(deviceSource);
         else
-            services.TryAddSingleton<IHidDeviceSource, HidSharpDeviceSource>();
+            services.TryAddSingleton<IHidDeviceSource>(_ => OperatingSystem.IsLinux() ? new HidrawDeviceSource() : new HidSharpDeviceSource());
 
         services.TryAddSingleton<DeviceWatcher>();
         services.TryAddSingleton<ServiceSupervisor>();
@@ -63,6 +71,14 @@ public static class DeckServiceCollectionExtensions
         services.AddSingleton(new DeckActionRegistration(id, typeof(TAction), name, group, description, placement, Menu: menu));
         return services;
     }
+
+    /// <summary>
+    /// Makes something that belongs together one thing in <i>Settings &gt; Integrations</i> that can be turned off.
+    /// While it is off, its services (<paramref name="runs"/>) don't run.
+    /// </summary>
+    public static IServiceCollection AddIntegration(this IServiceCollection services, string id, string name, string about, string icon, string color,
+        string[] actions, string[]? menus = null, string[]? cards = null, params Type[] runs) =>
+        services.AddSingleton(new Integration(id, name, about, icon, KeyCanvas.Color(color)) { Actions = actions, Menus = menus ?? [], Cards = cards ?? [], Services = runs });
 
     /// <summary>
     /// Adds a kind of menu under <paramref name="id"/>. <paramref name="options"/> is the

@@ -54,14 +54,14 @@ public sealed class InputsTests
     [InlineData("Ctrl+Alt+Shift+F12", 0x7, 0x7B)]
     [InlineData("Ctrl+1", 0x2, 0x31)]
     public void Pad_shortcuts_parse(string text, int mods, int key) =>
-        Assert.Equal((mods, key), Dockhand.Host.Tray.TrayIcon.ParseHotkey(text, allowBareFunctionKey: true));
+        Assert.Equal(new Dockhand.Host.Hotkey(mods, key), Dockhand.Host.Hotkey.Parse(text, allowBareFunctionKey: true));
 
     [Theory]
     [InlineData("F12")]    // a real key that other apps use
     [InlineData("A")]
     [InlineData("Ctrl+Alt")]
     public void Pad_shortcuts_need_a_modifier_unless_they_are_f13_to_f24(string text) =>
-        Assert.Null(Dockhand.Host.Tray.TrayIcon.ParseHotkey(text, allowBareFunctionKey: true));
+        Assert.Null(Dockhand.Host.Hotkey.Parse(text, allowBareFunctionKey: true));
 #pragma warning restore CA1416
 
     [Theory]

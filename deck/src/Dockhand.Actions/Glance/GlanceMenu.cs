@@ -12,7 +12,7 @@ namespace Dockhand.Actions.Glance;
 /// Cards to read, nothing to choose: all of them together, and with a turn of the knob one after the other
 /// with everything they know. A press only closes it.
 /// </summary>
-public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCardKind> kinds) : PopupMenu
+public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCardKind> kinds, Integrations? integrations = null) : PopupMenu
 {
     public const string All = "all", Single = "single";
 
@@ -38,6 +38,8 @@ public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCard
             {
                 if (entry.Hidden || kinds.FirstOrDefault(k => string.Equals(k.Id, entry.Show, StringComparison.OrdinalIgnoreCase)) is not { } kind)
                     continue; // a kind from a later version
+                if (integrations?.IsCardOff(kind.Id) == true)
+                    continue;
                 var card = (GlanceCard)ActivatorUtilities.CreateInstance(provider, kind.Type);
                 card.Kind = kind;
                 card.Name = string.IsNullOrWhiteSpace(entry.Name) ? kind.Name : entry.Name;

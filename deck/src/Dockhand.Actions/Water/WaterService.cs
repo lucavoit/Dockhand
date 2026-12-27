@@ -62,7 +62,7 @@ public sealed record WaterStatus(int Today, double Goal, Reminder Reminder, Time
 /// What was drunk, in a file on this PC. Drinks are kept one by one for a week and as one number a day after that.
 /// Nothing runs by itself: keys and the card ask.
 /// </summary>
-public sealed class WaterService(DeckPaths? paths = null, ProfileStore? profiles = null, TogglService? toggl = null, TimeProvider? time = null) : DeckService
+public sealed class WaterService(DeckPaths? paths = null, ProfileStore? profiles = null, TogglService? toggl = null, TimeProvider? time = null, Integrations? integrations = null) : DeckService
 {
     /// <summary>So much of a glass has to be missing before it is time for one.</summary>
     private const double Missing = 0.8;
@@ -176,7 +176,7 @@ public sealed class WaterService(DeckPaths? paths = null, ProfileStore? profiles
             return (Reminder.Early, default);
         if (hour >= until)
             return (Reminder.Over, default);
-        if (settings.OnlyWithToggl && toggl?.Running is null)
+        if (settings.OnlyWithToggl && toggl?.Running is null && integrations?.IsOff("toggl") != true)
             return (Reminder.Paused, default);
         // The hour at which so much should be drunk that the next glass is missing.
         var at = from + Math.Min(goal, drunk + settings.GlassMl * Missing) / goal * (until - from);

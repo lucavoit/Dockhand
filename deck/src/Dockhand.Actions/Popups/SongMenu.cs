@@ -33,7 +33,7 @@ public sealed class SongMenu(NowPlayingService playing) : PopupMenu
         LastSkip = Task.Run(async () =>
         {
             if (!await playing.SkipAsync(next) && OperatingSystem.IsWindows())
-                WindowsInput.Tap(next ? WindowsInput.MediaNext : WindowsInput.MediaPrevious);
+                await playing.PressAsync(next ? MediaCommand.Next : MediaCommand.Previous);
         });
     }
 

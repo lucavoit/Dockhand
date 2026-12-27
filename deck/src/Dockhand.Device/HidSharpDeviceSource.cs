@@ -3,7 +3,7 @@ using HidSharp.Reports;
 
 namespace Dockhand.Device;
 
-/// <summary>Real USB access through HidSharp (Windows, Linux hidraw, macOS).</summary>
+/// <summary>Real USB access through HidSharp (Windows, macOS). Linux has <see cref="HidrawDeviceSource"/>.</summary>
 public sealed class HidSharpDeviceSource : IHidDeviceSource, IDisposable
 {
     private const uint VendorUsage = ((uint)DeviceModel.UsagePage << 16) | DeviceModel.Usage;

@@ -263,6 +263,8 @@ internal sealed partial class Inspector
     /// <summary>What becomes of the button's or shortcut's normal job, and how to choose.</summary>
     private static string AboutOpener(string how, RingInput input, bool ring)
     {
+        if (input.IsMouse && OperatingSystem.IsLinux()) // no desktop there lets a program take them from the others
+            return "Mouse buttons can't open menus on Linux. Use a shortcut instead.";
         var choose = how == MenuTrigger.Hold
             ? ring ? " Let go to choose." : " Turn the mouse wheel meanwhile, and let go to choose."
             : ring ? " It stays open until you click or press Esc." : " Choose with the arrow keys and Enter, or the mouse wheel and a click.";

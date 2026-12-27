@@ -61,7 +61,7 @@ public abstract class DeckService
     /// <summary>Release what <see cref="StartAsync"/> acquired. Loops and watchers stop on their own.</summary>
     protected virtual Task StopAsync() => Task.CompletedTask;
 
-    /// <summary>Starts a lazy service (or waits for a normal one) and returns once it is ready.</summary>
+    /// <summary>Starts a lazy service (or waits for a normal one) and returns once it is ready. Cancelled if it stops before that.</summary>
     public Task EnsureStartedAsync() => _requestStart?.Invoke() ?? WhenReady;
 
     protected void Ready()
