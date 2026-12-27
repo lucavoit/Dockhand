@@ -262,8 +262,7 @@ public sealed class MediaKeyAction(Media.NowPlayingService media) : LabelledActi
     {
         await base.OnAppearAsync();
         media.Changed += Redraw;
-        await media.EnsureStartedAsync();
-        Redraw();
+        _ = media.EnsureStartedAsync(); // the key is drawn again when it is ready
     }
 
     public override Task OnDisappearAsync()
