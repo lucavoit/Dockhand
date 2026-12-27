@@ -25,6 +25,8 @@ public sealed partial class DeckRuntime
     /// <summary>Does what a key with this menu entry's action or menu would do.</summary>
     internal async Task RunEntryAsync(Slot entry, string name)
     {
+        if (Integrations.IsPressOff(entry.Action, entry.Menu, _profile))
+            return;
         var (menu, shown) = entry.Menu is { } set ? (set, _profile.FindMenu(set))
             : _registry.Get(entry.Action) is { Menu: { } kind, Placement: not Actions.ActionPlacement.Knob } action ? MenuOfKind(kind, action.DisplayName) : (null, null);
         if (menu is not null)

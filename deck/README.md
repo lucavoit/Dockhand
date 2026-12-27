@@ -56,6 +56,8 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
 - **No deck plugged in? Use it on screen.** `Ctrl+Alt+D` (changeable), or a left click on the tray
   icon while no deck is plugged in, opens a small window in the bottom right corner with the same keys, buttons and knobs; a
   click presses them. Press the shortcut again or Esc to close it.
+- **Integrations you can turn off.** Toggl, ShareNot, songs, weather, trains and buses, water and AI usage each have a
+  switch, and so does every connected app (see [Turning integrations off](#turning-integrations-off)).
 - **Phone remote.** Turn on *Phone remote* in the editor's settings and open the link it shows on your phone
   (same Wi-Fi): the deck's pages and keys in the browser, no app to install. Off by default.
 - **Backups and moving to another PC.** *Export…* writes a `.dockhand` file with the profile and
@@ -603,6 +605,21 @@ app's icon or initials.
   app's state and *Remove app*. Keys of a removed app stay and show "Removed". Each of an app's lists
   is offered as a ready-made menu.
 
+## Turning integrations off
+
+*Settings > Integrations* has a switch for each built-in integration and for each connected app. While one is off:
+
+- its actions, menus and Glance cards aren't offered, and its service doesn't run or connect,
+- menus, Glance and carousel keys leave out what belongs to it, and *Multi action* skips those steps,
+- keys that use it are dimmed and do nothing. If only the double press, long press or display belongs to it, the rest
+  of the key works as usual,
+- screenshots set to ShareNot use Windows instead. GIF and MP4 recordings need ShareNot,
+- water reminders set to *Only while Toggl runs* come without Toggl.
+
+If keys, buttons or knobs use it, a window lists them and asks whether to keep them dimmed or to remove them. Menus and
+Glance cards always keep their entries. Turning it on again brings everything back that wasn't removed, and *Undo* brings
+back the rest. Sign-ins stay saved. In `profile.json` this is the list `off`, e.g. `"off": ["toggl", "app:demo"]`.
+
 ## Connecting other apps
 
 Any program on the PC can add actions to Dockhand: it registers over a small local HTTP interface
@@ -610,7 +627,7 @@ Any program on the PC can add actions to Dockhand: it registers over a small loc
 as events. The actions show up on the editor's shelf (each app has its own group) and their options get
 a form, like built-in actions. Apps can also push live content to their keys (a value, progress
 ring, badge), pair an action with a default picture that the person can still swap separately from the press, and serve lists that show as knob menus on the deck (menu kind *App list*). Each app
-needs your OK once, in a dialog; *Settings > Connected apps* lists the allowed apps and removes them.
+needs your OK once, in a dialog; *Settings > Integrations* lists the allowed apps, turns them off and removes them.
 Full guide, API reference and security notes: [docs/CONNECT.md](docs/CONNECT.md); runnable examples
 (a one-file C# connector with a sample app, Python, PowerShell) in [examples/connect](examples/connect).
 
@@ -692,6 +709,9 @@ The editor builds the settings form from the settings class: `[Description]` add
 setting while it does nothing, and `[Needed("Add an address.")]` says what is missing until it is filled in. `[Advanced]` folds a setting under *More options*.
 Draw on a 144×144 canvas; it is scaled and rotated for the device. `Redraw()` is cheap: a frame is
 only uploaded when its pixels changed.
+
+An action that belongs to something the user may want to turn off as a whole is named in an `AddIntegration` line there,
+with its menus, Glance cards and services.
 
 ## Adding a service
 
@@ -806,6 +826,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **When a carousel turns is decided in one place** (`CarouselTurner`) | Like `PressSorter` it gets the time with every call, so the rules for presses right after a turn are tested without waiting. | A timer per key. |
 | **A group's pictures share the keys' own actions as the default** (`press`) | A clock has nothing to press, so the keys keep working as before. Only pictures that say otherwise change them, and those actions are ready before their picture shows. | One action list per picture, which would have to be filled in for each. |
 | **A knob's release within 20 ms of its press is a bounce** (`KnobFilter`) | Otherwise a bouncing contact would end a long press as it starts. | Taking the first release. |
+| **Turning an integration off changes nothing it is used in** (`Integrations`, `Profile.Off`) | The profile only gets a list of what is off, and the deck and the editor leave it out while drawing, so turning it on is complete. Only *Remove them* edits the keys, as one undo step. | Taking keys and entries out and remembering them elsewhere. |
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
 
 ## Brand

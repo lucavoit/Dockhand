@@ -440,7 +440,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             SyncGroupTurns(page, definition, model?.DisplayKeys ?? KeysWithoutModel, afresh: switching || !onlyChanged);
             foreach (var control in ControlsOf(model))
             {
-                var slot = definition.Get(control);
+                var slot = Integrations.Trim(definition.Get(control), _profile);
                 var group = TurnOf(control);
                 var fingerprint = FingerprintOf(slot) + group?.KeysKey;
                 if (fingerprint.Length == 0)
@@ -488,8 +488,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         List<Binding> removed = [], added = [];
         lock (_gate)
         {
-            var wanted = _profile.PadSlots().Where(p => p.Slot.Action.Length > 0 || p.Slot.Menu is not null || p.Slot.Extras.Any())
-                .ToDictionary(p => Control.Key(p.Index), p => p.Slot);
+            var wanted = _profile.PadSlots().Select(p => (p.Index, Slot: Integrations.Trim(p.Slot, _profile)))
+                .Where(p => p.Slot is { } slot && (slot.Action.Length > 0 || slot.Menu is not null || slot.Extras.Any()))
+                .ToDictionary(p => Control.Key(p.Index), p => p.Slot!);
             foreach (var control in _bindings.Keys.Where(c => c.Index >= InputBinding.PadBase).ToList())
             {
                 if (wanted.TryGetValue(control, out var slot) && _bindings[control].Fingerprint == FingerprintOf(slot))
@@ -526,7 +527,10 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private string? FingerprintOf(Slot? slot) => slot is null ? null
         : slot.Fingerprint + (_registry.DisplayOf(slot) is { } shown ? $"\u0001shows {shown.Fingerprint}" : "") + (slot.Action.Length == 0 && _profile.FindMenu(slot.Menu) is { } menu ? $"\u0001{menu.Show}|{menu.Icon}|{menu.Color}" : "")
         + (PressMarks.Shows(slot, _profile.Presses) ? "\u0001marks" : "") + PageLookOf(slot.Action, slot.Settings) + PageLookOf(slot.Display?.Action, slot.Display?.Settings)
-        + (KeyCarousel.Of(slot) is { } carousel ? string.Concat(carousel.SlotsOn(slot).Select(i => "\u0001entry " + FingerprintOf(i))) : "");
+        + (KeyCarousel.Of(slot) is { } carousel ? string.Concat(carousel.SlotsOn(slot).Select(i => "\u0001entry " + FingerprintOf(i))) : "")
+        + (Integrations.IsPressOff(slot.Action, slot.Menu, _profile) ? "\u0001press off" : "") + (Integrations.IsActionOff(_registry.DisplayOf(slot)?.Action) ? "\u0001picture off" : "");
+
+    private Integrations Integrations => _registry.Integrations;
 
     /// <summary>A "Go to page" key takes on the page's icon and color, so it changes with them.</summary>
     private string PageLookOf(string? action, JsonElement? settings) =>
@@ -540,8 +544,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         {
             var menu = _profile.FindMenu(name);
             var kind = _popups?.Kind(menu?.Show);
-            var state = kind?.KeyState is { } type ? (IMenuKeyState)ActivatorUtilities.CreateInstance(_provider, type) : null;
-            binding = new Binding(this, control, slot, new MenuKeyAction(name, menu, kind, state) { Title = slot.Title }, [], _log) { Fingerprint = FingerprintOf(slot) };
+            var off = Integrations.IsMenuOff(menu);
+            var state = off ? null : kind?.KeyState is { } type ? (IMenuKeyState)ActivatorUtilities.CreateInstance(_provider, type) : null;
+            binding = new Binding(this, control, slot, off ? new OffAction(new MenuKeyAction(name, menu, kind) { Title = slot.Title }.RenderPlaceholder) : new MenuKeyAction(name, menu, kind, state) { Title = slot.Title }, [], _log) { Fingerprint = FingerprintOf(slot) };
         }
         else if (slot.Action.Length == 0 && (_registry.DisplayOf(slot) is not null || slot.Extras.Any()))
             binding = new Binding(this, control, slot, new DisplayOnlyAction(), [], _log) { Fingerprint = FingerprintOf(slot) };
@@ -562,6 +567,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private (DeckAction Action, Type? Type, DeckService[] Services) MakeAction(Control control, string id, JsonElement? settings, string? title)
     {
         var type = _registry.Find(id);
+        if (type is not null && Integrations.IsActionOff(id))
+            return (new OffAction(ActionFaces.Of(id, title, settings, _registry, _provider).Face, Integrations.BuiltInOf(id)), type, []);
         DeckAction action;
         try
         {
@@ -651,7 +658,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             binding = AimGroup(input.Control, binding, input.Kind, releases);
         if (binding is not null && input.Kind != InputKind.Turn)
             binding = Aim(binding, input.Kind, releases);
-        if (input.Kind == InputKind.Down && input.Control.HasDisplay && binding is not null && Motion.Press != MotionSettings.None)
+        if (input.Kind == InputKind.Down && input.Control.HasDisplay && binding is { Action: not OffAction } && Motion.Press != MotionSettings.None)
             _animator.Press(input.Control.Index, Motion.Press);
         if (input.Kind != InputKind.Turn && SortPress(input, binding, releases))
             return;
@@ -766,6 +773,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         var control = binding.Control;
         var style = KeyStyle.Merge(DeckStyle, binding.Slot.Style);
         _log.LogInformation("{How} on {Control}: {What}", how, control, press is null ? binding.Action.OwnExtraPress : press.Menu ?? press.Action);
+        if (press is not null && Integrations.IsPressOff(press.Action, press.Menu, _profile))
+            return;
         Stats.Count(CurrentPage, control, binding.CountedAs);
         if (press is null)
         {
@@ -836,13 +845,17 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     {
         var wasOpen = _popups?.IsOpen == true;
         var (menuName, menu, onTurn) = MenuFor(input, binding?.Slot);
+        var off = Integrations.IsMenuOff(menu);
+        if (off)
+            (menuName, menu, onTurn) = (null, null, false); // an open menu still gets the input
         if (_popups?.Handle(input, menuName, menu, KeyStyle.Merge(DeckStyle, binding?.Slot.Style), onTurn) == true)
         {
             if (!wasOpen && input.Kind == InputKind.Down && binding is not null)
                 Stats.Count(CurrentPage, input.Control, binding.CountedAs);
             return;
         }
-        if (binding is null)
+        // The menu stands for the press only: a knob's turns still go to its action.
+        if (binding is null or { Action: OffAction } || (off && input.Kind != InputKind.Turn))
             return;
 
         switch (input.Kind)
@@ -890,6 +903,11 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     internal async Task PressAsync(string actionId, JsonElement? settings, Action<bool>? flash, CancellationToken cancellationToken = default)
     {
         var type = _registry.Find(actionId) ?? throw new InvalidOperationException($"Unknown action '{actionId}'");
+        if (Integrations.IsActionOff(actionId))
+        {
+            _log.LogInformation("{Action} is skipped, its integration is turned off", actionId); // the other steps of a multi action still run
+            return;
+        }
         var action = (DeckAction)ActivatorUtilities.CreateInstance(_provider, type);
         action.BindSettings(settings);
         if (action is Connect.ExternalAction external)
@@ -1368,7 +1386,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                 binding.Shown.Render(canvas);
             else
                 binding.Shown.RenderPlaceholder(canvas);
-            if (live && binding.Slot.Menu is not null && binding.Flash is null)
+            if (live && binding.Slot.Menu is not null && binding.Flash is null && binding.Action is not OffAction)
                 MenuKeyAction.DrawSign(canvas);
             DrawPresses();
             if (waits && binding.Flash is null)

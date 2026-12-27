@@ -43,7 +43,13 @@ public sealed class ShareNotClient : IDisposable
     private DateTime _recordedUntil, _checked;
     private bool _ticking;
 
-    public ShareNotClient(DeckPaths paths) => _knownPath = Path.Combine(paths.DataDirectory, "sharenot.path");
+    private readonly Integrations? _integrations;
+
+    public ShareNotClient(DeckPaths paths, Integrations? integrations = null) =>
+        (_knownPath, _integrations) = (Path.Combine(paths.DataDirectory, "sharenot.path"), integrations);
+
+    /// <summary>Turned off in Dockhand: screenshots go to Windows, as without ShareNot.</summary>
+    public bool IsOff => _integrations?.IsOff("sharenot") == true;
 
     // Replaced by tests.
     internal Func<IReadOnlyList<RunningProgram>> Running { get; set; } = RunningPrograms;
@@ -72,6 +78,8 @@ public sealed class ShareNotClient : IDisposable
     /// <summary>The program: the running one, one that ran before, or the installed one. Null = not on this PC.</summary>
     public string? FindProgram()
     {
+        if (IsOff)
+            return null;
         foreach (var program in Running().Where(p => Is(p, Program)))
         {
             if (PathOf(program.Id) is not { } path)
@@ -87,7 +95,7 @@ public sealed class ShareNotClient : IDisposable
     /// <summary>Runs a command, e.g. "RectangleRegion", or "OCR" with a file. Starts ShareNot in the tray if needed.</summary>
     public void Run(string command, string? value = null)
     {
-        var program = FindProgram() ?? throw new InvalidOperationException("ShareNot was not found on this PC");
+        var program = FindProgram() ?? throw new InvalidOperationException(IsOff ? "ShareNot is turned off in Dockhand's settings" : "ShareNot was not found on this PC");
         // "silent" keeps the main window closed on a cold start; a running ShareNot ignores it.
         Launch(program, value is null ? ["-" + command, "-silent"] : ["-" + command, value, "-silent"]);
     }

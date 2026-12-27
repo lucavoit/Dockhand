@@ -85,6 +85,7 @@ internal sealed partial class Inspector
         });
 
         _refreshPreview = null;
+        AddOffNote(_session.OffOf(null, name), "this menu doesn't open");
         if (menu.Show == DeckMenu.Own)
             BuildEntries(name);
         else if (menu.Show == DeckMenu.Keys)
@@ -419,7 +420,7 @@ internal sealed partial class Inspector
         };
         var addMenu = Way("AddMenuEntry", "list", "Another menu");
         var list = new MenuFlyout();
-        foreach (var other in _session.Menus.Where(m => !string.Equals(m, name, StringComparison.OrdinalIgnoreCase)))
+        foreach (var other in _session.OfferedMenus.Where(m => !string.Equals(m, name, StringComparison.OrdinalIgnoreCase)))
         {
             var item = new MenuItem { Header = other };
             item.Click += (_, _) => AddNew(new Slot { Menu = other }, int.MaxValue);
@@ -544,7 +545,10 @@ internal sealed partial class Inspector
     private Avalonia.Controls.Control EntryView(Slot entry, string? accent, double room)
     {
         var (face, kind) = _session.Catalog.FaceOf(entry, accent, _session.Document.Profile);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = entry.Hidden ? 0.45 : 1 };
+        var off = entry.Fan is null ? _session.OffOf(entry.Action, entry.Menu) : null;
+        if (off is not null)
+            kind = $"Left out, {_session.IntegrationName(off)} is off";
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = entry.Hidden || off is not null ? 0.45 : 1 };
         row.Children.Add(new Image { Source = new Bitmap(new MemoryStream(_session.Catalog.EntryIcon(face))), Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = face.Label, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = room });

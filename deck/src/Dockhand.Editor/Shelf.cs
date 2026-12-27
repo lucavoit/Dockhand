@@ -229,7 +229,7 @@ internal sealed class Shelf : UserControl
         _title.IsVisible = filling is not null || extra || carousel;
         _title.Text = carousel ? $"for the carousel on {Inspector.NameOf(_session.Selected).ToLowerInvariant()}" : filling is not null ? _session.EntryAt(filling, new EntryPlace(_session.FillingFan)) is { } fan ? $"Drag into \u201C{_session.Catalog.FaceOf(fan).Face.Label}\u201D in \u201C{filling}\u201D" : $"Drag into \u201C{filling}\u201D" : $"for {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "double" : "long")} press";
 
-        var actions = (filling is null ? _session.Catalog.Registry.All : _session.Catalog.ForMenus).ToList();
+        var actions = (filling is null ? _session.Catalog.Registry.Offered : _session.Catalog.ForMenus).ToList();
         var apps = _session.Catalog.ConnectedApps;
         if (_group.StartsWith("app:", StringComparison.Ordinal) && apps.All(a => "app:" + a.Id != _group))
             _group = ""; // removed meanwhile
@@ -242,7 +242,7 @@ internal sealed class Shelf : UserControl
         bool Fits(DeckActionRegistration a) => fits.Length == 0 || (carousel ? _session.WhyNotInCarousel(control, a.Id) is null : extra ? _session.WhyNotExtra(a.Id) is null : _session.WhyNot(a.Id, control, part) is null && (part != KeyPart.Press || !_session.HasScreen(control) || a.CanPress));
         var key = string.Join('\n',
         [
-            $"{menus}|{filling}|{_group}|{search}|{style}|{_session.Live}|{fits}|{_all}|{(menus ? "" : string.Join(',', _session.Recent))}",
+            $"{menus}|{filling}|{_group}|{search}|{style}|{_session.Live}|{fits}|{_all}|{(menus ? "" : string.Join(',', _session.Recent))}|{string.Join(',', _session.Document.Profile.Off ?? [])}",
             .. actions.Select(a => $"{a.Id}|{a.DisplayName}|{a.Group}|{a.Placement}|{a.External?.Icon}|{a.External?.Display}"),
             .. apps.Select(a => $"{a.Id}|{a.Name}|{a.Icon}|{a.Actions.Count}|{_session.IsAppOnline(a.Id)}|{string.Join(',', a.Lists.Select(l => $"{l.Key}:{l.Value.Count}"))}"),
             .. menus ? _session.Menus.Select(m => $"{m}|{DeckMenu.KeyOf(_session.MenuOf(m)!)}") : [],
@@ -324,7 +324,8 @@ internal sealed class Shelf : UserControl
             foreach (var group in shown.GroupBy(GroupOf))
                 AddSection(group.Key, group.Select(a => ActionTile(a)));
         }
-        if (matching.Count == 0)
+        var off = search.Length == 0 || _session.FillingMenu is not null ? [] : AddOff(_session.Catalog.Registry.All.Where(Matches).Select(a => _session.OffOf(a.Id, null)));
+        if (matching.Count == 0 && off.Count == 0)
             _tiles.Children.Add(new TextBlock { Text = "Nothing matches. Try another word.", Foreground = Ui.Dim, Margin = new Thickness(10, 30) });
 
         var hidden = matching.Count(a => !fits(a));
@@ -342,12 +343,30 @@ internal sealed class Shelf : UserControl
         _tiles.Children.Add(more);
     }
 
+    /// <summary>For a search that finds something of an integration that is off: says so, with a way to turn it on.</summary>
+    private List<string> AddOff(IEnumerable<string?> found)
+    {
+        List<string> ids = [.. found.OfType<string>().Distinct()];
+        foreach (var id in ids)
+        {
+            var name = _session.IntegrationName(id);
+            var on = Ui.Link($"Turn {name} on", "ShelfTurnOn_" + id);
+            on.Click += (_, _) => _session.TurnOn(id);
+            _tiles.Children.Add(new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0), Spacing = 4,
+                Children = { new TextBlock { Text = $"{name} is turned off.", Foreground = Ui.Dim, Margin = new Thickness(8, 0) }, on },
+            });
+        }
+        return ids;
+    }
+
     private void FillMenus(string search, IReadOnlyList<ConnectAppFile> apps)
     {
         var profile = _session.Document.Profile;
         var tiles = new List<Control>();
         bool Matches(string name) => search.Length == 0 || name.Contains(search, StringComparison.OrdinalIgnoreCase);
-        foreach (var name in _session.Menus.Where(Matches))
+        foreach (var name in _session.OfferedMenus.Where(Matches))
         {
             var menu = _session.MenuOf(name)!;
             var app = menu.Show == "app" ? apps.FirstOrDefault(a => menu.Source?.StartsWith(a.Id + "/", StringComparison.OrdinalIgnoreCase) == true) : null;
@@ -372,6 +391,8 @@ internal sealed class Shelf : UserControl
         };
         tiles.Add(Tile(new DragItem(DragKind.NewMenu, ""), "New menu", null, "Click to make one, or drag this onto the key, button or knob that should open it.", plus, null));
         AddSection("Click one to edit it, or drag it onto what should open it", tiles);
+        if (search.Length > 0)
+            AddOff(_session.Menus.Where(Matches).Select(m => _session.OffOf(null, m)));
     }
 
     private Button Tile(DragItem item, string name, string? about, string tip, Bitmap picture, bool round, ConnectAppFile? app)

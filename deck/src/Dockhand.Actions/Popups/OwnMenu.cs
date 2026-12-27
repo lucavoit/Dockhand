@@ -20,7 +20,7 @@ public class OwnMenu(ActionRegistry registry, IServiceProvider services, Profile
 
     protected virtual IReadOnlyList<Slot> Offered => Entries;
 
-    protected override IReadOnlyList<MenuChoice> Choices => _choices ??= [.. Offered.Where(IsShown).Select(e => ToChoice(e, inFan: false))];
+    protected override IReadOnlyList<MenuChoice> Choices => _choices ??= [.. Offered.Select(On).OfType<Slot>().Where(IsShown).Select(e => ToChoice(e, inFan: false))];
 
     protected override Func<Task>? Take(int index) => Choices[index].Run;
 
@@ -30,6 +30,14 @@ public class OwnMenu(ActionRegistry registry, IServiceProvider services, Profile
     /// <summary>There is one level of fans.</summary>
     public static bool IsShownInFan(Slot entry) => entry is { Hidden: false, Fan: null };
 
+    /// <summary>The entry without what is turned off, or null if it is off itself.</summary>
+    private Slot? On(Slot entry)
+    {
+        bool IsOff(Slot e) => registry.Integrations.IsPressOff(e.Action, e.Menu, Now);
+        return IsOff(entry) ? null
+            : entry.Fan?.Any(IsOff) == true ? new Slot { Title = entry.Title, Icon = entry.Icon, Color = entry.Color, Hidden = entry.Hidden, Fan = [.. entry.Fan.Where(e => !IsOff(e))] } : entry;
+    }
+
     /// <summary>What opens from an entry: its fan, or the entries of the menu of your own it stands for.</summary>
     private IEnumerable<Slot> FanOf(Slot entry) => entry.Fan
         ?? (Now?.FindMenu(entry.Menu) is { Show: DeckMenu.Own, Entries: { } entries } menu && !ReferenceEquals(entries, Entries) && menu.Preset != ReadyMadeMenus.Everywhere ? entries : []);
@@ -37,7 +45,7 @@ public class OwnMenu(ActionRegistry registry, IServiceProvider services, Profile
     private MenuChoice ToChoice(Slot entry, bool inFan)
     {
         var (face, kind) = ActionFaces.Of(entry, Accent, Now, registry, services);
-        var fan = inFan ? [] : FanOf(entry).Where(IsShownInFan).Select(e => ToChoice(e, inFan: true)).ToList();
+        var fan = inFan ? [] : FanOf(entry).Select(On).OfType<Slot>().Where(IsShownInFan).Select(e => ToChoice(e, inFan: true)).ToList();
         return new MenuChoice(face.Label, face.Color, () => string.Equals(kind, face.Label, StringComparison.OrdinalIgnoreCase) ? "" : kind, face.Icon)
         {
             Fan = fan, OwnIcon = !string.IsNullOrEmpty(entry.Icon), Now = StateOf(entry),

@@ -15,11 +15,12 @@ internal sealed partial class Inspector
     private void BuildCards(string name)
     {
         var kinds = _session.Catalog.CardKinds;
+        var offered = kinds.Where(k => !_session.Integrations.IsCardOff(k.Id)).ToList();
         var card = Section("Cards", "This menu only shows things. A kind of card can be there more than once, e.g. for two routes.");
         var rows = new StackPanel { Spacing = 4, Name = "GlanceCards" };
         var hint = SortHint("Drag the grips to sort. Click a card to name it and set it up, or its eye to hide it.");
-        var add = new ComboBox { Name = "AddCard", PlaceholderText = "Add a card\u2026", HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = kinds.Select(k => k.Name).ToList() };
-        ToolTip.SetTip(add, string.Join('\n', kinds.Select(k => $"{k.Name}: {k.Description}")));
+        var add = new ComboBox { Name = "AddCard", PlaceholderText = "Add a card\u2026", HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = offered.Select(k => k.Name).ToList() };
+        ToolTip.SetTip(add, string.Join('\n', offered.Select(k => $"{k.Name}: {k.Description}")));
 
         List<MenuCard> Cards() => [.. _session.MenuOf(name)?.Cards ?? GlanceMenu.Starters];
         void Save(List<MenuCard> cards, string? field = null) => _session.ChangeMenu(name, m => m with { Cards = cards }, field);
@@ -121,7 +122,7 @@ internal sealed partial class Inspector
         {
             if (_building || add.SelectedIndex < 0)
                 return;
-            var kind = kinds[add.SelectedIndex];
+            var kind = offered[add.SelectedIndex];
             // Not from inside the selection event.
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
@@ -143,7 +144,8 @@ internal sealed partial class Inspector
 
     private StackPanel CardView(MenuCard card, GlanceCardKind? kind)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = card.Hidden ? 0.45 : 1 };
+        var off = _session.Integrations.OfCard(card.Show) is { } id && _session.Integrations.IsOff(id) ? _session.IntegrationName(id) : null;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = card.Hidden || off is not null ? 0.45 : 1 };
         if (kind is not null)
             row.Children.Add(new Image
             {
@@ -153,7 +155,9 @@ internal sealed partial class Inspector
         var text = new StackPanel();
         var type = kind?.Name ?? card.Show;
         text.Children.Add(new TextBlock { Text = card.Name ?? type, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 190 });
-        if (kind is null || card.Name is not null && card.Name != type)
+        if (off is not null)
+            text.Children.Add(new TextBlock { Text = $"Left out, {off} is off", Foreground = Ui.Faint, FontSize = 11.5 });
+        else if (kind is null || card.Name is not null && card.Name != type)
             text.Children.Add(new TextBlock { Text = kind is null ? "Not available now" : type, Foreground = Ui.Faint, FontSize = 11.5 });
         row.Children.Add(text);
         return row;

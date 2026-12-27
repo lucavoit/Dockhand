@@ -41,7 +41,7 @@ internal sealed class SettingsWindow : Window
         foreach (var (tab, name) in new[]
         {
             (SettingsTab.Popup, "On-screen deck"), (SettingsTab.Inputs, "Other inputs"), (SettingsTab.Remote, "Phone remote"),
-            (SettingsTab.Apps, "Connected apps"), (SettingsTab.Backup, "Backups"), (SettingsTab.Usage, "Usage"),
+            (SettingsTab.Apps, "Integrations"), (SettingsTab.Backup, "Backups"), (SettingsTab.Usage, "Usage"),
         })
         {
             var button = Ui.Button(name, "tab");
@@ -77,7 +77,7 @@ internal sealed class SettingsWindow : Window
 }
 
 /// <summary>The forms behind the settings window's tabs.</summary>
-internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
+internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(session)
 {
     public void Show(SettingsTab tab)
     {
@@ -93,7 +93,7 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
                 case SettingsTab.Popup: BuildPopup(profile); break;
                 case SettingsTab.Inputs: BuildInputs(profile); break;
                 case SettingsTab.Remote: BuildRemote(profile); break;
-                case SettingsTab.Apps: BuildApps(profile); break;
+                case SettingsTab.Apps: BuildIntegrations(profile); break;
                 case SettingsTab.Backup: BuildBackup(profile); break;
                 default: BuildUsage(profile); break;
             }
@@ -269,74 +269,6 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
             remoteCard.Children.Add(Field("Link", box, "Open it on your phone. Whoever has this link can press your keys, so keep it to yourself."));
             remoteCard.Children.Add(copy);
         }
-    }
-
-    private void BuildApps(Profile profile)
-    {
-        SectionCard<ConnectSettings>("Connected apps",
-            "Other programs on this PC can offer keys for your deck. You find them under the app's own name, next to the other actions.",
-            profile.Connect, (p, v) => p.Connect = v, v => v.IsDefault);
-        var list = Section("Allowed apps", "The keys of an app you remove stay where they are, but do nothing until you allow it again.");
-        list.Children.Add(new TextBlock { Text = "Asking Dockhand\u2026", Foreground = Ui.Dim });
-        _ = FillAppsAsync(list);
-    }
-
-    private async Task FillAppsAsync(StackPanel list)
-    {
-        var apps = await _session.ConnectedAppsAsync();
-        Dispatcher.UIThread.Post(() =>
-        {
-            list.Children.Clear();
-            if (apps is null)
-            {
-                list.Children.Add(new TextBlock
-                {
-                    Text = "Dockhand is not running, so its allowed apps can't be shown or removed. Start it and open this page again.",
-                    Foreground = Ui.Amber, FontSize = 12, TextWrapping = TextWrapping.Wrap,
-                });
-                return;
-            }
-            if (apps.Count == 0)
-            {
-                list.Children.Add(new TextBlock { Text = "No app is allowed to connect yet. When one asks, a window shows what it wants.", Foreground = Ui.Dim, TextWrapping = TextWrapping.Wrap });
-                return;
-            }
-            foreach (var app in apps)
-                list.Children.Add(AppRow(app, list));
-        });
-    }
-
-    private Avalonia.Controls.Control AppRow(Dockhand.Core.Connect.ConnectAppInfo app, StackPanel list)
-    {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4) };
-        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = app.Name, Foreground = Ui.Text, FontWeight = FontWeight.SemiBold });
-        text.Children.Add(new TextBlock
-        {
-            Text = $"{(app.Online ? "Connected" : "Not running")} \u00B7 {app.Actions} action{(app.Actions == 1 ? "" : "s")} \u00B7 {app.Keys} key{(app.Keys == 1 ? "" : "s")} on the deck now \u00B7 id {app.App}",
-            Foreground = Ui.Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap,
-        });
-        var remove = Ui.Button("Remove", "ghost", "Take away this app's permission");
-        remove.Name = "Remove_" + app.App;
-        var armed = false;
-        remove.Click += async (_, _) =>
-        {
-            if (!armed)
-            {
-                armed = true; // a second click confirms
-                remove.Content = "Click again to remove";
-                return;
-            }
-            remove.IsEnabled = false;
-            await _session.RevokeAppAsync(app.App);
-            list.Children.Clear();
-            list.Children.Add(new TextBlock { Text = "Asking Dockhand\u2026", Foreground = Ui.Dim });
-            await FillAppsAsync(list);
-        };
-        Grid.SetColumn(remove, 1);
-        grid.Children.Add(text);
-        grid.Children.Add(remove);
-        return grid;
     }
 
     private void BuildBackup(Profile profile)

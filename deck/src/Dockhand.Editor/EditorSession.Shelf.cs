@@ -213,6 +213,7 @@ public sealed partial class EditorSession
     /// <summary>Lists of connected apps that no menu shows yet: the shelf offers them ready-made.</summary>
     public IReadOnlyList<(string Source, string Name, ConnectAppFile App)> UnusedAppLists =>
         [.. from app in Catalog.ConnectedApps
+            where !Integrations.IsOff(Integrations.OfApp(app.Id))
             from list in app.Lists.Keys
             let source = $"{app.Id}/{list}"
             where !Document.Profile.Menus.Values.Any(m => m.Show == "app" && string.Equals(m.Source, source, StringComparison.OrdinalIgnoreCase))

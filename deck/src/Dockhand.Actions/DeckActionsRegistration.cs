@@ -119,6 +119,18 @@ public static class DeckActionsRegistration
         services.AddGlanceCard<AiUsageCard, AiUsageCardSettings>("ai", "AI usage", "What is left of Claude Code or Copilot.", "sparkles", "#a78bfa");
         services.AddGlanceCard<CountdownCard, CountdownCardSettings>("countdown", "Countdown", "Days until a date.", "calendar-days", "#f59e0b");
 
+        // What can be turned off as a whole. Something new that belongs to one of these needs to be named here too.
+        services.AddIntegration("toggl", "Toggl", "Timer, projects and today's hours.", "clock", "#e57cd8",
+            ["toggl.timer", "toggl.switch", "toggl.knob"], ["toggl"], ["toggl"], typeof(TogglService));
+        services.AddIntegration("sharenot", "ShareNot", "Captures, recordings, reading text and workflows.", "crop", "#a3e635",
+            ["sharenot.latest", "sharenot.use", "sharenot.text", "sharenot.workflow"], ["capture", "latestCapture"]);
+        // Its service isn't named: volume keys and key groups can use it too, and it only starts when something does.
+        services.AddIntegration("songs", "Songs", "The song that plays and the Songs menu.", "music", "#4ade80", ["media.nowPlaying"], ["media"]);
+        services.AddIntegration("weather", "Weather", "The weather now and the next days.", "cloud-sun", "#38bdf8", ["info.weather"], cards: ["weather"], runs: typeof(WeatherService));
+        services.AddIntegration("departures", "Trains and buses", "Your next departures.", "train-front", "#38bdf8", ["info.departure"], cards: ["departures"], runs: typeof(DepartureService));
+        services.AddIntegration("water", "Water", "What you drink, and reminders.", "glass-water", "#22b8cf", ["water.drink", "water.reminders"], cards: ["water"], runs: typeof(WaterService));
+        services.AddIntegration("ai", "AI usage", "What is left of Claude Code or Copilot.", "sparkles", "#a78bfa", ["ai.usage"], cards: ["ai"], runs: typeof(AiUsageService));
+
         return services;
     }
 

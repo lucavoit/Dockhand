@@ -1054,6 +1054,7 @@ public sealed partial class MainWindow : Window
     private void ShowLabel(TextBlock label, DeckControl control)
     {
         var text = Describe(control);
+        label.Opacity = _session.SlotOf(control) is { } set && _session.OffOf(set.Action, set.Menu) is not null ? 0.45 : 1;
         if (_session.SlotOf(control) is not { } slot || !slot.Extras.Any())
         {
             label.Text = text;
