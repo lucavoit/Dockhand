@@ -61,6 +61,20 @@ album cover. Each of these can be turned off, and with all of them off keys draw
 
 ![The same keys in four looks: plain, day, night and album colours](deck/docs/images/visuals.png)
 
+### Weather and water
+Weather keys show one thing each: now, the next six hours of rain, today, tomorrow, wind, UV,
+sunrise and sunset. The rain key gets an amber frame when rain is likely within the hour. Forecasts
+come from meteoblue (a free key) and every key for a place shares one answer.
+
+![Six weather keys and the weather card in Glance](deck/docs/images/weather.png)
+
+Water keys log a glass with one press. No fixed timer: the day's goal is spread over your hours, and
+a reminder is just an amber frame on the next-drink key, with no sound and no window. Keys show the
+level of the glass, the day, the last seven days and your streak, and Glance has a water card. The log
+stays on your PC.
+
+![Six water keys and the water card in Glance](deck/docs/images/water.png)
+
 ### Double press, long press
 Every key, button and knob can do one thing on a press, another on a double press and a third on
 a hold. Keys that have more than one are marked, so you can see it on the deck.
