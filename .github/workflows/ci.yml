@@ -74,7 +74,7 @@ jobs:
           if-no-files-found: ignore
 
   installer:
-    name: Installer (MSI)
+    name: Installer (MSI, .deb, .rpm)
     needs: test
     runs-on: windows-latest
     defaults:
@@ -91,6 +91,39 @@ jobs:
         run: dotnet build installer/Dockhand.Installer -c Release -p:Version=0.4.${{ github.run_number }} -p:InstallKitBuildOnBuild=true
       - uses: actions/upload-artifact@v7
         with:
-          name: Dockhand-msi
-          path: deck/installer/Dockhand.Installer/bin/installer/Release/*.msi
+          name: Dockhand-windows-installers
+          path: |
+            deck/installer/Dockhand.Installer/bin/installer/Release/*.msi
+            deck/installer/Dockhand.Installer/bin/installer/Release/*.deb
+            deck/installer/Dockhand.Installer/bin/installer/Release/*.rpm
+          if-no-files-found: error
+
+  installer-linux:
+    name: Installer (AppImage, Flatpak)
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deck
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: deck/global.json
+      - name: Flatpak tools
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+      - run: dotnet tool restore
+      - name: Build AppImage and Flatpak
+        run: dotnet build installer/Dockhand.Installer -c Release -p:Version=0.4.${{ github.run_number }} -p:InstallKitBuildOnBuild=true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Dockhand-linux-installers
+          path: |
+            deck/installer/Dockhand.Installer/bin/installer/Release/*.AppImage
+            deck/installer/Dockhand.Installer/bin/installer/Release/*.flatpak
           if-no-files-found: error
