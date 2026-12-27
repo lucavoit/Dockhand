@@ -142,15 +142,17 @@ public sealed class NowPlayingAction(NowPlayingService media) : DeckAction<NowPl
         Redraw();
     }
 
-    public override Task OnKeyDownAsync()
+    public override async Task OnKeyDownAsync()
     {
         switch (Settings.Press)
         {
             case "playPause":
-                WindowsInput.Tap(WindowsInput.MediaPlayPause);
+                if (!await media.PressAsync(MediaCommand.PlayPause))
+                    ShowAlert();
                 break;
             case "next":
-                WindowsInput.Tap(WindowsInput.MediaNext);
+                if (!await media.PressAsync(MediaCommand.Next))
+                    ShowAlert();
                 break;
             default:
                 using (Process.Start(LaunchAction.StartInfo(new LaunchSettings { Path = Settings.App })))
@@ -158,7 +160,6 @@ public sealed class NowPlayingAction(NowPlayingService media) : DeckAction<NowPl
                 }
                 break;
         }
-        return Task.CompletedTask;
     }
 
     // ---- drawing ----
