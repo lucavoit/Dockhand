@@ -56,8 +56,8 @@ internal sealed class X11Picture(X11Screen screen, string name, nint events = 0,
         X11.XClearWindow(display, Window);
         if (!IsShown)
             X11.XMapRaised(display, Window);
+        X11.XSync(display, 0);
         IsShown = true;
-        X11.XFlush(display);
     }
 
     public void Hide()

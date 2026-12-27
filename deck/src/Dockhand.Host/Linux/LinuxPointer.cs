@@ -82,7 +82,10 @@ internal sealed class LinuxPointer(X11Screen screen, LinuxFront front)
         if (_shown)
             return;
         if (_window == 0)
-            _window = screen.CreateWindow("Dockhand pointer", X11.EnterWindowMask | X11.PointerMotionMask | X11.ButtonPressMask | X11.ButtonReleaseMask, OnEvent);
+        {
+            const nint events = X11.EnterWindowMask | X11.PointerMotionMask | X11.ButtonPressMask | X11.ButtonReleaseMask;
+            _window = X11Screen.IsWayland ? screen.CreateWindow("Dockhand pointer", events, OnEvent) : screen.CreateMouseCatcher(events, OnEvent);
+        }
         var (left, top, right, bottom) = Everything();
         X11.XMoveResizeWindow(screen.Display, _window, left, top, (uint)(right - left), (uint)(bottom - top));
         X11.XMapRaised(screen.Display, _window);
@@ -109,7 +112,8 @@ internal sealed class LinuxPointer(X11Screen screen, LinuxFront front)
         }
         if (!_wanted)
             return;
-        if (e.Type == X11.MotionNotify)
+        // On X11 the window also says where the pointer is once it is up, after a move that came before it.
+        if (e.Type == X11.MotionNotify || (e.Type == X11.EnterNotify && !X11Screen.IsWayland))
             Moved?.Invoke(e.RootX, e.RootY);
         else if (e.Type is X11.ButtonPress or X11.ButtonRelease)
             Clicked?.Invoke(e.Detail, e.RootX, e.RootY, e.Type == X11.ButtonPress);
