@@ -128,14 +128,16 @@ internal static class LoadTest
 
         var results = new List<Result>();
         double start;
-        // The first seconds also cost what .NET spends on compiling. This takes most of it away; the rest is counted apart.
+        // At first .NET also compiles and sets up what is used, which would count against whatever comes first: on CI the
+        // same scenario took 2.5 %, then 2.2 %, then 1.0 %. So the page of the first lively one runs for a while here.
         Console.Error.WriteLine("Warming up …");
         await using (var bench = await Bench.StartAsync(root, flipping))
         {
             start = bench.FirstPicture.TotalMilliseconds;
             await bench.FlipAsync(61); // ends on the page with the timers and the PC's counters, which are slow to open
             bench.Press(0);
-            await Task.Delay(3000);
+            bench.Press(1);
+            await Task.Delay(time * 3);
         }
         foreach (var scenario in scenarios)
         {
