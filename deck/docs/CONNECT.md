@@ -19,7 +19,7 @@ Any program on your PC can offer **actions** to Dockhand. You put them on keys, 
  PUT  /state   (what to show)   ─►  redraws the key
 ```
 
-1. **Register** once. You approve it in a Windows dialog; the app gets a **token**.
+1. **Register** once. You approve it in a dialog (on Linux in a notification with buttons); the app gets a **token**.
 2. **Declare actions**, each with **options** (a small schema: text, choice, toggle, …). The editor builds the key's form from it, exactly like the forms of built-in actions.
 3. **Listen** (event stream or webhook). Every event carries the options *that key* was given, so one action on three keys can do three things.
 4. Optionally **push state** so a key shows live content: a value, a progress ring, a badge.

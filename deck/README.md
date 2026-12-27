@@ -124,9 +124,9 @@ at the pointer, the on-screen deck, pages that follow the program in front (see 
 passwords and tokens, and screenshots. The editor is the same Avalonia app (`Dockhand edit`). It has not been run on a
 real Linux desktop with a deck yet, so expect rough edges.
 
-What still needs Windows: ShareNot (GIFs, videos, its menu), PowerShell scripts and allowing new apps in Connect. In the
+What still needs Windows: ShareNot (GIFs, videos, its menu) and PowerShell scripts. In the
 Flatpak, keys that start or close a program and the PC stats key's press don't work either, because the sandbox keeps
-Dockhand away from other programs; websites open fine. The AppImage, .deb and .rpm have no such limit.
+Dockhand away from other programs; websites open fine. For the same reason it can't start a connected app that isn't running. The AppImage, .deb and .rpm have no such limit.
 
 Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`),
 **AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
@@ -684,7 +684,7 @@ Any program on the PC can add actions to Dockhand: it registers over a small loc
 as events. The actions show up on the editor's shelf (each app has its own group) and their options get
 a form, like built-in actions. Apps can also push live content to their keys (a value, progress
 ring, badge), pair an action with a default picture that the person can still swap separately from the press, and serve lists that show as knob menus on the deck (menu kind *App list*). Each app
-needs your OK once, in a dialog; *Settings > Integrations* lists the allowed apps, turns them off and removes them.
+needs your OK once, in a dialog (on Linux in a notification); *Settings > Integrations* lists the allowed apps, turns them off and removes them.
 Full guide, API reference and security notes: [docs/CONNECT.md](docs/CONNECT.md); runnable examples
 (a one-file C# connector with a sample app, Python, PowerShell) in [examples/connect](examples/connect).
 
@@ -898,6 +898,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Key presses on Linux go through the desktop's RemoteDesktop portal** (`LinuxInput`), and through XTEST on X11 | The desktop asks the user once and can take it back, it works inside a Flatpak, and characters follow the user's layout. While the question is open nothing is queued, so a password can't end up in another window. | `/dev/uinput`: needs a rule that lets every program of the user press keys, and knows only key positions, not the layout. `ydotool`, `wtype`: another program to install; `wtype` doesn't work on KDE. |
 | **Secrets on Linux in the Secret Service** (`LinuxSecretStore`) | KWallet, GNOME Keyring and KeePassXC all offer it on D-Bus, also to a Flatpak. After a "no" to unlocking, keys don't ask again for ten minutes. A variable `AJAZZDECK_SECRET_<NAME>` comes first, for machines without a desktop. | A file with a password of its own; `libsecret` (one more library for a few calls). |
 | **Load and temperature on Linux from `/proc` and `/sys`** (`LinuxStats`) | Plain files that need no rights or tools and work in a Flatpak. | NVIDIA's library (not in the Flatpak's reach, and could not be tried); starting `sensors` or `nvidia-smi` every second. |
+| **On Linux a notification asks whether an app may connect** (`LinuxConnectPrompt`) | Every desktop has them, with buttons, and a Flatpak may show them. Only the "Allow" button counts as a yes. The text says what Dockhand may start and where presses go, with the app's own words made harmless. | A window of our own (the deck process has no UI framework; starting the editor for it takes seconds); the portal's notifications (need an installed app, so not from a plain folder). |
 | **Screenshots on Linux by Spectacle, else the portal** (`LinuxScreenshot`) | The user's own tool, with its folder, clipboard and editing. | Pressing its shortcuts (they can be changed); taking the picture in Dockhand (Wayland asks each time). |
 
 ## Brand
