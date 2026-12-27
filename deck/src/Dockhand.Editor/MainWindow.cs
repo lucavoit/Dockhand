@@ -986,7 +986,7 @@ public sealed partial class MainWindow : Window
         }
         foreach (var part in _unused)
             (part.IsEnabled, part.Opacity) = (!_session.OnSaver, _session.OnSaver ? 0.38 : 1);
-        _hint.Text = _session.OnPad ? "A pad has no screen. Drag a tile onto a key for what it does; its shortcut is on the right."
+        _hint.Text = _session.OnPad ? _session.Recording >= 0 ? "Press the key that is lit on your pad." : "A pad has no screen. Drag a tile onto a key for what it does."
             : _session.OnSaver ? "Nothing here can be pressed. Any press only ends the screensaver."
             : TestMode
             ? "You are trying the keys: a click presses, and the arrows under a knob turn it. Close Deck to go back."
@@ -1068,6 +1068,11 @@ public sealed partial class MainWindow : Window
         var slot = _session.SlotOf(control);
         var what = Describe(control);
         var chord = slot?.Chord;
+        if (_session.Recording >= 0 && control == _session.Selected)
+            return control.Type == Dockhand.Device.ControlType.Knob ? "This one" : "Press it";
+        // Without a shortcut the key can't be heard, whatever it should do.
+        if (chord is null && slot is not { TurnLeft: not null } and not { TurnRight: not null })
+            return (slot is null or { Action.Length: 0, Menu: null } ? "" : what + "\n") + "No shortcut";
         return what.Length > 0 && chord is not null ? what + "\n" + chord : what.Length > 0 ? what : chord ?? "";
     }
 
@@ -1163,7 +1168,7 @@ public sealed partial class MainWindow : Window
         for (var i = 0; i < _emptyMarks.Length && !_session.OnPad; i++)
         {
             var key = DeckControl.Key(i);
-            _emptyMarks[i].IsVisible = !_session.IsUsed(key) && (!_session.OnSaver
+            _emptyMarks[i].IsVisible = !_session.IsUsed(key) && (_session.OnSaver || _session.GroupCell(i) is null) && (!_session.OnSaver
                 || (key == _session.Selected && !_session.EditingDeckStyle) || ((Control)_emptyMarks[i].Parent!).IsPointerOver);
             _emptyMarks[i].Foreground = _session.OnSaver ? Brushes.White : EmptyMark;
         }

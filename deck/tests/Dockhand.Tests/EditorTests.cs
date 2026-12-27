@@ -301,8 +301,8 @@ public sealed class EditorTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Assert.Null(session.Document.Profile.Inputs);
 
-            Click(window, "AddInput");
-            Click(window, "Learn_0");
+            Click(window, "AddInput"); // waits for the key right away
+            Dispatcher.UIThread.RunJobs();
             Assert.Null(session.Document.Profile.Inputs); // no shortcut yet, so nothing to register
             Assert.Contains(window.GetLogicalDescendantsOfType<Avalonia.Controls.TextBlock>(), t => t.Text?.StartsWith("Press the key") == true);
 
@@ -316,18 +316,25 @@ public sealed class EditorTests : IDisposable
 
             // Pick what it stands for.
             var acts = window.GetLogicalDescendantsOfType<Avalonia.Controls.ComboBox>().Single(c => c.Name == "Acts_0");
-            acts.SelectedIndex = acts.Items.Cast<string>().ToList().IndexOf("Knob 2 turned right");
+            acts.SelectedIndex = acts.Items.Cast<string>().ToList().IndexOf("Big knob, turned right");
             Dispatcher.UIThread.RunJobs();
             input = Assert.Single(session.Document.Profile.Inputs!);
             Assert.Equal(("knob", 1, "turnRight"), (input.Control, input.Index, input.Kind));
 
+            // Cancelling a change keeps the shortcut.
+            Click(window, "Learn_0");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(session.Document.Profile.Inputs);
+            Click(window, "Learn_0");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("F13", Assert.Single(session.Document.Profile.Inputs!).Chord);
+
             if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is { Length: > 0 } output)
             {
                 Click(window, "AddInput");
-                Click(window, "Learn_1");
+                Dispatcher.UIThread.RunJobs();
                 window.KeyPress(Avalonia.Input.Key.F12, Avalonia.Input.RawInputModifiers.Control | Avalonia.Input.RawInputModifiers.Alt | Avalonia.Input.RawInputModifiers.Shift, Avalonia.Input.PhysicalKey.F12, null);
                 Click(window, "Add" + "Input");
-                Click(window, "Learn_2");
                 Dispatcher.UIThread.RunJobs();
                 Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 #pragma warning disable CS0618 // simplest way to write a PNG

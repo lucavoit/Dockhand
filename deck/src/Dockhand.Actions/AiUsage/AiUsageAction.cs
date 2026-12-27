@@ -8,24 +8,31 @@ namespace Dockhand.Actions.AiUsage;
 public sealed class AiUsageSettings
 {
     /// <summary>"claude" or "copilot".</summary>
-    [Choices("claude", "copilot")]
+    [DisplayName("Usage of")]
+    [Choices("copilot|GitHub Copilot", "claude|Claude Code")]
     public string Provider { get; set; } = "copilot";
 
     /// <summary>Claude window: "block" (5 h), "today", "week".</summary>
-    [Description("Claude window: block = the current 5-hour block, today, or the last 7 days.")]
-    [Choices("block", "today", "week")]
+    [DisplayName("Counts")]
+    [Choices("block|The current 5 hours", "today|Today", "week|The last 7 days")]
+    [ShowWhen(nameof(Provider), "claude")]
     public string ClaudeMetric { get; set; } = "block";
 
     /// <summary>Claude limit in thousands of tokens; 0 = your previous peak.</summary>
-    [Description("Claude limit in thousands of tokens; 0 = your previous peak.")]
+    [DisplayName("Full at")]
+    [Unit("thousand tokens")]
+    [Description("0 = your highest so far.")]
+    [ShowWhen(nameof(Provider), "claude")]
     public double ClaudeLimit { get; set; }
 
     /// <summary>bar, ring, big, battery, segments.</summary>
-    [Choices("bar", "ring", "big", "battery", "segments")]
+    [DisplayName("Shown as")]
+    [Choices("bar", "ring", "big|Big number", "battery", "segments")]
     public string Style { get; set; } = "bar";
 
     /// <summary>traffic, blue, orange, mono, light.</summary>
-    [Choices("traffic", "blue", "orange", "mono", "light")]
+    [DisplayName("Colors")]
+    [Choices("traffic|Green, amber, red", "blue", "orange", "mono|Black and white", "light")]
     public string Theme { get; set; } = "traffic";
 }
 

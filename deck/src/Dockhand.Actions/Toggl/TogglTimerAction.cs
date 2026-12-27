@@ -8,13 +8,16 @@ namespace Dockhand.Actions.Toggl;
 
 public sealed class TogglTimerSettings
 {
-    [Description("Show today's total under the timer.")]
+    [DisplayName("Show today's total")]
     public bool ShowToday { get; set; } = true;
 
-    [Description("Show the entry's description under the project.")]
+    [DisplayName("Show the description")]
     public bool ShowDescription { get; set; } = true;
 
-    [Description("Check Toggl for timers started in its app or website every this many minutes (1 request each). 0 = only at start and when you press a key. Toggl's free plan allows about 30 requests an hour; each press uses 2–3.")]
+    [DisplayName("Look for timers started elsewhere")]
+    [Description("In Toggl's app or on its website. Its free plan allows about 30 requests an hour; each look uses 1 and each press 2 or 3.")]
+    [Advanced]
+    [Choices("0|Only when you press a key", "2|Every 2 minutes", "5|Every 5 minutes", "10|Every 10 minutes", "30|Every 30 minutes")]
     public int SyncMinutes { get; set; } = TogglService.DefaultSyncMinutes;
 }
 

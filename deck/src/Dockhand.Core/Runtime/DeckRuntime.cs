@@ -86,7 +86,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         _idleTimer = new Timer(_ => CheckIdle(), null, IdleCheck, IdleCheck);
         _resumeTimer = new Timer(_ => ReconnectDeck());
         _groupTimer = new Timer(_ => TickGroups(), null, GroupTick, GroupTick);
-        _animator = new KeyAnimator(MovingDeck, SendFrame, SendFace);
+        _animator = new KeyAnimator(MovingDeck, SendFrame, SendFace, () => Motion.Page != MotionSettings.None);
         _visualTimer = new Timer(_ => TickVisuals());
         _pressTimer = new Timer(_ => TickPresses());
     }
@@ -152,7 +152,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         List<Binding> bindings;
         lock (_gate)
         {
-            bindings = [.. _bindings.Values];
+            bindings = [.. _bindings.Values.SelectMany(b => b.Family)];
             _bindings.Clear();
         }
         await Task.WhenAll(bindings.Select(b => b.DisappearAsync())).WaitAsync(cancellationToken);
@@ -269,9 +269,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
 
     /// <summary>True if a key's action was created without knowing the action (or an app's action that is gone since).</summary>
     private bool IsStale(Binding? existing, Slot? slot) =>
-        existing is not null && slot is not null
-        && (existing.Action is MissingAction ? _registry.Find(slot.Action) is not null
-            : existing.Action is Connect.ExternalAction && _registry.Find(slot.Action) is null);
+        existing is not null
+        && existing.Family.Any(b => b.Action is MissingAction ? _registry.Find(b.Slot.Action) is not null
+            : b.Action is Connect.ExternalAction && _registry.Find(b.Slot.Action) is null);
 
     private void OnProfileChanged(Profile profile)
     {
@@ -402,7 +402,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             DropPress();
         lock (_groupStamps)
             _groupStamps.Clear();
-        foreach (var kind in definition.Groups?.Select(g => g.Show).Distinct() ?? [])
+        foreach (var kind in definition.Groups?.SelectMany(g => g.Pictures).Select(p => p.Show).Distinct() ?? [])
             Groups?.Prepare(kind);
 
         var moves = pushCached && page != CurrentPage && !IsScreensaverOn && Motion.Page != MotionSettings.None && MovingDeck() is not null;
@@ -437,22 +437,27 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             if (session is not null && switching)
                 _cache.SaveLastPage(session.Model, page);
 
+            SyncGroupTurns(page, definition, model?.DisplayKeys ?? KeysWithoutModel, afresh: switching || !onlyChanged);
             foreach (var control in ControlsOf(model))
             {
                 var slot = definition.Get(control);
+                var group = TurnOf(control);
+                var fingerprint = FingerprintOf(slot) + group?.KeysKey;
+                if (fingerprint.Length == 0)
+                    fingerprint = null;
                 _bindings.TryGetValue(control, out var existing);
-                if (onlyChanged && !switching && existing?.Fingerprint == FingerprintOf(slot) && !IsStale(existing, slot))
+                if (onlyChanged && !switching && existing?.Fingerprint == fingerprint && !IsStale(existing, slot))
                     continue;
                 if (existing is not null)
                 {
                     _bindings.Remove(control);
-                    removed.Add(existing);
+                    removed.AddRange(existing.Family);
                 }
-                if (slot is null)
+                if (slot is null && group is null)
                     continue;
-                var binding = CreateBinding(control, slot);
+                var binding = group is not null ? CreateGroupKey(control, slot, group, fingerprint) : CreateCarousel(control, slot!) ?? CreateBinding(control, slot!);
                 _bindings[control] = binding;
-                added.Add(binding);
+                added.AddRange(binding.Family);
             }
         }
 
@@ -520,7 +525,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     /// <summary>A key that only opens a menu shows the menu's icon, so it changes with the menu.</summary>
     private string? FingerprintOf(Slot? slot) => slot is null ? null
         : slot.Fingerprint + (_registry.DisplayOf(slot) is { } shown ? $"\u0001shows {shown.Fingerprint}" : "") + (slot.Action.Length == 0 && _profile.FindMenu(slot.Menu) is { } menu ? $"\u0001{menu.Show}|{menu.Icon}|{menu.Color}" : "")
-        + (PressMarks.Shows(slot, _profile.Presses) ? "\u0001marks" : "") + PageLookOf(slot.Action, slot.Settings) + PageLookOf(slot.Display?.Action, slot.Display?.Settings);
+        + (PressMarks.Shows(slot, _profile.Presses) ? "\u0001marks" : "") + PageLookOf(slot.Action, slot.Settings) + PageLookOf(slot.Display?.Action, slot.Display?.Settings)
+        + (KeyCarousel.Of(slot) is { } carousel ? string.Concat(carousel.SlotsOn(slot).Select(i => "\u0001entry " + FingerprintOf(i))) : "");
 
     /// <summary>A "Go to page" key takes on the page's icon and color, so it changes with them.</summary>
     private string PageLookOf(string? action, JsonElement? settings) =>
@@ -639,6 +645,12 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             _bindings.TryGetValue(input.Control, out binding);
         if (Ring?.Handle(input) == true)
             return;
+        if (TurnByKnob(input))
+            return;
+        if (input.Kind != InputKind.Turn)
+            binding = AimGroup(input.Control, binding, input.Kind, releases);
+        if (binding is not null && input.Kind != InputKind.Turn)
+            binding = Aim(binding, input.Kind, releases);
         if (input.Kind == InputKind.Down && input.Control.HasDisplay && binding is not null && Motion.Press != MotionSettings.None)
             _animator.Press(input.Control.Index, Motion.Press);
         if (input.Kind != InputKind.Turn && SortPress(input, binding, releases))
@@ -683,7 +695,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
 
         var (slot, settings) = (binding.Slot, _profile.Presses ?? new PressSettings());
         var own = binding.Action.OwnExtraPress is not null;
-        var plan = new PressPlan(slot.Double is not null || own, releases && (slot.Long is not null || own), slot.PressAtOnce || !slot.Extras.Any(),
+        var turns = binding.Carousel?.TurnsByHolding == true || GroupTurnsByHolding(input.Control); // only the normal press can wait for that: it must not run before the turn
+        var plan = new PressPlan(slot.Double is not null || own, releases && (slot.Long is not null || own || turns), slot.PressAtOnce || (!slot.Extras.Any() && !turns),
             settings.DoubleWindow, settings.LongHold);
         IReadOnlyList<(PressKind, Binding)> run;
         lock (_pressGate)
@@ -737,7 +750,12 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                     RunExtra(binding, binding.Slot.Double, "Double press");
                     break;
                 default:
-                    RunExtra(binding, binding.Slot.Long, "Long press");
+                    if (binding.Slot.Long is null && TurnOf(control) is { TurnsByHolding: true } group)
+                        Turn(group, t => t.Turn(1, Environment.TickCount64));
+                    else if (binding is { Slot.Long: null, Carousel: { TurnsByHolding: true } carousel } && CanTurn(control))
+                        Turn(carousel, t => t.Turn(1, Environment.TickCount64));
+                    else
+                        RunExtra(binding, binding.Slot.Long, "Long press");
                     break;
             }
         }
@@ -748,7 +766,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         var control = binding.Control;
         var style = KeyStyle.Merge(DeckStyle, binding.Slot.Style);
         _log.LogInformation("{How} on {Control}: {What}", how, control, press is null ? binding.Action.OwnExtraPress : press.Menu ?? press.Action);
-        Stats.Count(CurrentPage, control, binding.Slot.Action);
+        Stats.Count(CurrentPage, control, binding.CountedAs);
         if (press is null)
         {
             binding.Enqueue(() => binding.Action.OnOwnExtraPressAsync());
@@ -821,7 +839,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         if (_popups?.Handle(input, menuName, menu, KeyStyle.Merge(DeckStyle, binding?.Slot.Style), onTurn) == true)
         {
             if (!wasOpen && input.Kind == InputKind.Down && binding is not null)
-                Stats.Count(CurrentPage, input.Control, binding.Slot.Action);
+                Stats.Count(CurrentPage, input.Control, binding.CountedAs);
             return;
         }
         if (binding is null)
@@ -830,7 +848,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         switch (input.Kind)
         {
             case InputKind.Down:
-                Stats.Count(CurrentPage, input.Control, binding.Slot.Action);
+                Stats.Count(CurrentPage, input.Control, binding.CountedAs);
                 binding.Enqueue(() => binding.PressAsync(synthesiseUp: !releases));
                 break;
             case InputKind.Up:
@@ -1213,7 +1231,10 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             return null;
         Binding? first;
         lock (_gate)
-            _bindings.TryGetValue(Control.Key(group.KeyAt(0, 0, ColumnsOf(_session?.Model.DisplayKeys ?? KeysWithoutModel))), out first);
+        {
+            var control = Control.Key(group.KeyAt(0, 0, ColumnsOf(_session?.Model.DisplayKeys ?? KeysWithoutModel)));
+            first = TurnOf(control)?.Own.GetValueOrDefault(control) ?? _bindings.GetValueOrDefault(control);
+        }
         return (first?.Shown as Connect.ExternalAction)?.GroupFace();
     }
 
@@ -1226,7 +1247,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         lock (_gate)
             page = _page;
         return _profile.Pages.GetValueOrDefault(page)?.GroupOf(key, ColumnsOf(displayKeys)) is { } member && member.Group.Keys(ColumnsOf(displayKeys)).All(k => k < displayKeys)
-            ? member : null;
+            ? (ViewOf(member.Group, ColumnsOf(displayKeys)), member.Column, member.Row) : null;
     }
 
     /// <summary>Draws and sends a key of a group that has no action of its own.</summary>
@@ -1250,6 +1271,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             string page;
             lock (_gate)
                 page = _page;
+            TickCarousels();
+            TickGroupTurns();
             if (_profile.Pages.GetValueOrDefault(page)?.Groups is not { Count: > 0 } groups)
                 return;
             var displayKeys = session?.Model.DisplayKeys ?? KeysWithoutModel;
@@ -1257,7 +1280,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             var now = DateTime.Now;
             for (var i = 0; i < groups.Count; i++)
             {
-                var group = groups[i];
+                var group = ViewOf(groups[i], columns);
                 var stamp = GroupFrame.Take(group, Groups, now, AppFaceOf(group)).Stamp(group);
                 lock (_groupStamps)
                 {
@@ -1292,10 +1315,15 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         var preview = PreviewActive;
         if (!control.HasDisplay || control.Index >= (session?.Model.DisplayKeys ?? KeysWithoutModel) || (session is null && !preview))
             return;
+        if (binding.Carousel is { } carousel && !IsScreensaverOn && !IsAsleep)
+        {
+            lock (binding.RenderGate)
+                Listen(carousel, binding);
+        }
         lock (_gate)
         {
             if (!_bindings.TryGetValue(control, out var current) || !ReferenceEquals(current, binding))
-                return; // replaced meanwhile
+                return; // replaced meanwhile, or another entry of the carousel shows
         }
 
         // One render at a time per key, so a slow stale render can never overwrite a newer one.
@@ -1313,6 +1341,12 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             : Themes.ForKey(DeckStyle, binding.Slot, control.Index)?.WithScene(null);
         var (hold, ran) = (HoldPart(binding), binding.Ran);
         var marks = PressMarks.Shows(binding.Slot, _profile.Presses, grouped is not null);
+        var (dots, at, waits, direction) = (0, 0, false, 1);
+        if (binding.Carousel is { } carousel && grouped is null)
+        {
+            lock (_gate)
+                (dots, at, waits, direction) = (carousel.Items.Count, carousel.Turner.At, carousel.Turner.Waits, carousel.Turner.Direction);
+        }
         Action<KeyCanvas> draw = canvas =>
         {
             if (ran is not null)
@@ -1337,6 +1371,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             if (live && binding.Slot.Menu is not null && binding.Flash is null)
                 MenuKeyAction.DrawSign(canvas);
             DrawPresses();
+            if (waits && binding.Flash is null)
+                canvas.RoundRectOutline(4, 4, 136, 136, 14, 8, Theme.Accent);
+            CarouselAction.DrawDots(canvas, dots, at);
             DrawStatus(canvas, binding, live);
 
             void DrawPresses()
@@ -1380,7 +1417,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                 return; // the page changed while this was drawn
         }
         if (session is not null && !IsScreensaverOn && !KeepCachedFrame(session, binding, control.Index, live))
-            Present(session, CurrentPage, control.Index, picture, cache: grouped is null && live && !pulses && style?.Album is null && binding.Flash is null && hold is null && ran is null && !binding.Shown.IsAnimated, state, scene);
+            Present(session, CurrentPage, control.Index, picture, cache: grouped is null && live && !pulses && style?.Album is null && binding.Flash is null && hold is null && ran is null && !binding.Shown.IsAnimated, state, scene,
+                grouped is { Group.Dots: (_, var pictureAt) } ? TurnOf(control) is { } turning ? new KeyTurn(turning, pictureAt, turning.Turner.Direction) { Keys = turning.Keys, Columns = turning.Group.Columns } : null
+                : binding.Carousel is null || grouped is not null ? null : new KeyTurn(binding.Carousel, at, direction));
     }
 
     private bool KeepCachedFrame(DeckSession session, Binding binding, int key, bool live)
@@ -1514,7 +1553,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private List<Binding> SnapshotBindings()
     {
         lock (_gate)
-            return [.. _bindings.Values];
+            return [.. _bindings.Values.SelectMany(b => b.Family)];
     }
 
     /// <summary>One line per control and service, for <c>Dockhand ctl status</c>.</summary>
@@ -1569,7 +1608,19 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
 
         public Control Control { get; }
         public Slot Slot { get; }
-        public string? Fingerprint { get; init; }
+        public string? Fingerprint { get; set; }
+
+        /// <summary>The carousel this is an entry of, or null.</summary>
+        public Carousel? Carousel { get; set; }
+
+        /// <summary>Everything that takes turns with it on its key, or only itself.</summary>
+        public IReadOnlyList<Binding> Family { get => _family ?? Carousel?.Items ?? [this]; set => _family = value; }
+        private IReadOnlyList<Binding>? _family;
+
+        /// <summary>The action the press counts for: the whole key, whichever entry was on show.</summary>
+        public string CountedAs { get => _countedAs ?? (Carousel is null ? Slot.Action : KeyCarousel.ActionId); set => _countedAs = value; }
+        private string? _countedAs;
+
         public DeckAction Action { get; }
 
         /// <summary>The action whose picture the key shows, if it is not <see cref="Action"/>.</summary>
@@ -1605,7 +1656,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         public bool? Flash { get; private set; }
 
         /// <summary>True if a double or long press does something here.</summary>
-        public bool HasExtras => Slot.Extras.Any() || Action.OwnExtraPress is not null;
+        public bool HasExtras => Slot.Extras.Any() || Action.OwnExtraPress is not null || Carousel?.TurnsByHolding == true || _runtime.GroupTurnsByHolding(Control);
 
         /// <summary>What a double or long press just ran, while the key shows it.</summary>
         public ActionFace? Ran { get; private set; }

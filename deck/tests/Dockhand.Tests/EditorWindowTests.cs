@@ -1,6 +1,7 @@
 #pragma warning disable CS0618 // Bitmap.Save(string): the simple overload is enough for test screenshots
 using System.Text.Json;
 using Avalonia;
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -35,7 +36,7 @@ public abstract class EditorWindowTests : IDisposable
           "lists": { "scenes": [ { "value": "1", "label": "Intro" }, { "value": "2", "label": "Main" } ] } }
         """;
 
-    private protected EditorSession Session(string profile, bool app = false)
+    private protected EditorSession Session(string profile, bool app = false, Action<IServiceCollection>? extra = null)
     {
         var path = Path.Combine(_dir, "profile.json");
         File.WriteAllText(path, profile);
@@ -45,7 +46,7 @@ public abstract class EditorWindowTests : IDisposable
             Directory.CreateDirectory(paths.ConnectAppsDirectory);
             File.WriteAllText(Path.Combine(paths.ConnectAppsDirectory, "desk.json"), Desk);
         }
-        return new EditorSession(paths, new ActionCatalogView(connectDirectory: paths.ConnectAppsDirectory),
+        return new EditorSession(paths, new ActionCatalogView(extra, connectDirectory: paths.ConnectAppsDirectory),
             new Dockhand.Core.Remote.DeckClient("dockhand-test-" + Guid.NewGuid().ToString("N")));
     }
 

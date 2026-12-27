@@ -25,15 +25,14 @@ public sealed class TogglSettings
     [Color]
     public string? ProjectColor { get; set; }
 
-    [Description("Optional text for the new time entry.")]
+    [Example("Text for the new time entry")]
     public string? Description { get; set; }
 
     /// <summary>Replaces the project name on the key.</summary>
-    [Description("A shorter name for the key, instead of the project name.")]
+    [Example("The project's name")]
     public string? Label { get; set; }
 
     /// <summary>A built-in icon name or a PNG file; drawn in the project colour.</summary>
-    [Description("A built-in icon, or your own PNG; drawn in the project colour.")]
     [Icon]
     public string? Icon { get; set; }
 }
