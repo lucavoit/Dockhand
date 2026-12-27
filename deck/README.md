@@ -119,8 +119,8 @@ a newer one, and test builds are numbered `0.2.<run>`.
 ## Linux
 
 The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
-everything that needs Windows is switched off there: menus and the ring at the pointer, the
-on-screen deck, media and volume keys, now playing, key presses sent to other windows, system stats and the
+so do menus, the ring at the pointer, the on-screen deck and pages that follow the program in front (see below for which desktops).
+What still needs Windows is switched off there: media and volume keys, now playing, key presses sent to other windows, system stats and the
 Credential Manager (secrets come from environment variables). The editor is the same Avalonia app
 (`Dockhand edit`). It has not been run on a real Linux desktop with a deck yet, so expect rough edges.
 
@@ -137,7 +137,22 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
 3. Autostart at login: `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
    (`flatpak run io.github.lucavoit.Dockhand autostart enable` for the Flatpak).
 
-The Flatpak is allowed all devices (for hidraw) and the network, and may create the autostart entry. Building the
+What the desktop decides:
+
+| | KDE (Bazzite) | Other desktops on X11 | Other desktops on Wayland (GNOME) |
+|---|---|---|---|
+| Menus, ring and on-screen deck opened from the deck or the tray | yes | yes | yes, but the ring may open where the pointer was last |
+| Shortcuts for menus, the on-screen deck and extra pads | yes | yes | no |
+| Pages that follow the program in front | yes | yes | no |
+
+Mouse buttons can't open menus on any of them; use a shortcut. Ctrl+Alt+F1 to F12 belong to Linux itself (it switches
+to a text screen), so pick something else; with Shift added they work. The on-screen deck closes when
+another program comes to the front, not with a click elsewhere. Linux gives F13 to F24
+other names, so a pad that sends them on their own may do nothing on KDE; let it send shortcuts such as
+Ctrl+Alt+Shift+F12 there.
+
+The Flatpak is allowed all devices (for hidraw), the network and the screen, may talk to KDE's window manager and
+shortcuts, and may create the autostart entry. Building the
 Flatpak needs `flatpak` and `flatpak-builder` and the freedesktop 26.08 runtime and SDK; see InstallKit's `docs/linux.md`.
 
 ## First run on the hardware
@@ -862,6 +877,9 @@ Decisions that shape the code, and why. New ones get added here.
 | **Own hidraw code on Linux** (`HidrawDeviceSource`), HidSharp stays on Windows | HidSharp waits for udev's messages to notice a deck being plugged in, and those don't reach a Flatpak. The kernel's files do, and they tell a deck without permission apart from no deck. It is about 200 lines. | HidSharp everywhere (no reconnect in the Flatpak); a second HID library. |
 | **Tray icon on Linux over D-Bus** (StatusNotifierItem and dbusmenu, `LinuxTrayIcon`) | As on Windows, the desktop draws icon and menu, and the running deck loads no UI framework. `Tmds.DBus.Protocol` is the library Avalonia already ships for the editor, so there is nothing new to trust. The same connection tells Dockhand about the lock screen and waking up. | Avalonia's tray icon (keeps the whole framework in memory); GTK or Qt. |
 | **Lock file and control pipe in `XDG_RUNTIME_DIR` on Linux** | Every start of a Flatpak has a `/tmp` of its own, where .NET would put both: a second start would not see the first, and the editor could not talk to the deck. | `/tmp`, as .NET does. |
+| **Menus, ring and on-screen deck on Linux are X11 windows** (`X11Screen`, `X11Picture`) | Wayland lets no program put a window at the pointer or in a corner, but every Wayland desktop runs Xwayland, where that works. It is the same idea as the Win32 windows: drawn by the deck itself, no focus, no UI framework, about 300 lines. The libraries are there on every desktop and in Flatpak's runtime. | The layer-shell protocol (not on GNOME, needs a Wayland library); Avalonia windows (keep the framework in memory). |
+| **KDE is asked for shortcuts, the pointer and the program in front** (`LinuxShortcuts`, `LinuxFront`) | Wayland tells a program none of these. KDE's shortcut service reports press and release, and its window manager runs a script of a few lines that says which window came to the front. The arrow keys, Enter and Esc are taken only while a menu is open. | The portal for shortcuts (a dialog for every change, and the user picks the keys, not Dockhand); reading `/dev/input` (sees everything typed). |
+| **An invisible window follows the mouse while a menu is open** (`LinuxPointer`) | Only a program's own windows hear about the mouse on Wayland. It covers the screen just as long as the menu is there, so clicks choose instead of reaching the program below, as on Windows. | Choosing with the deck and keyboard only. |
 
 ## Brand
 

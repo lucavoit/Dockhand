@@ -175,14 +175,14 @@ public sealed class Stage2Tests : IDisposable
     [InlineData("Ctrl+Alt+D", 0x3, 0x44)]
     [InlineData("win+shift+f1", 0xC, 0x70)]
     public void Popup_hotkey_parses(string text, int mods, int key) =>
-        Assert.Equal((mods, key), Dockhand.Host.Tray.TrayIcon.ParseHotkey(text));
+        Assert.Equal(new Dockhand.Host.Hotkey(mods, key), Dockhand.Host.Hotkey.Parse(text));
 
     [Theory]
     [InlineData("D")]           // no modifier: would steal a plain key
     [InlineData("Ctrl+Alt")]    // no key
     [InlineData("Ctrl+Banana")]
     public void Popup_hotkey_rejects(string text) =>
-        Assert.Null(Dockhand.Host.Tray.TrayIcon.ParseHotkey(text));
+        Assert.Null(Dockhand.Host.Hotkey.Parse(text));
 #pragma warning restore CA1416
 
     // ---- phone remote ------------------------------------------------------------------
