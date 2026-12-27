@@ -29,7 +29,7 @@ public sealed class ShareNotTests : IDisposable
     public void Dispose()
     {
         _client.Dispose();
-        Directory.Delete(_dir, recursive: true);
+        TempFolder.Delete(_dir);
     }
 
     private string Program => Path.Combine(_dir, "app", "ShareNot.exe");

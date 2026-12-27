@@ -314,6 +314,25 @@ public sealed partial class EditorSession : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>What keys and cards have in common under this name.</summary>
+    internal JsonElement? SharedValues(string name) => Document.Profile.Shared is { } all && all.TryGetValue(name, out var values) ? values : null;
+
+    internal void SetShared(string name, string key, System.Text.Json.Nodes.JsonNode? value)
+    {
+        Document.Edit(p =>
+        {
+            var values = new SettingsEditor([], SharedValues(name));
+            values.Set(key, value);
+            var all = new Dictionary<string, JsonElement>(p.Shared ?? []);
+            if (values.ToElement() is { } filled)
+                all[name] = filled;
+            else
+                all.Remove(name);
+            p.Shared = all.Count == 0 ? null : all;
+        }, $"shared {name} {key}");
+        Changed?.Invoke();
+    }
+
     /// <summary>Sets a key's own style from the inspector's form values; empty removes it.</summary>
     public void SetStyle(Control control, JsonElement? values)
     {

@@ -8,6 +8,7 @@ using Dockhand.Actions.Media;
 using Dockhand.Actions.Popups;
 using Dockhand.Actions.ShareNot;
 using Dockhand.Actions.Toggl;
+using Dockhand.Actions.Water;
 using Dockhand.Actions.Weather;
 using Dockhand.Core;
 using Dockhand.Core.Actions;
@@ -75,6 +76,11 @@ public static class DeckActionsRegistration
         services.AddSingleton<PlaceSearch>();
         services.AddDeckAction<WeatherAction>("info.weather", "Weather", "Info", "The weather now, rain in the next hours, a day, wind, UV, humidity or sunset. Press opens Glance.", ActionPlacement.Screen, menu: DeckMenu.Glance);
 
+        // Water
+        services.AddDeckService<WaterService>();
+        services.AddDeckAction<WaterAction>("water.drink", "Drink water", "Info", "A press adds a glass. Shows today's amount, the next drink, the day, the week or your streak.");
+        services.AddDeckAction<WaterRemindersAction>("water.reminders", "Water reminders", "Info", "Turns the amber \"Drink\" frame on or off.");
+
         // AI usage (replaces the old Stream Dock plugin and its Node helper)
         services.AddSingleton(_ => new ClaudeUsageReader());
         services.AddDeckHttpClient<CopilotQuotaClient>(CopilotQuotaClient.Hosts);
@@ -107,6 +113,7 @@ public static class DeckActionsRegistration
         // Cards for Glance
         services.AddGlanceCard<DeparturesCard, DeparturesCardSettings>("departures", "Train and bus", "The next departures of one route.", "train-front", "#38bdf8");
         services.AddGlanceCard<WeatherCard, WeatherCardSettings>("weather", "Weather", "Now, the next rain and the next days.", "cloud-sun", "#38bdf8");
+        services.AddGlanceCard<WaterCard, WaterCardSettings>("water", "Water", "What you drank today and when the next glass is due.", "glass-water", "#22b8cf");
         services.AddGlanceCard<TogglCard, TogglCardSettings>("toggl", "Toggl", "The running timer and today's hours.", "clock", "#e57cd8");
         services.AddGlanceCard<PcCard, PcCardSettings>("pc", "PC", "Processor, memory, graphics and temperature.", "cpu", "#34d399");
         services.AddGlanceCard<AiUsageCard, AiUsageCardSettings>("ai", "AI usage", "What is left of Claude Code or Copilot.", "sparkles", "#a78bfa");

@@ -143,7 +143,7 @@ public sealed class CarouselTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("dockhand-carousel-").FullName;
 
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
+    public void Dispose() => TempFolder.Delete(_dir);
 
     private static string A(string label) => $$"""{ "action": "test.say", "settings": { "label": "{{label}}" } }""";
 
