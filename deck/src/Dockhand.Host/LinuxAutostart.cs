@@ -17,7 +17,7 @@ public static class LinuxAutostart
             Type=Application
             Name=Dockhand
             Comment=Drives the stream controller
-            Exec={Command()}
+            Exec={Dockhand.Device.LinuxAccess.Command()}
             Icon=dockhand
             Terminal=false
             X-GNOME-Autostart-enabled=true
@@ -32,17 +32,6 @@ public static class LinuxAutostart
         File.Delete(EntryPath());
         Console.WriteLine("Autostart disabled.");
         return 0;
-    }
-
-    /// <summary>A Flatpak must start through flatpak, and an AppImage through its own file, not the unpacked copy.</summary>
-    internal static string Command()
-    {
-        var flatpak = Environment.GetEnvironmentVariable("FLATPAK_ID");
-        if (!string.IsNullOrEmpty(flatpak))
-            return $"flatpak run {flatpak}";
-        var image = Environment.GetEnvironmentVariable("APPIMAGE");
-        var exe = !string.IsNullOrEmpty(image) ? image : Environment.ProcessPath ?? throw new InvalidOperationException("Unknown executable path.");
-        return exe.Contains(' ') ? $"\"{exe}\"" : exe;
     }
 
     // HOME, not XDG_CONFIG_HOME: a Flatpak points that one into its own folder.

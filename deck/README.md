@@ -127,8 +127,10 @@ Credential Manager (secrets come from environment variables). The editor is the 
 Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`),
 **AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
 
-1. Let your user open the deck: copy `installer/linux/70-dockhand.rules` to `/etc/udev/rules.d/`, run
-   `sudo udevadm control --reload && sudo udevadm trigger`, and plug the deck in again.
+1. Let your user open the deck, once. `Dockhand udev` prints the rule, so for the Flatpak that is
+   `flatpak run io.github.lucavoit.Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules && sudo udevadm control --reload && sudo udevadm trigger`,
+   then plug the deck in again. Without it the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
+   The deck lights up by itself once the rule works; there is no need to restart Dockhand.
 2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
    With no tray, `Dockhand edit` opens the editor; run it again from the application menu or a terminal.
 3. Autostart at login: `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
@@ -856,6 +858,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Turning an integration off changes nothing it is used in** (`Integrations`, `Profile.Off`) | The profile only gets a list of what is off, and the deck and the editor leave it out while drawing, so turning it on is complete. Only *Remove them* edits the keys, as one undo step. | Taking keys and entries out and remembering them elsewhere. |
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
 | **One InstallKit 2.0 definition for MSI, .deb, .rpm, AppImage and Flatpak** | Windows builds the MSI, .deb and .rpm and Linux the AppImage and Flatpak, from the same app description, so the version and name can't drift apart. Bazzite is immutable, so the Flatpak is the one meant for it. The udev rule is a file to copy by hand: InstallKit doesn't write to `/etc` yet. | Own packaging scripts per format; Linux builds from source. |
+| **Own hidraw code on Linux** (`HidrawDeviceSource`), HidSharp stays on Windows | HidSharp waits for udev's messages to notice a deck being plugged in, and those don't reach a Flatpak. The kernel's files do, and they tell a deck without permission apart from no deck. It is about 200 lines. | HidSharp everywhere (no reconnect in the Flatpak); a second HID library. |
 
 ## Brand
 
