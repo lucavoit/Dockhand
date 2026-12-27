@@ -43,7 +43,7 @@ public static class DeckServiceCollectionExtensions
         if (deviceSource is not null)
             services.TryAddSingleton(deviceSource);
         else
-            services.TryAddSingleton<IHidDeviceSource, HidSharpDeviceSource>();
+            services.TryAddSingleton<IHidDeviceSource>(_ => OperatingSystem.IsLinux() ? new HidrawDeviceSource() : new HidSharpDeviceSource());
 
         services.TryAddSingleton<DeviceWatcher>();
         services.TryAddSingleton<ServiceSupervisor>();

@@ -55,6 +55,9 @@ public sealed class DeviceWatcher : IHostedService, IDisposable
 
     public DeckSession? Current { get; private set; }
 
+    /// <summary>What the person has to do before the deck can be used, or null.</summary>
+    public string? Problem { get; private set; }
+
     public event Action<DeckSession>? Connected;
     public event Action<DeckSession>? Disconnected;
 
@@ -123,6 +126,7 @@ public sealed class DeviceWatcher : IHostedService, IDisposable
                 else if (!_waitingLogged)
                     _log.LogInformation("No deck connected; waiting for one to be plugged in");
                 _waitingLogged = true;
+                Problem = null;
                 return; // wait for a Changed event
             }
 
@@ -146,7 +150,16 @@ public sealed class DeviceWatcher : IHostedService, IDisposable
                 foreach (var (key, jpeg) in frames)
                     connection.QueueFrame(key, jpeg);
                 _waitingLogged = false;
+                Problem = null;
                 _log.LogInformation("Connected to {Model}, pushed {Frames} cached frame(s) for page '{Page}'", candidate.Model, hashes.Count, page);
+            }
+            catch (DeckAccessException ex)
+            {
+                if (Problem is null)
+                    _log.LogWarning("Found {Model}, but it can't be opened. {Help}", candidate.Model.Name, ex.Message);
+                Problem = ex.Message;
+                _retry.Change(RetryInterval, Timeout.InfiniteTimeSpan);
+                return;
             }
             catch (Exception ex)
             {

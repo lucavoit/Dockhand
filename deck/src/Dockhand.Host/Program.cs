@@ -49,6 +49,7 @@ try
         "stats" => Stats(paths),
         "detect" => Detect(),
         "test" => await TestPatternAsync(),
+        "udev" when OperatingSystem.IsLinux() => PrintUdevRule(),
         "loadtest" => await LoadTest.RunAsync(options.Rest),
         "ctl" => await ControlPipe.SendAsync(string.Join(' ', options.Rest)),
         "secret" => Secret(options.Rest),
@@ -196,8 +197,43 @@ static int Stats(DeckPaths paths)
     return 0;
 }
 
+/// <summary>For "Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules".</summary>
+static int PrintUdevRule()
+{
+    Console.Write(LinuxAccess.Rules);
+    return 0;
+}
+
+static IHidDeviceSource DeckSource() => OperatingSystem.IsLinux() ? new HidrawDeviceSource() : new HidSharpDeviceSource();
+
+[System.Runtime.Versioning.SupportedOSPlatform("linux")]
+static int DetectOnLinux()
+{
+    using var source = new HidrawDeviceSource();
+    var found = source.List().Where(d => d.Vendor == 0x0300).ToList();
+    foreach (var d in found)
+        Console.WriteLine($"{d.Vendor:X4}:{d.Product:X4}  {d.Name}  ->  {DeviceModels.Find(d.Vendor, d.Product)?.ToString() ?? "unknown model, please report"}  {d.Path}{(d.IsDeck ? "" : "  (not the deck's own interface)")}");
+    if (found.Count == 0)
+        Console.WriteLine("No Ajazz/Mirabox deck found. Is it plugged in?");
+    foreach (var c in source.Enumerate())
+    {
+        try
+        {
+            source.Open(c).Dispose();
+            Console.WriteLine($"Usable: {c.Model} serial={c.SerialNumber ?? "-"}");
+        }
+        catch (IOException ex)
+        {
+            Console.WriteLine($"Not usable: {ex.Message}");
+        }
+    }
+    return found.Count > 0 ? 0 : 1;
+}
+
 static int Detect()
 {
+    if (OperatingSystem.IsLinux())
+        return DetectOnLinux();
     var devices = DeviceList.Local.GetHidDevices().ToList();
     var found = false;
     foreach (var group in devices.GroupBy(d => (d.VendorID, d.ProductID)))
@@ -213,7 +249,7 @@ static int Detect()
     }
     if (!found)
         Console.WriteLine("No Ajazz/Mirabox deck found. Is it plugged in (and the Stream Dock software closed)?");
-    var source = new HidSharpDeviceSource();
+    using var source = new HidSharpDeviceSource();
     foreach (var c in source.Enumerate())
         Console.WriteLine($"Usable: {c.Model} serial={c.SerialNumber ?? "-"}");
     return found ? 0 : 1;
@@ -221,7 +257,8 @@ static int Detect()
 
 static async Task<int> TestPatternAsync()
 {
-    using var source = new HidSharpDeviceSource();
+    var source = DeckSource();
+    using var _ = source as IDisposable;
     var candidate = source.Enumerate().FirstOrDefault();
     if (candidate is null)
     {
@@ -371,6 +408,7 @@ static int Usage()
         Dockhand stats                    how often each key was pressed, and keys never used
         Dockhand detect                   list connected decks and their USB ids
         Dockhand test                     light every key and print input (hardware check)
+        Dockhand udev                     Linux: print the rule that lets you use the deck without root
         Dockhand loadtest [report.md]     what Dockhand costs this PC, measured without touching the deck
         Dockhand ctl <command>            status | page <name> | next | prev | brightness <n> | sleep | wake | reload | quit
         Dockhand secret set|delete <name> store a token in Windows Credential Manager

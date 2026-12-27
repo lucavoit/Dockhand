@@ -1574,12 +1574,15 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             return [.. _bindings.Values.SelectMany(b => b.Family)];
     }
 
+    /// <summary>What the person has to do before the deck can be used, or null.</summary>
+    public string? DeckProblem => _watcher.Problem;
+
     /// <summary>One line per control and service, for <c>Dockhand ctl status</c>.</summary>
     public string Describe()
     {
         var sb = new StringBuilder();
         var session = _session;
-        sb.AppendLine(session is null ? "Device: not connected" : $"Device: {session.Model}");
+        sb.AppendLine(session is null ? $"Device: not connected{(DeckProblem is { } problem ? $". {problem}" : "")}" : $"Device: {session.Model}");
         sb.AppendLine($"Page: {CurrentPage}   Brightness: {Brightness}%   Asleep: {IsAsleep}");
         foreach (var binding in SnapshotBindings().OrderBy(b => b.Control.Type).ThenBy(b => b.Control.Index))
             sb.AppendLine($"  {binding.Control,-8} {binding.Slot.Action}{(binding.Slot.Menu is { } menu ? $"  opens '{menu}'" : "")}{(binding.Slot.Double is { } twice ? $"  double: {twice.Menu ?? twice.Action}" : "")}{(binding.Slot.Long is { } hold ? $"  long: {hold.Menu ?? hold.Action}" : "")}{(binding.DependenciesReady ? "" : "  (waiting for services)")}");
