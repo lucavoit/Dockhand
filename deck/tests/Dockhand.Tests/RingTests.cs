@@ -19,7 +19,7 @@ public sealed class RingTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("dockhand-ring-").FullName;
 
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
+    public void Dispose() => TempFolder.Delete(_dir);
 
     // ---- inputs ----
 
