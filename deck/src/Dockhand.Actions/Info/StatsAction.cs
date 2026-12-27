@@ -77,8 +77,9 @@ public sealed class StatsAction : DeckAction<StatsSettings>
     }
 
     /// <summary>Through the shell, because Task Manager asks Windows for higher rights. If it is open already, it comes to the front.</summary>
-    public static ProcessStartInfo TaskManager { get; } =
-        new(Path.Combine(Environment.SystemDirectory, "Taskmgr.exe")) { UseShellExecute = true };
+    public static ProcessStartInfo TaskManager { get; } = OperatingSystem.IsWindows()
+        ? new(Path.Combine(Environment.SystemDirectory, "Taskmgr.exe")) { UseShellExecute = true }
+        : new(File.Exists("/usr/bin/gnome-system-monitor") ? "gnome-system-monitor" : "plasma-systemmonitor") { UseShellExecute = false };
 
     public override Task OnKeyDownAsync()
     {

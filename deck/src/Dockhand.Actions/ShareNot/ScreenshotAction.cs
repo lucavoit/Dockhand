@@ -112,6 +112,8 @@ public sealed class ScreenshotAction(ShareNotClient client) : LabelledAction<Scr
             client.Record(Command(capture, mode));
         else if (tool == "sharenot" && client.IsInstalled)
             client.Run(Command(capture, mode));
+        else if (OperatingSystem.IsLinux())
+            LinuxScreenshot.Take(mode);
         else
             WindowsInput.SendChord(WindowsInput.ParseChord(Chord(mode)));
     }

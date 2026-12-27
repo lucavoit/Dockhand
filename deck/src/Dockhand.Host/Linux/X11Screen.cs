@@ -149,6 +149,19 @@ internal sealed unsafe class X11Screen(ILogger<X11Screen> log) : IDisposable
         return window;
     }
 
+    /// <summary>
+    /// A window that only catches the mouse and has no picture at all. Without a compositor, X11 would paint a see-through
+    /// one black, over the menu too. Xwayland doesn't pass such a window on, so it is for X11 alone.
+    /// </summary>
+    public nint CreateMouseCatcher(nint events, Action<X11.Event> handler)
+    {
+        var attributes = new X11.SetWindowAttributes { OverrideRedirect = 1, EventMask = events };
+        const uint inputOnly = 2;
+        var window = X11.XCreateWindow(Display, Root, 0, 0, 1, 1, 0, 0, inputOnly, 0, X11.OverrideRedirect | X11.EventMask, ref attributes);
+        _windows[window] = handler;
+        return window;
+    }
+
     /// <summary>What the window manager writes on the screen, such as which window is in front.</summary>
     public void ListenToProperties(Action<X11.Event> handler)
     {

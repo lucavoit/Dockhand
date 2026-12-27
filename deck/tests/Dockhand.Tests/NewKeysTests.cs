@@ -175,9 +175,14 @@ public sealed class ScriptAndStatsTests
     public void Stats_press_opens_task_manager()
     {
         var start = Dockhand.Actions.Info.StatsAction.TaskManager;
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Contains("system", start.FileName); // KDE's or GNOME's system monitor
+            Assert.Contains("monitor", start.FileName);
+            return;
+        }
         Assert.True(start.UseShellExecute); // without the shell, Windows refuses to start it with normal rights
         Assert.EndsWith("Taskmgr.exe", start.FileName);
-        if (OperatingSystem.IsWindows())
-            Assert.True(File.Exists(start.FileName), start.FileName);
+        Assert.True(File.Exists(start.FileName), start.FileName);
     }
 }

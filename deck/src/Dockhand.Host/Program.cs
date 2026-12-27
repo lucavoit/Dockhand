@@ -349,7 +349,7 @@ static async Task<int> CopilotLoginAsync(DeckPaths paths, bool ownWindow)
     {
         using var provider = CliServices(paths);
         await provider.GetRequiredService<CopilotQuotaClient>().LoginAsync(Console.WriteLine, CancellationToken.None, OpenBrowser);
-        Console.WriteLine("Signed in. Token saved to Windows Credential Manager as Dockhand:copilot.");
+        Console.WriteLine($"Signed in. Token saved to {SecretStore.Place} as Dockhand:copilot.");
         return 0;
     }
 }

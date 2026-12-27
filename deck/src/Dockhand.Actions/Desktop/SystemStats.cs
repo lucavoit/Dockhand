@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace Dockhand.Actions.Desktop;
 
 /// <summary>
-/// PC resource readings from what Windows already provides: kernel times (CPU), memory status,
+/// PC resource readings from what the system already provides. On Windows:  kernel times (CPU), memory status,
 /// drive sizes, network byte counters and performance counters (GPU, ACPI temperature). No
 /// driver, no admin rights, no extra package. One shared sampler, read at most once a second.
 /// </summary>
@@ -22,6 +22,8 @@ public static class SystemStats
     private static long _rx = -1, _tx = -1, _netAt;
 
     private static Pdh? _pdh;
+
+    private static readonly LinuxStats Linux = new();
 
     /// <param name="Cpu">CPU load 0–100.</param>
     /// <param name="Ram">Memory in use 0–100.</param>
@@ -53,7 +55,7 @@ public static class SystemStats
     {
         try
         {
-            var info = new DriveInfo(drive);
+            var info = new DriveInfo(Drive(drive));
             return info.IsReady && info.TotalSize > 0 ? 100.0 * (info.TotalSize - info.TotalFreeSpace) / info.TotalSize : null;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
@@ -62,11 +64,15 @@ public static class SystemStats
         }
     }
 
+    /// <summary>Linux has no letters: they mean the disk with the user's files, which a Flatpak sees only through its own folder there.</summary>
+    internal static string Drive(string drive) =>
+        OperatingSystem.IsLinux() && drive.TrimEnd('\\', '/') is [_, ':'] ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create) : drive;
+
     public static double? DiskFreeGb(string drive)
     {
         try
         {
-            var info = new DriveInfo(drive);
+            var info = new DriveInfo(Drive(drive));
             return info.IsReady ? info.TotalFreeSpace / 1e9 : null;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
@@ -77,6 +83,8 @@ public static class SystemStats
 
     private static double? Cpu()
     {
+        if (OperatingSystem.IsLinux())
+            return Linux.Cpu();
         if (!OperatingSystem.IsWindows() || !GetSystemTimes(out var idle, out var kernel, out var user))
             return null;
         var total = kernel + user; // kernel time includes idle time
@@ -140,6 +148,8 @@ public static class SystemStats
 
     private static (double?, double?) Counters()
     {
+        if (OperatingSystem.IsLinux())
+            return (Linux.Gpu(), Linux.Temperature());
         if (!OperatingSystem.IsWindows())
             return (null, null);
         _pdh ??= Pdh.TryOpen();

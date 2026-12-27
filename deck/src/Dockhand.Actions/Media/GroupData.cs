@@ -24,7 +24,7 @@ public sealed class GroupData(NowPlayingService media) : IGroupData
         Add("CPU", s.Cpu, "%");
         Add("RAM", s.Ram, "%");
         Add("GPU", s.Gpu, "%");
-        Add("Disk C", SystemStats.DiskUsed("C:"), "%");
+        Add(OperatingSystem.IsWindows() ? "Disk C" : "Disk", SystemStats.DiskUsed("C:"), "%");
         Add("Temp", s.TemperatureC, "°");
         Add("Down MB/s", s.DownBytesPerSecond / 1e6, "MB/s", 12);
         return list;

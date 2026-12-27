@@ -105,7 +105,7 @@ public sealed partial class LinuxScreenTests : IDisposable
         var (x, y, width, height) = Place(picture.Window);
         Assert.InRange(x + width / 2, 598, 602);
         Assert.InRange(y + height / 2, 398, 402);
-        Assert.NotEqual(0, Pixel(600, 400) & 0xffffff);
+        await Wait.Until(() => (Pixel(600, 400) & 0xffffff) != 0, because: "nothing covers the ring");
         MoveTo(680, 400);
         await Wait.Until(() => ring.Chosen == "Right", because: "the pointer moved to it");
         Up('j', Alt, Ctrl);

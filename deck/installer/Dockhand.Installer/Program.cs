@@ -34,6 +34,8 @@ return InstallerHost.Run(args, plan =>
             .WithFlatpakPermission("--socket=pulseaudio") // volume and mute, with PipeWire too
             .WithFlatpakPermission("--talk-name=org.kde.plasmashell") // its volume bar
             .WithFlatpakPermission("--talk-name=org.mpris.MediaPlayer2.*") // what is playing, and the media keys
+            .WithFlatpakPermission("--talk-name=org.freedesktop.secrets") // tokens and passwords
+            .WithFlatpakPermission("--talk-name=org.kde.Spectacle") // screenshots
             // Menus, the ring and the on-screen deck: KDE says which program is in front and where the mouse is, and has the shortcuts.
             .WithFlatpakPermission("--talk-name=org.kde.KWin")
             .WithFlatpakPermission("--talk-name=org.kde.kglobalaccel")
