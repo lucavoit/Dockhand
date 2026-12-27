@@ -1,3 +1,4 @@
+using Dockhand.Core;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -341,7 +342,7 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
     internal string Tooltip()
     {
         var device = runtime.Model?.Name ?? "no deck (virtual only)";
-        var text = $"Dockhand · {device} · {runtime.CurrentPage}{(runtime.IsAsleep ? " · screen off" : "")}";
+        var text = $"Dockhand {AppVersion.Text} · {device} · {runtime.CurrentPage}{(runtime.IsAsleep ? " · screen off" : "")}";
         return text.Length > 127 ? text[..127] : text;
     }
 
@@ -368,6 +369,7 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
             AppendMenuW(menu, MfString, CmdLogs, "Open logs");
             AppendMenuW(menu, MfSeparator, 0, null);
             AppendMenuW(menu, MfString, CmdQuit, "Quit Dockhand");
+            AppendMenuW(menu, MfString | MfGrayed, 0, $"Dockhand {AppVersion.Text}");
             SetMenuDefaultItem(menu, CmdOpenEditor, 0);
 
             GetCursorPos(out var pt);

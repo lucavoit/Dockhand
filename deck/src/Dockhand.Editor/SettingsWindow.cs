@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Dockhand.Core;
 using Dockhand.Core.Actions;
 using KeyCanvas = Dockhand.Core.Rendering.KeyCanvas;
 using IconLibrary = Dockhand.Core.Rendering.IconLibrary;
@@ -51,7 +52,8 @@ internal sealed class SettingsWindow : Window
             _tabs.Add((tab, button));
             nav.Children.Add(button);
         }
-        var side = new Border { Width = 216, Background = Ui.Surface, BorderBrush = Ui.LineSoft, BorderThickness = new Thickness(0, 0, 1, 0), Child = nav };
+        var version = new TextBlock { Text = $"Dockhand {AppVersion.Text}", Foreground = Ui.Dim, FontSize = 12, Margin = new Thickness(16, 0, 12, 14), VerticalAlignment = VerticalAlignment.Bottom, Name = "Version" };
+        var side = new Border { Width = 216, Background = Ui.Surface, BorderBrush = Ui.LineSoft, BorderThickness = new Thickness(0, 0, 1, 0), Child = new Grid { Children = { nav, version } } };
         DockPanel.SetDock(side, Dock.Left);
         Content = new DockPanel { Children = { side, _content } };
         // Tunnelled, so a key that is being learned never also presses a button or closes the window.
