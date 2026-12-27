@@ -70,19 +70,12 @@ catch (Exception ex) when (options.Verb is not (null or "run"))
 
 static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
 {
-    Mutex? mutex = null;
-    var first = false;
-    try
+    using var single = SingleInstance.TryTake();
+    if (single is null)
     {
-        mutex = new Mutex(initiallyOwned: true, @"Local\Dockhand", out first);
-    }
-    catch (UnauthorizedAccessException)
-    {
-        // Held by an instance running as administrator.
-    }
-    using var single = mutex;
-    if (!first)
-    {
+        // The application menu starts Dockhand itself, so there a second start means "show me something".
+        if (OperatingSystem.IsLinux() && !noTray && defaultPaths && HasDesktop())
+            return Edit(paths);
         Console.Error.WriteLine("Dockhand is already running.");
         return 0;
     }
@@ -120,6 +113,12 @@ static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
 
     if (OperatingSystem.IsWindows() && !noTray)
         builder.Services.AddHostedService<Dockhand.Host.Tray.TrayIcon>();
+    if (OperatingSystem.IsLinux())
+    {
+        builder.Services.AddHostedService<Dockhand.Host.Linux.LinuxSession>();
+        if (!noTray)
+            builder.Services.AddHostedService<Dockhand.Host.Linux.LinuxTrayIcon>();
+    }
 
     using var host = builder.Build();
     // The very first start opens the editor by itself, with the getting-started wizard.
@@ -128,10 +127,14 @@ static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
         {
             if (OperatingSystem.IsWindows())
                 Dockhand.Host.Tray.TrayIcon.OpenEditor();
+            else if (OperatingSystem.IsLinux() && HasDesktop())
+                Dockhand.Host.Linux.TrayMenu.OpenEditor();
         });
     host.Run();
     return 0;
 }
+
+static bool HasDesktop() => Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 } || Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 };
 
 /// <summary>The editor runs in its own process on an STA thread (Windows UI requirement); the deck keeps running.</summary>
 static int Edit(DeckPaths paths)

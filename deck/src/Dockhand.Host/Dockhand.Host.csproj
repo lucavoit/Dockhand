@@ -38,5 +38,7 @@
   </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="Dockhand.Tests" />
+    <!-- the tray icon on Linux; Windows takes it from the .ico -->
+    <EmbeddedResource Include="..\..\installer\Dockhand.Installer\icon.png" LogicalName="dockhand.png" />
   </ItemGroup>
 </Project>

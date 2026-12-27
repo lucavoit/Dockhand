@@ -60,7 +60,7 @@ for n in sorted(numbers):
     (fixes if re.match(r"(Fix|Bring back)\b", pr["title"]) else new).append(text)
 
 out = [
-    f"Windows installer for Dockhand {version}. Check it against `SHA256SUMS.txt` if you like.",
+    f"Dockhand {version} for Windows and Linux. Check the files against `SHA256SUMS.txt` if you like.",
     "",
     "For research purposes only. The build is unsigned, so Windows SmartScreen will warn on first run.",
     "",

@@ -5,8 +5,8 @@ public sealed class DeckPaths
 {
     public DeckPaths(string? profileOverride = null, string? dataOverride = null)
     {
-        ConfigDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dockhand");
-        DataDirectory = dataOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dockhand");
+        ConfigDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "Dockhand");
+        DataDirectory = dataOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Dockhand");
         ProfilePath = profileOverride ?? Path.Combine(ConfigDirectory, "profile.json");
     }
 

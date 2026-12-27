@@ -119,7 +119,7 @@ a newer one, and test builds are numbered `0.2.<run>`.
 ## Linux
 
 The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
-everything that needs Windows is switched off there: the tray icon, menus and the ring at the pointer, the
+everything that needs Windows is switched off there: menus and the ring at the pointer, the
 on-screen deck, media and volume keys, now playing, key presses sent to other windows, system stats and the
 Credential Manager (secrets come from environment variables). The editor is the same Avalonia app
 (`Dockhand edit`). It has not been run on a real Linux desktop with a deck yet, so expect rough edges.
@@ -132,7 +132,8 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
    then plug the deck in again. Without it the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
    The deck lights up by itself once the rule works; there is no need to restart Dockhand.
 2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
-   With no tray, `Dockhand edit` opens the editor; run it again from the application menu or a terminal.
+   The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension).
+   Starting Dockhand again from the application menu opens the editor.
 3. Autostart at login: `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
    (`flatpak run io.github.lucavoit.Dockhand autostart enable` for the Flatpak).
 
@@ -859,6 +860,8 @@ Decisions that shape the code, and why. New ones get added here.
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
 | **One InstallKit 2.0 definition for MSI, .deb, .rpm, AppImage and Flatpak** | Windows builds the MSI, .deb and .rpm and Linux the AppImage and Flatpak, from the same app description, so the version and name can't drift apart. Bazzite is immutable, so the Flatpak is the one meant for it. The udev rule is a file to copy by hand: InstallKit doesn't write to `/etc` yet. | Own packaging scripts per format; Linux builds from source. |
 | **Own hidraw code on Linux** (`HidrawDeviceSource`), HidSharp stays on Windows | HidSharp waits for udev's messages to notice a deck being plugged in, and those don't reach a Flatpak. The kernel's files do, and they tell a deck without permission apart from no deck. It is about 200 lines. | HidSharp everywhere (no reconnect in the Flatpak); a second HID library. |
+| **Tray icon on Linux over D-Bus** (StatusNotifierItem and dbusmenu, `LinuxTrayIcon`) | As on Windows, the desktop draws icon and menu, and the running deck loads no UI framework. `Tmds.DBus.Protocol` is the library Avalonia already ships for the editor, so there is nothing new to trust. The same connection tells Dockhand about the lock screen and waking up. | Avalonia's tray icon (keeps the whole framework in memory); GTK or Qt. |
+| **Lock file and control pipe in `XDG_RUNTIME_DIR` on Linux** | Every start of a Flatpak has a `/tmp` of its own, where .NET would put both: a second start would not see the first, and the editor could not talk to the deck. | `/tmp`, as .NET does. |
 
 ## Brand
 

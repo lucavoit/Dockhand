@@ -26,4 +26,9 @@ return InstallerHost.Run(args, plan =>
             // The deck talks to the controller over hidraw and to other apps over the network.
             .WithFlatpakPermission("--device=all")
             .WithFlatpakPermission("--share=network")
+            // The tray icon, and hearing about the lock screen and waking up.
+            .WithFlatpakPermission("--talk-name=org.kde.StatusNotifierWatcher")
+            .WithFlatpakPermission("--talk-name=org.freedesktop.ScreenSaver")
+            .WithFlatpakPermission("--talk-name=org.gnome.ScreenSaver")
+            .WithFlatpakPermission("--system-talk-name=org.freedesktop.login1")
             .WithFlatpakPermission("--filesystem=~/.config/autostart:create")))); // for "autostart enable"
