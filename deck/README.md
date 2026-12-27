@@ -125,8 +125,7 @@ passwords and tokens, and screenshots. The editor is the same Avalonia app (`Doc
 real Linux desktop with a deck yet, so expect rough edges.
 
 What still needs Windows: ShareNot (GIFs, videos, its menu) and PowerShell scripts. In the
-Flatpak, keys that start or close a program and the PC stats key's press don't work either, because the sandbox keeps
-Dockhand away from other programs; websites open fine. For the same reason it can't start a connected app that isn't running. The AppImage, .deb and .rpm have no such limit.
+Flatpak, keys can't start programs until you allow it (step 4 below); closing them works on KDE without that. The AppImage, .deb and .rpm have no such limit.
 
 Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`),
 **AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
@@ -140,6 +139,10 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
    Starting Dockhand again from the application menu opens the editor.
 3. Autostart at login: `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
    (`flatpak run io.github.lucavoit.Dockhand autostart enable` for the Flatpak).
+4. Flatpak only, if keys should start programs or connected apps:
+   `flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.lucavoit.Dockhand`, then start Dockhand again.
+   It lets Dockhand run any command as you, outside the Flatpak's sandbox. Closing by force needs it too. Undo it with
+   `--no-talk-name` in place of `--talk-name`.
 
 What the desktop decides:
 
@@ -899,6 +902,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Key presses on Linux go through the desktop's RemoteDesktop portal** (`LinuxInput`), and through XTEST on X11 | The desktop asks the user once and can take it back, it works inside a Flatpak, and characters follow the user's layout. While the question is open nothing is queued, so a password can't end up in another window. | `/dev/uinput`: needs a rule that lets every program of the user press keys, and knows only key positions, not the layout. `ydotool`, `wtype`: another program to install; `wtype` doesn't work on KDE. |
 | **Secrets on Linux in the Secret Service** (`LinuxSecretStore`) | KWallet, GNOME Keyring and KeePassXC all offer it on D-Bus, also to a Flatpak. After a "no" to unlocking, keys don't ask again for ten minutes. A variable `AJAZZDECK_SECRET_<NAME>` comes first, for machines without a desktop. | A file with a password of its own; `libsecret` (one more library for a few calls). |
 | **Load and temperature on Linux from `/proc` and `/sys`** (`LinuxStats`) | Plain files that need no rights or tools and work in a Flatpak. | NVIDIA's library (not in the Flatpak's reach, and could not be tried); starting `sensors` or `nvidia-smi` every second. |
+| **The Flatpak starts programs only after you allow it** (`OutsideSandbox`) | Starting any program means leaving the sandbox (`flatpak-spawn --host`), and Flatpak has no smaller permission for it. A key says how to allow it when it is pressed without. Closing goes through a KWin script, which needs nothing more. | The permission in the package (every install could run anything); no starting at all. |
 | **On Linux a notification asks whether an app may connect** (`LinuxConnectPrompt`) | Every desktop has them, with buttons, and a Flatpak may show them. Only the "Allow" button counts as a yes. The text says what Dockhand may start and where presses go, with the app's own words made harmless. | A window of our own (the deck process has no UI framework; starting the editor for it takes seconds); the portal's notifications (need an installed app, so not from a plain folder). |
 | **Screenshots on Linux by Spectacle, else the portal** (`LinuxScreenshot`) | The user's own tool, with its folder, clipboard and editing. | Pressing its shortcuts (they can be changed); taking the picture in Dockhand (Wayland asks each time). |
 

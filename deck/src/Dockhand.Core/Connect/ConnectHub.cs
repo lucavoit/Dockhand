@@ -477,12 +477,12 @@ public sealed class ConnectHub : IExternalActionSource, IDisposable
         try
         {
             var (file, args) = SplitCommand(commandLine);
-            if (!File.Exists(file))
+            if (!Linux.OutsideSandbox.InFlatpak && !File.Exists(file)) // a Flatpak can't see it
             {
                 _log.LogWarning("Launch target {File} does not exist", file);
                 return;
             }
-            Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(file) ?? "" })?.Dispose();
+            Linux.OutsideSandbox.Start(new ProcessStartInfo(file, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(file) ?? "" })?.Dispose();
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
