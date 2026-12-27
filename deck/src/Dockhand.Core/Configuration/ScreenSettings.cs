@@ -52,8 +52,9 @@ public sealed class SaverTile
 /// <summary>profile.json <c>"screen"</c>: what the deck does when nobody touches it.</summary>
 public sealed class ScreenSettings
 {
-    [DisplayName("Minutes until it shows")]
-    [Description("Counts from the last press. 0 = never.")]
+    [DisplayName("Without a press")]
+    [Description("The screensaver also comes on when you haven't pressed anything for this long.")]
+    [Choices("0|Never", "1|After 1 minute", "2|After 2 minutes", "5|After 5 minutes", "10|After 10 minutes", "15|After 15 minutes", "30|After 30 minutes", "60|After 1 hour")]
     public int ScreensaverAfterMinutes { get; set; }
 
     [DisplayName("Show while Windows is locked")]
@@ -61,23 +62,24 @@ public sealed class ScreenSettings
     public bool ScreensaverWhenLocked { get; set; } = true;
 
     [DisplayName("Picture")]
-    [Description("A picture or animated GIF spread across all keys.")]
+    [Description("One picture or animated GIF, spread across all keys.")]
     [Icon]
     public string? ScreensaverImage { get; set; }
 
     public const string Fill = "fill", Fit = "fit", Stretch = "stretch", Tile = "tile", Center = "center";
 
-    [DisplayName("Fit")]
-    [Description("Fill: covers all keys, edges are cut off. Fit: the whole picture. Stretch: the whole picture, distorted to cover all keys. Tile: repeats it in its own size. Center: once, in its own size.")]
-    [Choices(Fill, Fit, Stretch, Tile, Center)]
+    [DisplayName("How it fits")]
+    [Choices(Fill + "|Fill all keys, cut off the edges", Fit + "|Show the whole picture", Stretch + "|Stretch over all keys", Tile + "|Repeat in its own size", Center + "|Once, in its own size")]
+    [ShowWhen(nameof(ScreensaverImage), "!")]
     public string ScreensaverFit { get; set; } = Fill;
 
-    [DisplayName("Size in percent")]
-    [Description("On top of the choice above, 10\u20131000.")]
+    [DisplayName("Size")]
+    [Unit("%")]
+    [ShowWhen(nameof(ScreensaverImage), "!")]
     public int ScreensaverScale { get; set; } = 100;
 
-    [DisplayName("Color where the picture ends")]
-    [Description("Black if empty.")]
+    [DisplayName("Background color")]
+    [Description("Without one: black.")]
     [Color]
     public string? ScreensaverBackground { get; set; }
 
@@ -107,8 +109,9 @@ public sealed class ScreenSettings
         return tiles;
     }
 
-    [DisplayName("Minutes until the screen turns off")]
-    [Description("Counts from the last press. 0 = never.")]
+    [DisplayName("Turn the screen off")]
+    [Description("Counts from the last press. The next press turns it on again.")]
+    [Choices("0|Never", "1|After 1 minute", "5|After 5 minutes", "10|After 10 minutes", "15|After 15 minutes", "30|After 30 minutes", "60|After 1 hour", "120|After 2 hours")]
     public int SleepAfterMinutes { get; set; }
 
     [JsonIgnore]

@@ -16,7 +16,7 @@ namespace Dockhand.Editor;
 internal sealed partial class Inspector
 {
     private static readonly (string Mode, string Label)[] IndicatorModes =
-        [(GroupLayouts.Off, "Off"), (GroupLayouts.IconOnly, "Icon"), (GroupLayouts.TextOnly, "Text"), (GroupLayouts.Both, "Icon and text")];
+        [(GroupLayouts.Off, "No"), (GroupLayouts.IconOnly, "Icon"), (GroupLayouts.TextOnly, "Text"), (GroupLayouts.Both, "Both")];
 
     private void BuildGroup(DeckControl control)
     {
@@ -43,31 +43,49 @@ internal sealed partial class Inspector
         {
             if (field.Key == "text" && pictures[open].Show != GroupOptions.TextKind || field.Key == "image" && pictures[open].Show != GroupOptions.ImageKind)
                 continue;
-            if (field.Key == "gap") // from here on it is about the whole group
+            if (field.Key == "gap") // the first one about the whole group
                 AddFitting();
-            card.Children.Add(FieldEditor(editor, field, v => _session.SetPictureOptions(group, open, v)));
+            if (field.Key == "layout")
+            {
+                // Only the layouts made for this picture and size; with one there is nothing to choose.
+                var fitting = GroupLayouts.For(pictures[open].Show, columns, rows).ToList();
+                if (fitting.Count > 1)
+                    card.Children.Add(FieldEditor(editor, field with { Choices = [.. fitting.Select(l => l.Id)], Names = fitting.ToDictionary(l => l.Id, l => l.Label).Append(new("", "The usual one")).ToDictionary() }, Save));
+                continue;
+            }
+            if (field.Key is "gap" or "plain")
+                continue; // below, with what few people change
+            if (field.Key == "indicator")
+            {
+                card.Children.Add(Field(field.Label, Choice("Signs", IndicatorModes, group.Indicator, mode => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    editor.Set("indicator", mode);
+                    Save(editor.ToElement());
+                    Rebuild(); // what depends on it comes or goes
+                })), null));
+                continue;
+            }
+            card.Children.Add(FieldEditor(editor, field, Save));
         }
+        void Save(JsonElement? v) => _session.SetPictureOptions(group, open, v);
 
         void AddFitting()
         {
-            var fitting = GroupLayouts.For(pictures[open].Show, columns, rows).Select(l => l.Label).ToList();
-            if (fitting.Count > 0)
-                card.Children.Add(Note($"Layouts made for {columns} \u00D7 {rows}: {string.Join(", ", fitting)}."));
             BuildGroupPress(card, control, group, open);
             if (pictures.Count > 1)
                 BuildGroupTurning(card, control, group, pictures);
             else
                 BuildAddPicture(card, group, pictures.Count);
-            card.Children.Add(Ui.Label("All keys of the group"));
         }
 
+        var more = Folded("group", "More about this group");
         if (_session.SelectedSlot is { } slot && (slot.Action.Length > 0 || slot.Menu is not null))
         {
-            var items = new List<string> { $"Same as the group ({Label(group.Indicator)})" };
+            var items = new List<string> { $"As the group ({Label(group.Indicator)})" };
             items.AddRange(IndicatorModes.Select(m => m.Label));
             var combo = new ComboBox
             {
-                ItemsSource = items,
+                Name = "KeySign", ItemsSource = items,
                 SelectedIndex = slot.Indicator is null ? 0 : 1 + Array.FindIndex(IndicatorModes, m => m.Mode == slot.Indicator),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
@@ -76,8 +94,10 @@ internal sealed partial class Inspector
                 if (!_building)
                     _session.SetIndicator(control, combo.SelectedIndex <= 0 ? null : IndicatorModes[combo.SelectedIndex - 1].Mode);
             };
-            card.Children.Add(Field("Indicator on this key", combo, "Names this key's action on the group's picture."));
+            more.Children.Add(Field($"What {Heading(control).ToLowerInvariant()} shows", combo, "Only for this key."));
         }
+        foreach (var field in fields.Where(f => f.Key is "plain" or "gap"))
+            more.Children.Add(FieldEditor(editor, field, Save));
 
         var ungroup = Ui.Button("Ungroup", "ghost", "Show the keys on their own again. Their actions stay.");
         ungroup.Click += (_, _) => _session.RemoveGroup(group);
@@ -88,18 +108,22 @@ internal sealed partial class Inspector
 
     private void BuildNewGroup(DeckControl control)
     {
-        var card = Section("Group keys", "Merge this key with its neighbours (to the right and below) into one bigger display. Each key keeps its own action.");
+        var card = Folded("group-keys", "Merge with neighbours", "One bigger display over several keys. Each key keeps its own action.");
         var sizes = new (int Columns, int Rows, string Label)[] { (2, 1, "2 wide"), (3, 1, "3 wide"), (1, 2, "2 tall"), (2, 2, "2 \u00D7 2"), (3, 2, "All six") };
         var row = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var (columns, rows, label) in sizes)
         {
-            var fits = _session.CanGroup(control.Index, columns, rows);
-            var button = Ui.Button(label, "ghost", fits ? "Merge this key with its neighbours" : "Doesn't fit from this key: select the top left key of the group");
-            button.IsEnabled = fits;
+            if (!_session.CanGroup(control.Index, columns, rows))
+                continue;
+            var button = Ui.Button(label, "quiet", "This key and those to the right and below");
             button.Margin = new Thickness(0, 0, 8, 8);
+            button.Name = $"Group_{columns}x{rows}";
             button.Click += (_, _) => _session.CreateGroup(control.Index, columns, rows);
             row.Children.Add(button);
         }
-        card.Children.Add(row);
+        if (row.Children.Count > 0)
+            card.Children.Add(row);
+        if (row.Children.Count < sizes.Length)
+            card.Children.Add(Note(row.Children.Count == 0 ? "Nothing fits from this key. Select the key at the top left of where the display should be." : "For more sizes, select the key at the top left of where the display should be."));
     }
 }

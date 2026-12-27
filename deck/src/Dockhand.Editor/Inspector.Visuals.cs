@@ -80,6 +80,8 @@ internal sealed partial class Inspector
         AddForm(Section("Album colors"), album, v => _session.SetVisuals(x => x.Album = v), f => f.Key == "keys" || album.Keys != AlbumSettings.None, reloadOn: "keys");
     }
 
+    private static string MotionName(string key, string value) => SettingsSchema.ForSettings(typeof(MotionSettings)).First(f => f.Key == key).NameOf(value).ToLowerInvariant();
+
     private void BuildMotionScreen()
     {
         var motion = Section(null);

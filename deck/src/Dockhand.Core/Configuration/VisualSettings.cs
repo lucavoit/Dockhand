@@ -44,7 +44,7 @@ public sealed class ThemeSettings
 
     /// <summary>Night all day unless chosen otherwise: keys are small screens, and dark is what decks and most themes start from.</summary>
     [DisplayName("Colors to show")]
-    [Choices(AlwaysNight, AlwaysDay, ByTime, ByWindows)]
+    [Choices(AlwaysNight, AlwaysDay, ByTime + "|By time", ByWindows + "|Like Windows")]
     public string Switch { get; set; } = AlwaysNight;
 
     /// <summary>True if day and night take turns.</summary>
@@ -58,11 +58,12 @@ public sealed class ThemeSettings
     public string NightFrom { get; set; } = "19:00";
 
     [DisplayName("Brightness by day")]
-    [Description("In percent. A brightness knob still works until the next change.")]
+    [Unit("%")]
+    [Description("A brightness knob still works until the next change.")]
     public int DayBrightness { get; set; } = 100;
 
     [DisplayName("Brightness at night")]
-    [Description("In percent.")]
+    [Unit("%")]
     public int NightBrightness { get; set; } = 70;
 
     /// <summary>Only read: profiles older than themes kept two looks here. See <see cref="Themes.Migrate"/>.</summary>
@@ -109,12 +110,13 @@ public sealed class AlbumSettings
     public const string None = "none", Music = "music", All = "all";
     public const string Icons = "icons", Key = "key", Cover = "cover";
 
-    [Description("Which keys take their colors from the cover. Warnings and live states keep theirs.")]
-    [Choices(None, Music, All)]
+    [DisplayName("Color keys like the cover")]
+    [Description("Warnings and live states keep their colors.")]
+    [Choices(None + "|No keys", Music + "|Music keys", All + "|All keys")]
     public string Keys { get; set; } = None;
 
-    [Description("icons: only the icons. key: the background too, flowing across the deck. cover: the cover itself, spread over the keys.")]
-    [Choices(Icons, Key, Cover)]
+    [DisplayName("How much")]
+    [Choices(Icons + "|Only the icons", Key + "|The background too", Cover + "|The cover itself, over all keys")]
     public string Strength { get; set; } = Key;
 
     [DisplayName("Own colors while paused")]
@@ -129,16 +131,17 @@ public sealed class MotionSettings
     public const string Flap = "split-flap", Slide = "slide", Deal = "deal", Fade = "fade";
 
     [DisplayName("Key press")]
-    [Choices(Dip, Ripple, Bounce, Invert, None)]
+    [Choices(Dip + "|Sinks in", Ripple, Bounce + "|Bounces", Invert + "|Swaps its colors", None + "|No movement")]
     public string Press { get; set; } = Dip;
 
     [DisplayName("Page change")]
     [Description("A press during the change already counts for the new page.")]
-    [Choices(Flap, Slide, Deal, Fade, None)]
+    [Choices(Flap + "|Split-flap board", Slide, Deal + "|Dealt like cards", Fade, None + "|No movement")]
     public string Page { get; set; } = Flap;
 
-    [Description("How long a page change takes: about 0.3, 0.5 or 0.7 seconds.")]
-    [Choices("quick", "normal", "calm")]
+    [DisplayName("Speed of a page change")]
+    [Choices("quick|Quick, 0.3 seconds", "normal|Normal, 0.5 seconds", "calm|Calm, 0.7 seconds")]
+    [ShowWhen(nameof(Page), "!" + None)]
     public string Speed { get; set; } = "normal";
 
     /// <summary>Pictures in a page change, when the deck keeps up.</summary>

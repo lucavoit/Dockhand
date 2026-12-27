@@ -9,10 +9,14 @@ namespace Dockhand.Actions.Desktop;
 
 public sealed class CloseSettings : LabelSettings
 {
-    [Description("Program to close, e.g. spotify or spotify.exe. Empty: the window in front (Alt+F4).")]
+    [DisplayName("Program")]
+    [Example("The window in front")]
+    [Description("Leave it empty to close whatever window is in front.")]
+    [Format(SettingFormat.Program)]
     public string? Process { get; set; }
 
-    [Description("End the program even if it doesn't want to close (unsaved work is lost).")]
+    [DisplayName("Close it by force")]
+    [Description("Also when it doesn't respond. Unsaved work is lost.")]
     public bool Force { get; set; }
 }
 
@@ -61,15 +65,24 @@ public sealed class CloseAction : LabelledAction<CloseSettings>
 
 public sealed class MouseSettings : LabelSettings
 {
-    [Choices("click", "rightClick", "middleClick", "doubleClick", "scrollUp", "scrollDown", "scrollLeft", "scrollRight", "moveTo", "moveBy")]
+    [DisplayName("What it does")]
+    [Choices("click", "rightClick", "middleClick", "doubleClick", "scrollUp", "scrollDown", "scrollLeft", "scrollRight", "moveTo|Move to a place on the screen", "moveBy|Move from where it is")]
     public string Action { get; set; } = "click";
 
-    [Description("Screen position for moveTo, or how far to move for moveBy. For clicks: click there instead of where the pointer is (both X and Y set).")]
+    [DisplayName("Across")]
+    [Unit("pixels")]
+    [ShowWhen(nameof(Action), "click", "rightClick", "middleClick", "doubleClick", "moveTo", "moveBy")]
     public int? X { get; set; }
 
+    [DisplayName("Down")]
+    [Unit("pixels")]
+    [Description("From the top left of the screen. For a click, leave both empty to click where the pointer is.")]
+    [ShowWhen(nameof(Action), "click", "rightClick", "middleClick", "doubleClick", "moveTo", "moveBy")]
     public int? Y { get; set; }
 
-    [Description("Scroll notches.")]
+    [DisplayName("How far")]
+    [Unit("wheel clicks")]
+    [ShowWhen(nameof(Action), "scrollUp", "scrollDown", "scrollLeft", "scrollRight")]
     public int Amount { get; set; } = 3;
 }
 
@@ -135,10 +148,12 @@ public sealed class MouseAction : LabelledAction<MouseSettings>
 
 public sealed class PasswordSettings : LabelSettings
 {
-    [Description("Name of the saved password. Save it once with: Dockhand secret set <name>. It is kept in Windows Credential Manager, never in the profile.")]
+    [DisplayName("Name of the password")]
+    [Example("For example Work PC")]
+    [Format(SettingFormat.Secret)]
     public string Secret { get; set; } = "";
 
-    [Description("Press Enter after typing it.")]
+    [DisplayName("Press Enter afterwards")]
     public bool PressEnter { get; set; }
 }
 

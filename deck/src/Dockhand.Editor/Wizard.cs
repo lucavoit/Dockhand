@@ -522,7 +522,7 @@ internal sealed class Wizard : Panel
         if ((_session.Document.Profile.Popup ?? new PopupSettings()).Hotkey is { Length: > 0 } hotkey)
             done.Add($"On-screen deck: {hotkey}, or the tray icon");
         if (_padPage is not null)
-            done.Add(_padChord is null ? $"Extra pad: {_padSide} × {_padSide}. Its keys still need their shortcuts: use Learn on its page"
+            done.Add(_padChord is null ? $"Extra pad: {_padSide} × {_padSide}. Its keys still need their shortcuts: use Record on its page"
                 : $"Extra pad: {_padSide} × {_padSide}, first key learned");
         var list = List([.. done]);
         list.Children.Add(new Border { Height = 8 });

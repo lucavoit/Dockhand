@@ -1,5 +1,7 @@
 using Dockhand.Actions.AiUsage;
 using Dockhand.Actions.Deck;
+using Dockhand.Actions.Departures;
+using Dockhand.Actions.Glance;
 using Dockhand.Actions.Info;
 using Dockhand.Actions.Desktop;
 using Dockhand.Actions.Media;
@@ -23,7 +25,7 @@ public static class DeckActionsRegistration
     public static IServiceCollection AddBuiltInActions(this IServiceCollection services)
     {
         // System
-        services.AddDeckAction<HotkeyAction>("system.hotkey", "Hotkey", "System", "Presses a shortcut in the window in front.");
+        services.AddDeckAction<HotkeyAction>("system.hotkey", "Keyboard shortcut", "System", "Presses a shortcut in the window in front.");
         services.AddDeckAction<TypeTextAction>("system.text", "Type text", "System", "Types a text for you.");
         services.AddDeckAction<LaunchAction>("system.launch", "Open app or file", "System", "Opens a program, document or folder.");
         services.AddDeckAction<WebsiteAction>("system.url", "Open website", "System", "Opens a page in your browser.");
@@ -33,12 +35,12 @@ public static class DeckActionsRegistration
         services.AddDeckAction<ScriptAction>("system.script", "PowerShell script", "System", "Runs a script and shows whether it worked.");
         services.AddDeckAction<MouseAction>("mouse.event", "Mouse", "System", "Clicks, scrolls or moves the pointer.");
         services.AddDeckAction<MediaKeyAction>("media.key", "Media key", "Media", "Play/pause, next, previous, mute, volume.");
-        services.AddDeckAction<AudioMuteAction>("audio.mute", "Mute toggle", "Media", "Mutes speakers or microphone and shows whether they are muted.");
+        services.AddDeckAction<AudioMuteAction>("audio.mute", "Mute", "Media", "Mutes speakers or microphone and shows whether they are muted.");
         services.AddDeckService<NowPlayingService>();
         services.AddSingleton<Dockhand.Core.Configuration.IGroupData, GroupData>();
         services.AddDeckAction<NowPlayingAction>("media.nowPlaying", "Now playing", "Media", "Cover and title of the current song, the app's logo when nothing plays. Press opens the app.", ActionPlacement.Screen);
         services.AddDeckAction<VolumeKnobAction>("media.volume", "Volume", "Media", "Turn for volume, press to mute.", ActionPlacement.Knob);
-        services.AddDeckAction<KnobKeysAction>("knob.keys", "Knob hotkeys", "System", "A shortcut for each direction, and one for a press.", ActionPlacement.Knob);
+        services.AddDeckAction<KnobKeysAction>("knob.keys", "Knob shortcuts", "System", "A shortcut for each direction, and one for a press.", ActionPlacement.Knob);
 
         // ShareNot
         services.AddSingleton<ShareNotClient>();
@@ -60,6 +62,12 @@ public static class DeckActionsRegistration
         services.AddDeckAction<StatsAction>("info.stats", "PC stats", "Info", "CPU, RAM, GPU, temperature, disk or network, as a gauge or a graph. Press opens Task Manager.", ActionPlacement.Screen);
         services.AddDeckAction<TimerAction>("info.timer", "Timer", "Info", "Stopwatch or countdown. Press to start or pause, press twice or hold to reset.");
 
+        // Trains and buses. Another source of departures = one class and one AddDepartureSource line.
+        services.AddDepartureSource<TransitousSource>(TransitousSource.Host);
+        services.AddDeckService<DepartureService>();
+        services.AddSingleton<StopSearch>();
+        services.AddDeckAction<NextDepartureAction>("info.departure", "Next departure", "Info", "Your next train or bus, and when to leave for it. Press opens Glance.", ActionPlacement.Screen, menu: DeckMenu.Glance);
+
         // AI usage (replaces the old Stream Dock plugin and its Node helper)
         services.AddSingleton(_ => new ClaudeUsageReader());
         services.AddDeckHttpClient<CopilotQuotaClient>(CopilotQuotaClient.Hosts);
@@ -76,7 +84,7 @@ public static class DeckActionsRegistration
 
         // Menus: what a key, button or knob can open on the screen
         PopupMenuLook[] looks = [new(ChoiceMenu.List, "List"), new(ChoiceMenu.Dial, "Dial"), new(ChoiceMenu.Ring, "Ring")];
-        services.AddPopupMenu<OwnMenu>(DeckMenu.Own, "Your own entries", "Anything a key can do: apps, websites, scripts, hotkeys, text, pages.", looks: looks);
+        services.AddPopupMenu<OwnMenu>(DeckMenu.Own, "Your own entries", "Anything a key can do: apps, websites, scripts, shortcuts, text, pages.", looks: looks);
         services.AddPopupMenu<PageKeysMenu>(DeckMenu.Keys, "The keys of a page", "What the page's keys do when pressed. It follows the page.", "layout-grid", looks: looks);
         services.AddPopupMenu<TogglMenu>("toggl", "Toggl projects", "Starts the project you choose.",
             "clock", "#e57cd8", typeof(TogglProjectOptions), looks: looks);
@@ -86,7 +94,29 @@ public static class DeckActionsRegistration
         services.AddPopupMenu<CaptureMenu>("capture", "Capture", "Screenshot, GIF, MP4, read text and your ShareNot workflows.", "crop", "#a3e635", keyState: typeof(RecordingKeyState), entries: typeof(CaptureEntries), looks: looks);
         services.AddPopupMenu<LatestCaptureMenu>("latestCapture", "Latest capture", "Edit, copy or pin your newest ShareNot capture.", "image", "#a3e635", entries: typeof(LatestCaptureEntries), looks: looks);
         services.AddPopupMenu<PagesMenu>("pages", "Pages", "All pages of the deck. Goes to the one you choose.", "panels-top-left", PageEntries.Violet, entries: typeof(PageEntries), looks: looks);
+        services.AddPopupMenu<GlanceMenu>(DeckMenu.Glance, "Glance", "Only shows things: your next train, the PC, Toggl and more. You choose the cards.", "glasses", "#38bdf8",
+            looks: [new(GlanceMenu.All, "All cards, then one by one"), new(GlanceMenu.Single, "One card at a time")]);
+
+        // Cards for Glance
+        services.AddGlanceCard<DeparturesCard, DeparturesCardSettings>("departures", "Train and bus", "The next departures of one route.", "train-front", "#38bdf8");
+        services.AddGlanceCard<TogglCard, TogglCardSettings>("toggl", "Toggl", "The running timer and today's hours.", "clock", "#e57cd8");
+        services.AddGlanceCard<PcCard, PcCardSettings>("pc", "PC", "Processor, memory, graphics and temperature.", "cpu", "#34d399");
+        services.AddGlanceCard<AiUsageCard, AiUsageCardSettings>("ai", "AI usage", "What is left of Claude Code or Copilot.", "sparkles", "#a78bfa");
+        services.AddGlanceCard<CountdownCard, CountdownCardSettings>("countdown", "Countdown", "Days until a date.", "calendar-days", "#f59e0b");
 
         return services;
     }
+
+    /// <summary>Adds a place to get departures from. It shows up under "Data source" by its name; the first one is the default.</summary>
+    public static IServiceCollection AddDepartureSource<TSource>(this IServiceCollection services, params string[] hosts) where TSource : class, IDepartureSource
+    {
+        services.AddDeckHttpClient<TSource>(hosts)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = System.Net.DecompressionMethods.All });
+        return services.AddSingleton<IDepartureSource>(sp => sp.GetRequiredService<TSource>());
+    }
+
+    /// <summary>Adds a kind of card to the Glance menu. The editor makes its form from <typeparamref name="TSettings"/>.</summary>
+    public static IServiceCollection AddGlanceCard<TCard, TSettings>(this IServiceCollection services, string id, string name, string description, string icon, string color)
+        where TCard : GlanceCard<TSettings> where TSettings : class, new() =>
+        services.AddSingleton(new GlanceCardKind(id, name, description, icon, Dockhand.Core.Rendering.KeyCanvas.Color(color), typeof(TCard), typeof(TSettings)));
 }

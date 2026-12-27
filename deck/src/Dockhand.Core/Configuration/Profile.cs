@@ -110,7 +110,7 @@ public sealed class Profile
         name is null ? null : Menus.GetValueOrDefault(name) ?? Menus.FirstOrDefault(m => string.Equals(m.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
 
     /// <summary>The menus every profile has: kind and first name. They can be renamed, but not deleted.</summary>
-    private static readonly (string Show, string Name)[] ReadyMade = [("toggl", "Toggl"), ("media", "Songs"), ("capture", "Capture"), ("latestCapture", "Latest capture"), ("pages", "Pages")];
+    private static readonly (string Show, string Name)[] ReadyMade = [("toggl", "Toggl"), ("media", "Songs"), ("capture", "Capture"), ("latestCapture", "Latest capture"), ("pages", "Pages"), (DeckMenu.Glance, "Glance")];
 
     private string? FirstOfKind(string show) =>
         Menus.FirstOrDefault(m => string.Equals(m.Value?.Show, show, StringComparison.OrdinalIgnoreCase)).Key;
@@ -141,7 +141,7 @@ public sealed class Profile
         foreach (var (show, name) in ReadyMade)
         {
             if (FirstOfKind(show) is null)
-                Menus[NewMenuName(name)] = new DeckMenu { Show = show };
+                Menus[NewMenuName(name)] = new DeckMenu { Show = show, Seconds = show == DeckMenu.Glance ? DeckMenu.GlanceSeconds : DeckMenu.DefaultSeconds };
         }
         foreach (var (name, menu) in ReadyMadeMenus.All())
         {
@@ -397,7 +397,13 @@ public sealed record DeckMenu
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Preset { get; init; }
 
-    /// <summary>What it offers: "own" (<see cref="Entries"/>), "toggl" (projects), "media" (previous and next song), "capture", "latestCapture", "pages" (the deck's pages) or "keys" (those of a page).</summary>
+    /// <summary>The kind that only shows <see cref="Cards"/>.</summary>
+    public const string Glance = "glance";
+
+    /// <summary>Reading takes longer than choosing.</summary>
+    public const int GlanceSeconds = 8;
+
+    /// <summary>What it offers: "own" (<see cref="Entries"/>), "toggl" (projects), "media" (previous and next song), "capture", "latestCapture", "pages" (the deck's pages), "glance" (<see cref="Cards"/>) or "keys" (those of a page).</summary>
     public string Show { get; init; } = Own;
 
     /// <summary>How it looks: "list", "dial" or "ring"; empty = the first one.</summary>
@@ -461,8 +467,26 @@ public sealed record DeckMenu
     [JsonIgnore]
     public IEnumerable<Slot> AllEntries => (Entries ?? []).SelectMany(e => (e.Fan ?? []).Prepend(e));
 
+    /// <summary>For "glance": what it shows, in this order. null = the cards it starts with.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<MenuCard>? Cards { get; init; }
+
     /// <summary>Equal for equal menus. Record equality compares the lists by reference.</summary>
     public static string KeyOf(DeckMenu? menu) => menu is null ? "" : JsonSerializer.Serialize(menu, ProfileJson.Options);
+}
+
+/// <summary>One card of a Glance menu: what it shows, e.g. "departures", with settings of its own. A kind can be there several times.</summary>
+public sealed record MenuCard(string Show)
+{
+    /// <summary>Your own name for it; empty = the kind's name.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hidden { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? Settings { get; init; }
 }
 
 /// <summary>One entry of a ready-made menu, e.g. a Toggl project. Name and colour are kept so it shows before the account has answered.</summary>

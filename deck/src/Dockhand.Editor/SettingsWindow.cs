@@ -105,13 +105,14 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
     }
 
     private void BuildPopup(Profile profile) =>
-        SectionCard<PopupSettings>("On-screen deck", "Your keys in a small window at the corner of the screen, for when the deck is unplugged or out of reach. Press 1\u20139, move with the arrows, Enter to press, Tab for the next page, Esc to close. The tray menu opens it too.",
+        SectionCard<PopupSettings>("On-screen deck", "Your keys in a small window on the screen, for when the deck is out of reach. Click them, or use 1\u20139 or the arrow keys and Enter. Tab shows the next page, Esc closes it.",
             profile.Popup, (p, v) => p.Popup = v, v => v.IsDefault);
 
     // ---- other inputs ----
 
     private List<InputBinding> _inputs = [];
     private int _listening = -1;
+    private string? _before;
     private bool _inputsLoaded;
 
     private void SaveInputs() => _session.SetInputs(_inputs.Where(i => i.IsValid).ToList());
@@ -123,12 +124,12 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
         for (var i = 0; i < _session.Keys; i++)
             list.Add(($"Key {i + 1}", "key", i, InputBinding.Press));
         for (var i = 0; i < _session.Buttons; i++)
-            list.Add(($"Round button {i + 1}", "button", i, InputBinding.Press));
+            list.Add(($"Button {i + 1}", "button", i, InputBinding.Press));
         for (var i = 0; i < 3; i++)
         {
-            list.Add(($"Knob {i + 1} pressed", "knob", i, InputBinding.Press));
-            list.Add(($"Knob {i + 1} turned left", "knob", i, InputBinding.TurnLeft));
-            list.Add(($"Knob {i + 1} turned right", "knob", i, InputBinding.TurnRight));
+            list.Add(($"{Heading(Dockhand.Device.Control.Knob(i))}, pressed", "knob", i, InputBinding.Press));
+            list.Add(($"{Heading(Dockhand.Device.Control.Knob(i))}, turned left", "knob", i, InputBinding.TurnLeft));
+            list.Add(($"{Heading(Dockhand.Device.Control.Knob(i))}, turned right", "knob", i, InputBinding.TurnRight));
         }
         return list;
     }
@@ -143,9 +144,8 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
             _listening = -1;
         }
         var card = Section("Other inputs",
-            "A macro pad, extra keyboard or USB knob can run your deck. Program its keys to send a shortcut such as Ctrl+Alt+Shift+F12 "
-            + "(or F13 to F24 alone) and pick here which deck key, button or knob it stands for. Windows keeps these shortcuts from reaching other apps, "
-            + "so use ones nothing else needs. Everything on that key (action, menu, style) comes from your deck, on whatever page is showing.");
+            "Let a macro pad, a second keyboard or a USB knob press the keys of your deck. Set it up to send shortcuts that nothing else uses, such as Ctrl+Alt+Shift+F12 or F13. "
+            + "Then click Add, press the key on the pad, and pick what it stands for.");
         var targets = Targets();
         for (var at = 0; at < _inputs.Count; at++)
         {
@@ -169,18 +169,19 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
                 (input.Control, input.Index, input.Kind) = (t.Control, t.Index, t.Kind);
                 SaveInputs();
             };
-            var learn = Ui.Button(_listening == row ? "Cancel" : "Learn", "ghost", "Then press the key on the pad or knob");
+            var learn = Ui.Button(_listening == row ? "Cancel" : "Change", "ghost", _listening == row ? "Keeps the shortcut it had" : "Then press the key on the pad or knob");
             learn.Name = "Learn_" + row;
             learn.Click += (_, _) =>
             {
                 if (_listening == row)
                 {
-                    _listening = -1; // the shortcut stays cleared; pick again
+                    StopListening();
                 }
                 else
                 {
                     // Windows would swallow the shortcut before this window sees it, so release it first.
                     _listening = row;
+                    _before = input.Chord;
                     input.Chord = null;
                     SaveInputs();
                 }
@@ -203,15 +204,24 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
         }
         if (_inputs.Count == 0)
             card.Children.Add(new TextBlock { Text = "Nothing added yet.", Foreground = Ui.Dim });
-        var add = Ui.Button("Add input", "primary", "A new row; then press Learn and hit the key on your pad");
+        var add = Ui.Button("Add", "primary", "Then press the key on your pad");
         add.Name = "AddInput";
         add.HorizontalAlignment = HorizontalAlignment.Left;
         add.Click += (_, _) =>
         {
             _inputs.Add(new InputBinding { Control = "key", Index = Math.Min(_inputs.Count, Math.Max(_session.Keys - 1, 0)), Kind = InputBinding.Press });
+            (_listening, _before) = (_inputs.Count - 1, null);
             Dispatcher.UIThread.Post(() => Show(SettingsTab.Inputs));
         };
         card.Children.Add(add);
+    }
+
+    /// <summary>Gives the row its old shortcut back.</summary>
+    private void StopListening()
+    {
+        _inputs[_listening].Chord = _before;
+        _listening = -1;
+        SaveInputs();
     }
 
     /// <summary>While "Learn" is on, takes the next key as the shortcut. True if the key was used up.</summary>
@@ -221,7 +231,7 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
             return false;
         if (key == Avalonia.Input.Key.Escape)
         {
-            _listening = -1;
+            StopListening();
             Dispatcher.UIThread.Post(() => Show(SettingsTab.Inputs));
             return true;
         }
@@ -256,7 +266,7 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
                 if (TopLevel.GetTopLevel(_panel)?.Clipboard is { } clipboard)
                     await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, link);
             };
-            remoteCard.Children.Add(Field("Link", box, "Keep it private: the part after # is the key. Saving turns the remote on within a second."));
+            remoteCard.Children.Add(Field("Link", box, "Open it on your phone. Whoever has this link can press your keys, so keep it to yourself."));
             remoteCard.Children.Add(copy);
         }
     }
@@ -264,9 +274,9 @@ internal sealed class SettingsPanel(EditorSession session) : FormPanel(session)
     private void BuildApps(Profile profile)
     {
         SectionCard<ConnectSettings>("Connected apps",
-            "Other programs on this PC can add keys to your deck with Dockhand Connect. They show up under their own name in the shelf, and each one needs your OK the first time.",
+            "Other programs on this PC can offer keys for your deck. You find them under the app's own name, next to the other actions.",
             profile.Connect, (p, v) => p.Connect = v, v => v.IsDefault);
-        var list = Section("Allowed apps", "Removing an app takes its permission away at once. Its keys stay in your profile and show \u201CRemoved\u201D until you allow the app again.");
+        var list = Section("Allowed apps", "The keys of an app you remove stay where they are, but do nothing until you allow it again.");
         list.Children.Add(new TextBlock { Text = "Asking Dockhand\u2026", Foreground = Ui.Dim });
         _ = FillAppsAsync(list);
     }
