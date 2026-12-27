@@ -85,7 +85,7 @@ public sealed class StatsAction : DeckAction<StatsSettings>
     {
         try
         {
-            Process.Start(TaskManager)?.Dispose();
+            Core.Linux.OutsideSandbox.Start(TaskManager)?.Dispose();
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {

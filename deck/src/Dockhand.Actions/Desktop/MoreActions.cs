@@ -36,18 +36,26 @@ public sealed class CloseAction : LabelledAction<CloseSettings>
     public static string ProcessName(string value) =>
         Path.GetFileNameWithoutExtension(value.Trim());
 
-    public override Task OnKeyDownAsync()
+    public override async Task OnKeyDownAsync()
     {
         if (string.IsNullOrWhiteSpace(Settings.Process))
         {
             WindowsInput.SendChord(WindowsInput.ParseChord("Alt+F4"));
-            return Task.CompletedTask;
+            return;
+        }
+        if (Core.Linux.OutsideSandbox.InFlatpak)
+        {
+            if (await Core.Linux.OutsideSandbox.CloseAsync(ProcessName(Settings.Process), Settings.Force))
+                ShowOk();
+            else
+                ShowAlert();
+            return;
         }
         var processes = System.Diagnostics.Process.GetProcessesByName(ProcessName(Settings.Process));
         if (processes.Length == 0)
         {
             ShowAlert();
-            return Task.CompletedTask;
+            return;
         }
         foreach (var process in processes)
         {
@@ -67,7 +75,6 @@ public sealed class CloseAction : LabelledAction<CloseSettings>
             }
         }
         ShowOk();
-        return Task.CompletedTask;
     }
 }
 

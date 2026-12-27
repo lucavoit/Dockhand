@@ -196,7 +196,7 @@ public sealed class WebsiteAction : LabelledAction<WebsiteSettings>
 
     public override Task OnKeyDownAsync()
     {
-        using var _ = Process.Start(LaunchAction.StartInfo(new LaunchSettings { Path = Address(Settings.Path), Browser = Settings.Browser }));
+        using var _ = Core.Linux.OutsideSandbox.Start(LaunchAction.StartInfo(new LaunchSettings { Path = Address(Settings.Path), Browser = Settings.Browser }));
         return Task.CompletedTask;
     }
 
@@ -222,7 +222,7 @@ public sealed class LaunchAction : LabelledAction<LaunchSettings>
 
     public override Task OnKeyDownAsync()
     {
-        using var _ = Process.Start(StartInfo(Settings));
+        using var _ = Core.Linux.OutsideSandbox.Start(StartInfo(Settings));
         return Task.CompletedTask;
     }
 

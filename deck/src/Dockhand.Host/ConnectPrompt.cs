@@ -1,23 +1,37 @@
 using System.Runtime.InteropServices;
 using Dockhand.Core.Connect;
+using Microsoft.Extensions.Logging;
+using Tmds.DBus.Protocol;
 
 namespace Dockhand.Host;
 
 /// <summary>
-/// Asks in a Windows message box whether an app may connect. It shows what the person agrees to:
+/// Asks whether an app may connect: in a message box on Windows, in a notification on Linux. It shows what the person agrees to:
 /// the name, what Dockhand would start and where it would call back. No answer within a minute
 /// counts as no (the box stays until closed, but its answer is then ignored).
 /// </summary>
-public sealed class ConnectPrompt : IConnectApproval
+public sealed class ConnectPrompt(ILogger<ConnectPrompt> log) : IConnectApproval
 {
     private const uint YesNo = 0x4, QuestionIcon = 0x20, DefaultNo = 0x100, SetForeground = 0x10000, TopMost = 0x40000;
     private const int Yes = 6;
 
-    public Task<bool> AskAsync(ConnectApprovalRequest request, CancellationToken ct)
+    public async Task<bool> AskAsync(ConnectApprovalRequest request, CancellationToken ct)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                return await Linux.LinuxConnectPrompt.AskAsync(await Core.Linux.LinuxBus.ConnectAsync(), request, ct);
+            }
+            catch (Exception ex) when (ex is DBusExceptionBase or InvalidOperationException)
+            {
+                log.LogWarning("{App} wants to connect, but the desktop can't ask you: {Message}", request.App, ex.Message);
+                return false;
+            }
+        }
         if (!OperatingSystem.IsWindows())
-            return Task.FromResult(false);
-        return Task.Run(() => MessageBoxW(IntPtr.Zero, Text(request), "Dockhand: allow an app?", YesNo | QuestionIcon | DefaultNo | SetForeground | TopMost) == Yes, ct);
+            return false;
+        return await Task.Run(() => MessageBoxW(IntPtr.Zero, Text(request), "Dockhand: allow an app?", YesNo | QuestionIcon | DefaultNo | SetForeground | TopMost) == Yes, ct);
     }
 
     internal static string Text(ConnectApprovalRequest r)

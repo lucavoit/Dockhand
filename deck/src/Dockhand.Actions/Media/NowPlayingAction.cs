@@ -155,7 +155,7 @@ public sealed class NowPlayingAction(NowPlayingService media) : DeckAction<NowPl
                     ShowAlert();
                 break;
             default:
-                using (Process.Start(LaunchAction.StartInfo(new LaunchSettings { Path = Settings.App })))
+                using (Core.Linux.OutsideSandbox.Start(LaunchAction.StartInfo(new LaunchSettings { Path = Settings.App })))
                 {
                 }
                 break;
