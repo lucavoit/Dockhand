@@ -73,7 +73,7 @@ internal sealed partial class Inspector : FormPanel
             var whole = _session.SelectedSlot;
             if (_session.OnPad && BuildPad())
                 return; // while recording, nothing else is asked
-            AddControlHeading(control, whole is not null, whole is { Action.Length: > 0 });
+            AddControlHeading(control, whole is not null, whole is { Action.Length: > 0 } && _session.OffOf(whole.Action, null) is null);
             // A pad key that only has its shortcut has nothing to do yet.
             BuildRows(control, _session.OnPad && whole?.IsEmpty == true ? null : whole);
             if (_session.OnPad)

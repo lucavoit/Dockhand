@@ -1,3 +1,4 @@
+using Dockhand.Core.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,7 @@ public sealed record DeckServiceRegistration(Type ServiceType);
 /// <summary>
 /// Starts every <see cref="DeckService"/> after the services it depends on are ready, in
 /// parallel where possible, and restarts failed ones with exponential back-off (1 s … 60 s).
+/// Services of an integration that is off (<see cref="Integrations"/>) don't run, and nothing waits for them.
 /// </summary>
 public sealed class ServiceSupervisor : IHostedService
 {
@@ -21,12 +23,16 @@ public sealed class ServiceSupervisor : IHostedService
     private readonly ILogger _log;
     private readonly Dictionary<Type, DeckService> _services = new();
     private readonly Dictionary<DeckService, DeckService[]> _dependencies = new();
-    private readonly Dictionary<DeckService, Task> _running = new();
+    private readonly Dictionary<DeckService, (Task Task, CancellationTokenSource Stop)> _running = new();
+    private readonly Dictionary<DeckService, Task> _ending = new();
+    private readonly Integrations? _integrations;
+    private bool _started;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _stopping = new();
 
-    public ServiceSupervisor(IServiceProvider provider, IEnumerable<DeckServiceRegistration> registrations, ILoggerFactory loggers)
+    public ServiceSupervisor(IServiceProvider provider, IEnumerable<DeckServiceRegistration> registrations, ILoggerFactory loggers, Integrations? integrations = null)
     {
+        _integrations = integrations;
         _provider = provider;
         _loggers = loggers;
         _log = loggers.CreateLogger<ServiceSupervisor>();
@@ -55,6 +61,10 @@ public sealed class ServiceSupervisor : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        lock (_gate)
+            _started = true;
+        if (_integrations is not null)
+            _integrations.Changed += OnIntegrationsChanged;
         foreach (var service in _services.Values.Where(s => !s.StartOnFirstUse))
             _ = EnsureRunning(service);
         return Task.CompletedTask; // never block host start-up on a slow service
@@ -62,33 +72,85 @@ public sealed class ServiceSupervisor : IHostedService
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        if (_integrations is not null)
+            _integrations.Changed -= OnIntegrationsChanged;
         _stopping.Cancel();
         Task[] running;
         lock (_gate)
-            running = [.. _running.Values];
+            running = [.. _running.Values.Select(r => r.Task), .. _ending.Values];
         await Task.WhenAll(running).WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Starts the service (and its dependencies) if it is not running; completes when it is ready.</summary>
+    private bool IsOff(DeckService service) => _integrations?.IsServiceOff(service.GetType()) == true;
+
+    private void OnIntegrationsChanged()
+    {
+        lock (_gate)
+        {
+            foreach (var (service, run) in _running.Where(r => IsOff(r.Key)).ToList())
+            {
+                _log.LogInformation("{Service} stops, its integration was turned off", service.Name);
+                _running.Remove(service);
+                _ending[service] = run.Task;
+                run.Stop.Cancel();
+            }
+            if (!_started)
+                return;
+        }
+        foreach (var service in _services.Values.Where(s => !s.StartOnFirstUse))
+            _ = EnsureRunning(service);
+    }
+
+    /// <summary>
+    /// Starts the service (and its dependencies) if it is not running; completes when it is ready.
+    /// Cancelled if the service stops before that, so nobody waits for one that won't come.
+    /// </summary>
     private Task EnsureRunning(DeckService service)
     {
         lock (_gate)
         {
-            if (!_running.ContainsKey(service) && !_stopping.IsCancellationRequested)
-                _running[service] = Task.Run(() => SuperviseAsync(service, _stopping.Token));
+            if (!_running.ContainsKey(service) && !_stopping.IsCancellationRequested && !IsOff(service))
+            {
+                var stop = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+                _ending.Remove(service, out var before);
+                _running[service] = (Task.Run(async () =>
+                {
+                    if (before is not null)
+                        await before; // turned off and on again quickly
+                    await SuperviseAsync(service, stop.Token);
+                }), stop);
+            }
+            var stopped = _running.TryGetValue(service, out var run) ? run.Stop.Token : new CancellationToken(canceled: true);
+            return service.WhenReady.WaitAsync(stopped);
         }
-        return service.WhenReady;
+    }
+
+    /// <summary>Waits for a dependency; one that is turned off meanwhile isn't waited for any longer.</summary>
+    private async Task WaitForAsync(DeckService dependency, CancellationToken ct)
+    {
+        while (!IsOff(dependency))
+        {
+            try
+            {
+                await EnsureRunning(dependency).WaitAsync(ct);
+                return;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && !_stopping.IsCancellationRequested)
+            {
+                // Turned off; if it is on again already, wait for its new run.
+            }
+        }
     }
 
     private async Task SuperviseAsync(DeckService service, CancellationToken ct)
     {
         try
         {
-            var deps = _dependencies[service];
+            var deps = _dependencies[service].Where(d => !IsOff(d)).ToArray();
             if (deps.Length > 0)
             {
                 _log.LogDebug("{Service} waits for {Dependencies}", service.Name, string.Join(", ", deps.Select(d => d.Name)));
-                await Task.WhenAll(deps.Select(EnsureRunning)).WaitAsync(ct);
+                await Task.WhenAll(deps.Select(d => WaitForAsync(d, ct)));
             }
 
             var backoff = TimeSpan.FromSeconds(1);
@@ -122,8 +184,9 @@ public sealed class ServiceSupervisor : IHostedService
                 backoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, MaxBackoff.Ticks));
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested || _stopping.IsCancellationRequested)
         {
+            // Both: when the host stops, a dependency can be cancelled a moment before this service.
         }
         finally
         {

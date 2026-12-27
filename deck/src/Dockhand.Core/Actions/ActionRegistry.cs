@@ -12,8 +12,9 @@ public sealed class ActionRegistry
     private readonly List<DeckActionRegistration> _builtIn = [];
     private readonly IExternalActionSource? _external;
 
-    public ActionRegistry(IEnumerable<DeckActionRegistration> registrations, IExternalActionSource? external = null)
+    public ActionRegistry(IEnumerable<DeckActionRegistration> registrations, IExternalActionSource? external = null, Configuration.Integrations? integrations = null)
     {
+        Integrations = integrations ?? new([]);
         _external = external;
         if (external is not null)
             external.Changed += () => Changed?.Invoke();
@@ -27,6 +28,9 @@ public sealed class ActionRegistry
         }
     }
 
+    /// <summary>Which of the actions are turned off.</summary>
+    public Configuration.Integrations Integrations { get; }
+
     /// <summary>Connected apps added or removed actions.</summary>
     public event Action? Changed;
 
@@ -35,6 +39,9 @@ public sealed class ActionRegistry
     /// <summary>All registrations in the order they were added, then the connected apps' (the editor's action list).</summary>
     public IReadOnlyList<DeckActionRegistration> All =>
         _external is { Actions: { Count: > 0 } extra } ? [.. _builtIn, .. extra] : _builtIn;
+
+    /// <summary>What can be picked: <see cref="All"/> without the integrations that are off.</summary>
+    public IEnumerable<DeckActionRegistration> Offered => All.Where(r => !Integrations.IsActionOff(r.Id));
 
     public DeckActionRegistration? Get(string id) =>
         _builtIn.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase))

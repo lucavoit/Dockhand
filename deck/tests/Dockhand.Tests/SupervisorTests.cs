@@ -1,4 +1,5 @@
 using Dockhand.Core;
+using Dockhand.Core.Configuration;
 using Dockhand.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -119,6 +120,56 @@ public class SupervisorTests
         Assert.False(lazy.Started);
         await lazy.EnsureStartedAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(lazy.Started);
+        await supervisor.StopAsync(default);
+    }
+
+    /// <summary>Starts, but is never ready.</summary>
+    public sealed class Never : DeckService
+    {
+        public readonly TaskCompletionSource Started = new();
+        protected override Task StartAsync(CancellationToken ct)
+        {
+            Started.TrySetResult();
+            return Task.Delay(Timeout.Infinite, ct);
+        }
+    }
+
+    public sealed class NeedsNever(Never never) : DeckService
+    {
+        public Never Never { get; } = never;
+        protected override Task StartAsync(CancellationToken ct)
+        {
+            Ready();
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task Nobody_waits_for_a_service_that_stopped_before_it_was_ready()
+    {
+        using var sp = Build(s => s.AddDeckService<Never>().AddDeckService<Lazy>());
+        var supervisor = sp.GetRequiredService<ServiceSupervisor>();
+        await supervisor.StartAsync(default);
+        var waiting = sp.GetRequiredService<Never>().EnsureStartedAsync();
+        await supervisor.StopAsync(default);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(TimeSpan.FromSeconds(5)));
+        // One asked for only now doesn't start any more.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sp.GetRequiredService<Lazy>().EnsureStartedAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public async Task Turning_a_service_off_frees_what_waits_for_it()
+    {
+        var integrations = new Integrations([new Integration("never", "Never", "", "clock", SkiaSharp.SKColors.Gray) { Services = [typeof(Never)] }]);
+        using var sp = Build(s => s.AddSingleton(integrations).AddDeckService<Never>().AddDeckService<NeedsNever>());
+        var supervisor = sp.GetRequiredService<ServiceSupervisor>();
+        await supervisor.StartAsync(default);
+        var dependent = sp.GetRequiredService<NeedsNever>();
+        await dependent.Never.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var waiting = dependent.Never.EnsureStartedAsync();
+        integrations.Use(["never"]);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(TimeSpan.FromSeconds(5)));
+        await dependent.WhenReady.WaitAsync(TimeSpan.FromSeconds(5));
         await supervisor.StopAsync(default);
     }
 

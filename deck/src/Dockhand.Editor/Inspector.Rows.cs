@@ -260,6 +260,7 @@ internal sealed partial class Inspector
 
     private void BuildPictureRow(DeckControl control, Slot whole, bool linked)
     {
+        AddOffNote(_session.OffOf(whole.Display?.Action, null), "it shows only the name, dimmed");
         if (_session.CarouselOf(control) is null) // there each entry shows what it does
             BuildLink(control, whole, linked);
         if (whole.Extras.Any())
@@ -309,6 +310,7 @@ internal sealed partial class Inspector
             card.Children.Add(Note("Drag a tile here, or click one below."));
             return;
         }
+        AddOffNote(_session.OffOf(whole.Action, whole.Menu), $"this {Noun(control)} does nothing when you press it");
         if (slot is not null)
         {
             var about = action is null ? "The app that added this was removed. It works again once you allow the app."
@@ -434,6 +436,7 @@ internal sealed partial class Inspector
             return;
         }
 
+        AddOffNote(_session.OffOf(press.Action, press.Menu), $"a {name} does nothing");
         if (press.Menu is { } menu)
         {
             var exists = _session.MenuOf(menu) is not null;
@@ -472,6 +475,22 @@ internal sealed partial class Inspector
                 face.Children.Add(FieldEditor(look, field, v => _session.SetExtraFace(control, row, v)));
         }
         AddFooter(("Change action", "ChangeExtra", () => _session.OpenRow(row, choose: true)), ($"Remove {name}", "RemoveExtra", () => _session.RemoveExtra(control, row)));
+    }
+
+    /// <summary>Says that an integration is off and what that means here, with a way to turn it on. Nothing if <paramref name="id"/> is null.</summary>
+    private void AddOffNote(string? id, string means)
+    {
+        if (id is null)
+            return;
+        var name = _session.IntegrationName(id);
+        var on = Ui.Link($"Turn {name} on", "TurnOn");
+        on.Margin = new Thickness(-8, 0, 0, -4);
+        on.Click += (_, _) => _session.TurnOn(id);
+        Section(null).Children.Add(new Border
+        {
+            Name = "OffNote", Background = Ui.AmberSoft, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10),
+            Child = new StackPanel { Spacing = 4, Children = { new TextBlock { Text = $"{name} is turned off, so {means}. All settings are kept.", FontSize = 12.5, LineHeight = 18, Foreground = Ui.Text, TextWrapping = TextWrapping.Wrap }, on } },
+        });
     }
 
     private void AddFooter(params (string Text, string Name, Action Run)[] links)
@@ -542,13 +561,13 @@ internal sealed partial class Inspector
         var menus = new StackPanel { Name = "MenuPicker", Spacing = 2, IsVisible = false, Children = { new TextBlock { Text = "Open which menu?", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) } } };
         void ShowMenus(bool show) => (actions.IsVisible, menus.IsVisible) = (!show, show);
         // One tile for all menus: otherwise they outnumber the actions.
-        if (_session.Menus.Count > 0)
+        if (_session.OfferedMenus.Count > 0)
             Tile("menu", "Open a menu\u2026", IconPainter.RenderPreviewPng(c =>
             {
                 c.Surface();
                 c.Icon("list", KeyCanvas.Center, KeyCanvas.Center, 76, SkiaSharp.SKColor.Parse("#f59e0b"));
             }), "Pick one of your menus", () => ShowMenus(true));
-        foreach (var menu in _session.Menus)
+        foreach (var menu in _session.OfferedMenus)
         {
             var pick = Ui.Button("", "ghost", "A press opens this menu");
             pick.Name = "Pick_menu_" + menu;

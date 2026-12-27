@@ -16,7 +16,7 @@ namespace Dockhand.Host.Tray;
 /// open, has a thread of its own that never draws or waits, and hands all work to another one.
 /// </summary>
 [SupportedOSPlatform("windows")]
-internal sealed class MenuWatcher(SteeredMenu menu, ProfileStore profiles, ILogger<MenuWatcher> log) : IHostedService
+internal sealed class MenuWatcher(SteeredMenu menu, ProfileStore profiles, Integrations integrations, ILogger<MenuWatcher> log) : IHostedService
 {
     private readonly Channel<Action> _work = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
     private readonly ManualResetEventSlim _ready = new();
@@ -141,7 +141,7 @@ internal sealed class MenuWatcher(SteeredMenu menu, ProfileStore profiles, ILogg
 
     private void ReadSettings()
     {
-        var open = profiles.Current.Menus.SelectMany(m => (m.Value?.OpenWith ?? []).Select(t => (Menu: m.Key, Trigger: t))).ToList();
+        var open = profiles.Current.Menus.Where(m => !integrations.IsMenuOff(m.Value)).SelectMany(m => (m.Value?.OpenWith ?? []).Select(t => (Menu: m.Key, Trigger: t))).ToList();
         var set = string.Join('|', open.Select(o => $"{o.Menu}>{o.Trigger.Input}>{o.Trigger.How}>{o.Trigger.InFullScreen}"));
         if (set != _set)
         {

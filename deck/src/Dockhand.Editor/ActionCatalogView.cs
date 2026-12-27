@@ -28,7 +28,11 @@ public sealed class ActionCatalogView : IDisposable
     private readonly ProfilePages _pages = new();
 
     /// <summary>Where previews find the pages' icons and colors.</summary>
-    public void UseProfile(Func<Profile> profile) => _pages.Profile = profile;
+    public void UseProfile(Func<Profile> profile)
+    {
+        _pages.Profile = profile;
+        Registry.Integrations.Follow(() => profile().Off);
+    }
 
     /// <summary>The pages of the profile being edited; nothing here switches the deck.</summary>
     private sealed class ProfilePages : IDeckPages
@@ -53,6 +57,7 @@ public sealed class ActionCatalogView : IDisposable
         services.AddBuiltInActions();
         if (connectDirectory is not null)
             services.AddSingleton<Dockhand.Core.Connect.IExternalActionSource>(new Dockhand.Core.Connect.FileExternalActions(connectDirectory));
+        services.AddSingleton(sp => new Integrations(sp.GetServices<Integration>()));
         services.AddSingleton<ActionRegistry>();
         services.AddSingleton<IDeckPages>(_pages);
         services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Core.Popups.NoDeckOverlay>();
@@ -86,7 +91,7 @@ public sealed class ActionCatalogView : IDisposable
     /// stay on a key, because they remember their state there.
     /// </summary>
     public IEnumerable<DeckActionRegistration> ForMenus =>
-        Registry.All.Where(r => r.Placement == ActionPlacement.Press && r.Id is not ("deck.toggle" or "info.timer"));
+        Registry.Offered.Where(r => r.Placement == ActionPlacement.Press && r.Id is not ("deck.toggle" or "info.timer"));
 
     /// <summary>The icon and colour of keys that only open a menu.</summary>
     public IReadOnlyList<SettingField> MenuFields { get; } = [.. SettingsSchema.ForSettings(typeof(DeckMenu)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
@@ -149,15 +154,19 @@ public sealed class ActionCatalogView : IDisposable
         return popup;
     }
 
+    private bool IsOff(Slot entry) => Registry.Integrations.IsPressOff(entry.Action, entry.Menu, _pages.Profile());
+
     /// <summary>An entry's place among those that show, as the menu itself counts them; -1 for one that doesn't.</summary>
-    private static (int Index, int InFan) Shown(DeckMenu menu, EntryPlace? open)
+    private (int Index, int InFan) Shown(DeckMenu menu, EntryPlace? open)
     {
         if (open is not { } place || menu.Entries is not { } entries)
             return (-1, -1);
+        bool Shows(Slot e) => OwnMenu.IsShown(e) && !IsOff(e) && (e.Fan is null || e.Fan.Any(ShowsInFan));
+        bool ShowsInFan(Slot e) => OwnMenu.IsShownInFan(e) && !IsOff(e);
         static int Among(IReadOnlyList<Slot> list, int index, Func<Slot, bool> shows) =>
             index >= 0 && index < list.Count && shows(list[index]) ? list.Take(index).Count(shows) : -1;
-        return place.Fan < 0 ? (Among(entries, place.Index, OwnMenu.IsShown), -1)
-            : (Among(entries, place.Fan, OwnMenu.IsShown), entries.ElementAtOrDefault(place.Fan)?.Fan is { } fan ? Among(fan, place.Index, OwnMenu.IsShownInFan) : -1);
+        return place.Fan < 0 ? (Among(entries, place.Index, Shows), -1)
+            : (Among(entries, place.Fan, Shows), entries.ElementAtOrDefault(place.Fan)?.Fan is { } fan ? Among(fan, place.Index, ShowsInFan) : -1);
     }
 
     /// <summary>
@@ -203,13 +212,13 @@ public sealed class ActionCatalogView : IDisposable
         if (Shown(menu, open) is { Index: >= 0 and var chosen } && chosen < slices.Count)
             choice.Turn(chosen + 1);
         choice.Point((float)x * 2 * RingPicture.Radius, (float)y * 2 * RingPicture.Radius, still: true);
-        var shown = entries.Index().Where(e => OwnMenu.IsShown(e.Item)).ToList();
+        var shown = entries.Index().Where(e => OwnMenu.IsShown(e.Item) && !IsOff(e.Item) && (e.Item.Fan is null || e.Item.Fan.Any(f => OwnMenu.IsShownInFan(f) && !IsOff(f)))).ToList();
         if (choice.Slice < 0 || (shown.Count > ActionRing.MaxSlices && choice.Slice == ActionRing.MaxSlices - 1))
             return null;
         var (index, entry) = shown[choice.Slice];
         if (choice.Entry < 0 || entry.Fan is not { } fan)
             return new EntryPlace(index);
-        return new EntryPlace(fan.Index().Where(e => OwnMenu.IsShownInFan(e.Item)).ElementAt(choice.Entry).Index, index);
+        return new EntryPlace(fan.Index().Where(e => OwnMenu.IsShownInFan(e.Item) && !IsOff(e.Item)).ElementAt(choice.Entry).Index, index);
     }
 
     public IReadOnlyList<SettingField> StyleFields { get; } = SettingsSchema.ForSettings(typeof(KeyStyle));
@@ -246,7 +255,7 @@ public sealed class ActionCatalogView : IDisposable
 
     /// <summary>The lists connected apps serve, as <c>app/list</c> with a name to show.</summary>
     public IEnumerable<(string Source, string Name)> AppLists =>
-        ConnectedApps.SelectMany(a => a.Lists.Select(l => ($"{a.Id}/{l.Key}", $"{a.Name}: {l.Key} ({l.Value.Count})")));
+        ConnectedApps.Where(a => !Registry.Integrations.IsOff(Integrations.OfApp(a.Id))).SelectMany(a => a.Lists.Select(l => ($"{a.Id}/{l.Key}", $"{a.Name}: {l.Key} ({l.Value.Count})")));
 
     /// <summary>The entries a ready-made menu always has, or null if it has none to arrange.</summary>
     public IReadOnlyList<MenuEntry>? Entries(PopupMenuRegistration menu, Profile profile) =>
@@ -264,6 +273,7 @@ public sealed class ActionCatalogView : IDisposable
     /// <summary>A 144×144 PNG of the slot as the deck would show it before live data arrives.</summary>
     public byte[] Preview(Slot? slot, KeyStyle? deckStyle = null, Profile? profile = null, int place = 0, int keys = 6)
     {
+        slot = Registry.Integrations.Trim(slot, profile ?? _pages.Profile());
         if (slot is null)
             return Themes.ForKey(deckStyle, null, place, keys)?.Scene is { } scene ? KeyRenderer.RenderPreviewPng(new SceneFace(scene, null), scene.Scene.Still)
                 : KeyRenderer.RenderPreviewPng(c => c.Clear(SkiaSharp.SKColors.Black));
@@ -273,6 +283,7 @@ public sealed class ActionCatalogView : IDisposable
     /// <summary>The same key, ready to be drawn at any moment of the scene behind it. Null if it has none.</summary>
     internal SceneFace? OnScene(Slot? slot, KeyStyle? deckStyle, Profile? profile, int place, int keys)
     {
+        slot = Registry.Integrations.Trim(slot, profile ?? _pages.Profile());
         if (slot is null)
             return Themes.ForKey(deckStyle, null, place, keys)?.Scene is { } scene ? new SceneFace(scene, null) : null;
         return Draw(slot, deckStyle, profile, place, keys, static (draw, style) =>
@@ -305,6 +316,8 @@ public sealed class ActionCatalogView : IDisposable
             {
                 var menu = profile?.FindMenu(name);
                 var key = new MenuKeyAction(name, menu, MenuKinds.FirstOrDefault(k => k.Id == menu?.Show)) { Title = slot.Title };
+                if (Registry.Integrations.IsMenuOff(menu))
+                    return make(c => { OffAction.Dim(c, key.RenderPlaceholder); Marks(c); }, style);
                 return make(c => { key.Render(c); MenuKeyAction.DrawSign(c); Marks(c); }, style);
             }
             if (slot.Action.Length == 0 && shown is null) // only a double or long press
@@ -312,13 +325,26 @@ public sealed class ActionCatalogView : IDisposable
             var (shownId, shownSettings) = shown is null ? (slot.Action, slot.Settings) : (shown.Action, shown.Settings);
             if (Registry.Find(shownId) is null && Dockhand.Core.Connect.ConnectCatalog.Split(shownId) is not null)
                 return make(c => Dockhand.Core.Connect.ConnectCatalog.DrawRemoved(c, slot.Title), style);
+            var off = Registry.Integrations.IsActionOff(shownId);
             // Knobs have no screen, so their actions draw nothing of their own.
             if (Registry.Get(shownId) is { Placement: ActionPlacement.Knob, AppId: null })
                 return make(c =>
                 {
-                    c.Surface();
-                    c.Icon(KnobIcons.GetValueOrDefault(shownId, "rotate-cw"), KeyCanvas.Center, KeyCanvas.Center, 72, Theme.Accent);
+                    if (off)
+                        OffAction.Dim(c, Knob);
+                    else
+                        Knob(c);
                 }, style);
+            void Knob(KeyCanvas c)
+            {
+                c.Surface();
+                c.Icon(KnobIcons.GetValueOrDefault(shownId, "rotate-cw"), KeyCanvas.Center, KeyCanvas.Center, 72, Theme.Accent);
+            }
+            if (off)
+            {
+                var stand = new OffAction(ActionFaces.Of(shownId, slot.Title, shownSettings, Registry, _provider).Face, Registry.Integrations.BuiltInOf(shownId));
+                return make(c => { stand.Render(c); Marks(c); }, style);
+            }
             var type = Registry.Find(shownId) ?? throw new InvalidOperationException($"Unknown action '{shownId}'");
             var action = (DeckAction)ActivatorUtilities.CreateInstance(_provider, type);
             action.Title = slot.Title;
