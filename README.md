@@ -15,7 +15,7 @@ three knobs) without the official software. One process, no plugin runtime, no b
 > details come from public open-source projects. Some features use undocumented, unofficial
 > endpoints that may change or break at any time. Use at your own risk; no warranty of any kind.
 
-![The Dockhand editor, with the theme picker open](deck/docs/images/themes.png)
+![The Dockhand editor](deck/docs/images/editor-now.png)
 
 ## Feature tour
 
