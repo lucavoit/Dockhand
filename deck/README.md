@@ -46,12 +46,16 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
   becomes a new page, so your own pages stay as they are.
 - **Double and long press.** Every key, button and knob has one action to begin with; add a second for
   pressing twice and a third for holding (see [Double and long press](#double-and-long-press)).
+- **Carousel key.** One key takes turns showing up to eight actions, and a press runs the one you see
+  (see [Carousel keys](#carousel-keys)). A [group of keys](#a-group-that-takes-turns) can take turns too.
+- **Menus at the mouse pointer.** Hold the middle mouse button, move toward an action and let go. This ring is a look any
+  menu can have. It changes with the program in front, and any menu can have its own shortcut or mouse button (see [The ring](#the-ring)).
 - **Themes.** Six colors, a font and a look (Modern, Glass or Cartoon) for the whole deck, or for one page. Make one
   from a picture, or open a Base16 scheme or a classic Winamp skin. Any key can still have its own look (see [Themes](#themes)).
   Halloween, Christmas, New Year and Easter have moving themes that can come and go by date.
 - **No deck plugged in? Use it on screen.** `Ctrl+Alt+D` (changeable), or a left click on the tray
   icon while no deck is plugged in, opens a small window in the bottom right corner with the same keys, buttons and knobs; a
-  click presses them. Press the hotkey again or Esc to close it.
+  click presses them. Press the shortcut again or Esc to close it.
 - **Phone remote.** Turn on *Phone remote* in the editor's settings and open the link it shows on your phone
   (same Wi-Fi): the deck's pages and keys in the browser, no app to install. Off by default.
 - **Backups and moving to another PC.** *Export…* writes a `.dockhand` file with the profile and
@@ -132,7 +136,7 @@ keeps a copy as `profile.json.bak`.
   "menus": {
     "Work": { "look": "list", "knob": 1, "seconds": 4, "icon": "briefcase",
               "entries": [ { "action": "system.url", "settings": { "path": "https://example.com", "label": "Team board" } }, … ] },
-    "Toggl": { "show": "toggl", "look": "dial" }
+    "Toggl": { "show": "toggl", "look": "dial", "openWith": [ { "input": "Ctrl+Alt+T", "how": "press" } ] }
   },
   "pages": {
     "main": {
@@ -164,14 +168,14 @@ file and keeps the newest `keep`; identical saves are skipped. `connect` (`enabl
 `inputs` lets extra keyboards, macro pads and knobs act as deck controls: each entry is a `chord` the
 device sends (`Ctrl+Alt+Shift+F12`, or `F13` to `F24` on their own), the deck control it stands for
 (`control` key/button/knob, `index` from 0) and its `kind` (`press`, or `turnLeft`/`turnRight` for a
-knob). Settings > Other inputs edits them and has a *Learn* button that reads the shortcut from the pad.
+knob). Settings > Other inputs edits them: *Add* waits for the key on the pad and reads its shortcut.
 Whatever sits on that control on the current page runs, menus included.
 
 A pad can have keys of its own instead: in the editor press **+ Pad**. A pad is a page with a shape,
 `"Keychron": { "pad": { "rows": 4, "columns": 4, "knobs": 2 }, "keys": [ { "chord": "F13", "action": "media.mute" }, ... ], "knobs": [ ... ] }`
-(right-click its tab > Shape sets rows, columns and knobs). Each key is like a deck key (action, settings, title, menu) minus the
-picture, plus the `chord` the pad sends; a knob also has `turnLeft` and `turnRight` chords, which turn the action. The inspector's
-*Shortcut from the pad* card has a Learn button. A pad's keys work whatever page the deck shows, and the deck never shows a pad page.
+(*Your pad* on its page sets the size and the knobs). Each key is like a deck key (action, settings, title, menu) minus the
+picture, plus the `chord` the pad sends; a knob also has `turnLeft` and `turnRight` chords, which turn the action. *Record all keys*
+goes through the pad: press the key that is lit, and the next one lights up. A single one can be recorded again under *Shortcut from the pad*. A pad's keys work whatever page the deck shows, and the deck never shows a pad page.
 Profiles from the first version (`"pads": { "Name": { "keys": [...] } }`) are turned into pad pages when they are read.
 
 A key can show another action's picture than the one it does when pressed: `"display": { "action": "info.clock" }` next to its `action`. `"display": { "action": "" }` means the action's own picture even if an app gave it a default one.
@@ -190,17 +194,19 @@ then turns and chooses, and does its normal job again once the menu is closed.
 - Press the menu's knob to choose. `seconds` after the last turn the choice is taken as well;
   without a turn the menu only closes. With `"seconds": 0` only a press chooses, which is safer for
   menus with scripts. Pressing the same key again closes without choosing.
-- `knob` is the knob that turns: 0 left, 1 big (default), 2 right. `look` is `list` or `dial`.
+- `knob` is the knob that turns: 0 left, 1 big (default), 2 right. `look` is `list`, `dial` or `ring` (see [The ring](#the-ring)).
 - `show` is `own` (default: your `entries`), `toggl` (projects), `media` (right for the next song,
   left for the previous one), `capture` (screenshot, GIF, MP4, window, screen, read text, your ShareNot workflows),
-  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder) or `pages` (go to any page of the deck). `items` sorts, renames (`label`)
+  `latestCapture` (edit, copy or pin the newest capture, read its text, show its folder), `pages` (go to any page of the deck) `keys` (the keys of the page in `source`, in their order)
+  or `glance` (only shows things, see [Glance](#glance)). `items` sorts, renames (`label`)
   and hides (`hidden`) what these menus offer: `"items": [ { "id": "gif", "name": "GIF", "label": "Clip" }, { "id": "last", "name": "…", "hidden": true } ]`.
   Entries that aren't listed follow at the end, so new workflows and pages show up by themselves. Of Toggl's projects only the listed
   ones are offered, unless `"others": true`; without `items` all are, the ones used today first. "Stop recording" always comes first.
 - While ShareNot records, a key that only opens a `capture` menu turns red and shows the time.
-- Every profile has the menus *Toggl*, *Songs*, *Capture* and *Latest capture*; if one is missing, it is added. They can be renamed and
+- Every profile has the menus *Toggl*, *Songs*, *Capture*, *Latest capture*, *Pages*, *Glance*, *Everywhere*, *Code*, *Browser* and *Music*; if one is missing, it is added. They can be renamed and
   changed, entry by entry, but not deleted. If there are several of a kind, this goes for the first one.
-- An entry is an action with its settings, as on a key. If it fails, the screen says so.
+- An entry is an action with its settings, as on a key, plus a `title`, `icon`, `color` and `hidden` of its own. If it fails, the screen says so.
+  An entry with a `fan` opens more entries. In the editor the arrow on it shows them below it in the same list, and you drag entries in and out.
 - A key with only a menu shows the menu's `icon`, `color` and name. A key with an action and a menu
   keeps showing its action, but a press opens the menu. Both get a small sign in the corner.
 
@@ -224,8 +230,8 @@ Keys with a `label`, `color` and `icon` (hotkey, text, launch, media, page, mult
 `"icon": "mic"`: any of the ~2,500 built-in [Lucide](https://lucide.dev/icons) icons by name, or
 Icons can be animated GIFs too. `"icon": "brand:spotify"`: any of the ~3,400 [Simple Icons](https://simpleicons.org) brand logos,
 drawn in the brand's own colour unless `color` is set; or the path of your own PNG/JPEG. Images
-keep their colours unless `color` is set. The editor's icon picker has an Icons and a Brands tab
-and searches by name and keyword. Brand logos are trademarks of their owners; some brands (Slack,
+keep their colours unless `color` is set. The editor's icon picker starts with the icons on your deck and
+common ones, and one search covers icons and brands by name and keyword. Brand logos are trademarks of their owners; some brands (Slack,
 Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for those.
 
 | Action | Where | Settings |
@@ -237,8 +243,8 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `sharenot.latest` | key | The newest ShareNot capture as the key's picture, `showTime`. A press opens the menu *Latest capture*. |
 | `sharenot.use` | key/button | `do`: edit, copy, pin, readText, folder. Does it with the newest capture. |
 | `sharenot.text` | key/button | Reads the text in an area you pick. |
-| `sharenot.workflow` | key/button | `workflow`: the description of a workflow in ShareNot's hotkey settings |
-| `system.password` | key/button | `secret` (saved with `Dockhand secret set <name>`), `pressEnter` |
+| `sharenot.workflow` | key/button | `workflow`: the description of a workflow in ShareNot's shortcut settings |
+| `system.password` | key/button | `secret`: the name of a password. Save the password itself in the editor (or with `Dockhand secret set <name>`); it never goes into the profile. `pressEnter` |
 | `system.script` | key/button | `file` (.ps1) or `script` (inline PowerShell), `shell` (powershell, pwsh), `hidden`, `showOutput`, `timeoutSeconds`. Flashes green or red by exit code. |
 | `mouse.event` | key/button | `action`: click, rightClick, middleClick, doubleClick, scrollUp/Down/Left/Right, moveTo, moveBy; `x`, `y`, `amount` |
 | `system.launch`, `system.url` | key/button | `path`, `arguments`, `workingDirectory`, `hidden`, `browser` (websites: chrome, msedge, firefox, … or an .exe) |
@@ -247,17 +253,58 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `media.nowPlaying` | key | `look`: title, cover, progress, ring, vinyl, card, blur, ticker, bars, text. `app` (what a press opens: a program or a link, default `spotify:`; other players such as Spotifast work too), `onlyThisApp`, `press` (open, playPause, next), `showPaused`, `icon`, `label`, `color`. Shows the app's logo while nothing plays. |
 | `media.volume` | knob | `step`; press mutes |
 | `knob.keys` | knob | `clockwise`, `counterClockwise`, `press` (hotkeys) |
+| `deck.screen` | key/button | Shows or hides the on-screen deck. |
 | `deck.page` | key/button | `page`: a name, `next`, `previous`, `home` (the profile's `startPage`; set it by right-clicking the page), `back` |
 | `deck.brightness` | knob | `step`; press turns the screen off/on |
 | `deck.multi` | key/button | `steps: [{ action, settings, delayMs }]` |
+| `deck.carousel` | key | Its entries are in `carousel` (see [Carousel keys](#carousel-keys)). |
 | `deck.toggle` | key/button | `on`, `off` (each `{ action, settings }`), `onLabel`, `offLabel`, `onIcon`, `offIcon` |
 | `info.clock` | key | `format`, `dateFormat` |
 | `info.stats` | key | `metric` (cpu, ram, gpu, temperature, disk, download, upload), `display` (ring, graph), `drive`, `interval`, `label`, `color`. Press opens Task Manager. |
 | `info.timer` | key/knob | `mode` (stopwatch, countdown), `minutes`, `seconds`, `label`, `sound`. Press starts/pauses, double or long press resets; turning a knob sets the countdown. |
+| `info.departure` | key | The next train or bus of a route that you can still reach: line, time, minutes left, delay. The key gets an amber frame when it is time to go. Settings as for the *Train and bus* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
 | `ai.usage` | key | `provider` (claude, copilot), `claudeMetric`, `claudeLimit`, `style`, `theme`: same as the old plugin. Copilot uses `Dockhand copilot-login`, else the old plugin's sign-in (copied to Credential Manager the first time it works), else other Copilot clients or `gh`. If none works, the key says *Sign in*: press it and a window shows the code and opens GitHub. |
 | `toggl.timer` | key | `showToday`, `showDescription`, `syncMinutes` (default 5, 0 = only at start and on presses). The running timer, ticking every second: project, description, today's total. Press stops it, or resumes the last entry. Replaces Toggl's mini timer window. |
 | `toggl.knob` | knob | Turn or press to open the project popup, turn to pick, press to start (or "Stop timer"). It uses the look and projects of the profile's first `toggl` menu, if there is one. Where no popup can be shown, turning picks on the Toggl timer key instead. |
 | `toggl.switch` | key | `projectId` (empty = stop key), `workspaceId`, `projectName`, `projectColor`, `description`, `label`, `icon`. In the editor, pick the project from a dropdown; it fills in the first four. |
+
+## Glance
+
+![Glance: all cards, one route in full, and the key for the next departure](docs/images/glance.png)
+
+*Glance* is a menu that only shows things. It opens with all cards; turn the knob to go through them one by one, each with
+everything it knows. A press closes it, and so do 8 seconds without a turn (`seconds`, 0 = it stays open). With `"look": "single"` it
+starts with the first card instead.
+
+In the editor, click *Glance* on the shelf's *Menus* tab. Cards can be added, sorted, renamed, hidden and removed, and each has its own
+settings. The same kind can be there several times, e.g. one *Train and bus* card per route. You can also make more menus of this kind.
+
+| Card | `show` | Settings |
+|---|---|---|
+| Train and bus | `departures` | The route (below), and `count`: departures in the overview, 1 to 4 |
+| Toggl | `toggl` | `today` (today's hours), `goal` (hours a day, shown as a bar) |
+| PC | `pc` | `processor`, `memory`, `graphics`, `temperature`: what the overview shows |
+| AI usage | `ai` | `provider` (claude, copilot), `claudeLimit` |
+| Countdown | `countdown` | `date` (2027-07-10), `everyYear` |
+
+```jsonc
+"Glance": { "show": "glance", "cards": [
+  { "show": "departures", "name": "To work", "settings": { "from": { … }, "fromWalk": 6, "to": { … }, "backFrom": "13:00" } },
+  { "show": "pc" }, { "show": "toggl", "hidden": true } ] }
+```
+
+A route has these settings, on the card and on the `info.departure` key:
+
+- `from` and `to`: type a stop in the editor and pick it from the results. `alsoFrom` and `alsoTo` add a second stop on each side,
+  e.g. the bus stop next to the station. Only direct rides are shown, trains and buses in one list.
+- `fromWalk`, `alsoFromWalk`: minutes on foot to those stops. What you can't reach any more is left out, and Glance says when to go.
+- `backFrom`: from this time until midnight the route is shown the other way round, with `backWalk` minutes to the stop there.
+- `show` (trains and buses, only trains, only buses and trams) and `lines` (e.g. `["S1", "100"]`; empty = all).
+- `source`: where the data comes from.
+
+The first source is [Transitous](https://transitous.org), a free service run by volunteers, with
+[timetables of many countries](https://transitous.org/sources/). Whether delays are known depends on the operator; without them the card says
+*timetable*. Dockhand asks only while a key or a card shows the route: every 2 minutes before a departure, otherwise every 10 to 30.
 
 ## Themes
 
@@ -370,10 +417,79 @@ can't be one. What the key shows stays as it is.
 more presses; `"marks"` on a key overrides it), `progress` (a frame fills while you hold a key) and
 `showRan`.
 
+## Carousel keys
+
+```jsonc
+{ "action": "deck.carousel", "carousel": {
+    "items": [ { "action": "toggl.timer" }, { "action": "media.nowPlaying" }, { "action": "info.timer", "settings": { "mode": "countdown", "minutes": 5 } } ],
+    "seconds": 6, "turn": "knob", "attention": true } }
+```
+
+One key shows its `items` in turn, up to eight, and a press runs the one on show. The dots at the bottom
+tell which one that is. An item is an action with its settings, as on a key, and keeps running while another one shows.
+
+- `seconds` is how long each one shows (default 6). With 0 it only turns by hand. After a press or a
+  turn by hand it stays for at least 10 seconds.
+- If it turned by itself less than 0.4 s before your press, the action you were aiming at runs, not the new one.
+- `turn` is how you turn it by hand: `knob` (default) is the big knob, which then doesn't do its own action on
+  that page; `long` is a long press; `none` is neither. With several carousels on a page, the knob turns the
+  first. A long press action of the key wins over turning.
+- With `attention`, an item that needs you comes to the front with an amber frame and stays until you
+  press or turn: a countdown that ended, or a live state set to pulse.
+- A double or long press and the key's look belong to the key, whichever item shows.
+
+In the editor, put the *Carousel* tile on a key. What the key did becomes the first entry, and tiles
+you click or drop on it from then on are added. A carousel can't hold another carousel. In a key group the key itself doesn't turn, but [the group can](#a-group-that-takes-turns).
+
+## The ring
+
+![The menu Code in the editor, as a ring with the Git fan open](docs/images/ring-editor.png)
+
+`ring` is the third look of a menu, next to `list` and `dial`: up to eight entries in a circle around the mouse pointer.
+Move toward one and it lights up; how far you move doesn't matter. In the middle nothing is chosen, so letting go there
+closes it, and so does Esc. If a menu has more entries, the last place becomes *More* and holds six of the rest.
+`"at": "center"` opens it in the middle of the screen, and `textSize` in the menu's `style` makes it larger or smaller.
+Any knob of the deck turns through it as well, and a press chooses.
+
+**Fans** work in every look. An entry with a `fan` opens more entries: on a ring right outside its slice (up to six), in a list or
+on a dial with a press of the knob, where *Back* leads out again. An entry with a `menu` does the same with your own menu of
+that name, and opens the other kinds. A fan can't hold another fan. The countdown of a list never opens a fan, and never
+takes a choice inside one that you haven't turned to.
+
+**What opens a menu** besides the deck is its list `openWith`. In the editor *How it opens* lists every way at once, also the keys
+that open it, and each can be removed there. An opener is a shortcut or a mouse button
+(middle, right, back, forward, also with Ctrl, Alt, Shift or Win; the left one only with one of these), and one of three ways:
+
+- `hold`: the menu is there while you hold, and letting go chooses. A quick click with the button still does
+  its normal job. Dragging with it doesn't.
+- `press`: the menu stays until you choose. The button or shortcut does nothing else any more.
+- `double`: the same after two quick presses. A single click of that button arrives 0.3 s later.
+
+Lists and dials opened this way turn with the mouse wheel or the arrow keys, and Enter chooses.
+Mouse buttons are left alone while a program fills the whole screen, so games keep theirs, unless
+`inFullScreen` is on. Windows doesn't tell Dockhand about clicks in programs that run as administrator.
+
+**Menus for programs.** *Everywhere* opens with the held middle button and Ctrl+Alt+Space, or from any key you put it on. A menu
+with `apps` opens in its place while one of these programs is in front, by the same rule as pages. *Code*, *Browser* and *Music* are such
+menus. All four are there from the start and can be changed, but not deleted; *Original entries* brings theirs back.
+
+```jsonc
+"menus": {
+  "Everywhere": { "preset": "everywhere", "look": "ring",
+                  "openWith": [ { "input": "MiddleClick", "how": "hold" }, { "input": "Ctrl+Alt+Space", "how": "press" } ], "entries": [ … ] },
+  "Code": { "preset": "code", "look": "ring", "apps": ["Code"], "color": "#38bdf8", "entries": [
+    { "title": "Save all", "icon": "save", "action": "system.hotkey", "settings": { "keys": ["Ctrl+K", "S"] } },
+    { "menu": "Work" },
+    { "title": "Git", "icon": "git-branch", "fan": [ … ] } ] }
+}
+```
+
+The Git entries in *Code* type the command into VS Code's command list and leave Enter to you.
+
 ## Key groups
 
 Neighbouring display keys can show **one bigger picture** together while every key keeps its own
-action. Select a key in the editor and, under *Group keys*, pick a size that starts at it: 2 wide,
+action. Select a key in the editor and, under *Merge with neighbours*, pick a size that starts at it: 2 wide,
 3 wide, 2 tall, 2 × 2 or all six. A group is always a rectangle.
 
 ![Key groups: clock, PC stats, now playing and text across keys](docs/images/groups.png)
@@ -398,6 +514,32 @@ In `profile.json`:
   the picture; `plain` drops the dark pill behind it. A key's own `indicator` wins over the group's.
 - Backgrounds and pictures run across the gaps, but every number, word and icon sits inside one key with a
   margin, so a gap never cuts anything. A test checks this for every layout and shape.
+
+### A group that takes turns
+
+A group can hold up to eight pictures. It shows them in turn, and a press does what belongs to the one you see:
+
+```json
+{ "column": 0, "row": 0, "columns": 3, "rows": 1, "show": "clock", "indicator": "icon",
+  "carousel": { "seconds": 6, "turn": "knob", "songs": true },
+  "more": [
+    { "show": "media", "press": "each", "actions": [
+        { "action": "media.key", "settings": { "key": "previous" } },
+        { "action": "media.key", "settings": { "key": "playPause" } },
+        { "action": "media.key", "settings": { "key": "next" } } ] },
+    { "show": "stats", "press": "one", "actions": [ { "action": "system.launch", "settings": { "path": "taskmgr.exe" } } ] } ] }
+```
+
+- The first picture is the group's own; the others are in `more`, each with its `show`, `layout`, `text` or `image`.
+- `press` says what a press does while that picture shows. Without it, each key does its own action. `one` is one
+  action on every key (the first in `actions`), `each` is one per key, in reading order; `null` leaves a key its own.
+  It also works for a group with a single picture. Double and long presses always stay the key's own.
+- `carousel` has the same `seconds` and `turn` as a [carousel key](#carousel-keys), and the same 10 seconds after a
+  press. With `songs`, a new song brings the song's picture to the front for 10 seconds.
+- All keys change together: one picture slides across them. The dots are on the last key.
+
+In the editor, select a key of the group and choose *Add a picture*. Song and PC stats come with presses that suit
+them. *Show what each key does* is switched on with the second picture, because what a key does then changes.
 
 ## The editor's shelf
 
@@ -504,8 +646,10 @@ public sealed class PingAction : DeckAction<PingSettings>
 Then one line in `DeckActionsRegistration.cs`:
 `services.AddDeckAction<PingAction>("net.ping", "Ping", "Network", "Round-trip time to a host.");`.
 The editor builds the settings form from the settings class: `[Description]` adds help text,
-`[Choices(...)]` makes a drop-down, `[Color]` a colour picker, `[Multiline]` a text area,
-`[Format(...)]` a shortcut recorder or a folder or file button. `[Advanced]` folds a setting under *More options*.
+`[Choices("cpu|Processor", ...)]` makes a drop-down with a name for each value, `[Color]` a colour picker, `[Multiline]` a text area,
+`[Format(...)]` a shortcut recorder, a folder or file button, a program, a password or a list of actions.
+`[Unit("minutes")]` stands behind a number, `[Example(...)]` in the empty field. `[ShowWhen(nameof(Mode), "countdown")]` hides a
+setting while it does nothing, and `[Needed("Add an address.")]` says what is missing until it is filled in. `[Advanced]` folds a setting under *More options*.
 Draw on a 144×144 canvas; it is scaled and rotated for the device. `Redraw()` is cheap: a frame is
 only uploaded when its pixels changed.
 
@@ -544,11 +688,14 @@ Decisions that shape the code, and why. New ones get added here.
 | **ShareNot is run by its command line and watched from outside** (`ShareNotClient`) | [ShareNot](https://github.com/Cosebdd/ShareNot) records GIF and MP4, reads text and edits, and takes commands from a second start of its .exe. It reports nothing back, so a recording is told by the ffmpeg it runs (checked twice a second, only while such a key is visible) and captures by the folder it saves to. Catches: a paused recording looks stopped, and a ShareNot window that is open comes to the front with every command, so keep it in the tray. | Sending ShareNot's hotkeys (breaks when they change), reading its memory, or capturing and encoding here. |
 | **A page's icon and color belong to the page** (`icon`, `color`) | Set once, they show wherever the page does, and keys that lead there follow. A key's own icon still wins. | Setting them again on every key and menu entry. |
 | **Ready-made menus store only differences** (`items` on a menu) | Order, own names and hidden entries are kept by id, and what isn't listed is added at the end. So a later version's new entries appear in menus you have changed. | Turning a ready-made menu into a copy of its entries, which would never get new ones. |
+| **Departures come through one small interface** (`IDepartureSource`) | Keys, cards and the editor don't know the service behind it. Another one (a city's own API, a home server) is a class with two methods, find stops and list departures, and one `AddDepartureSource` line; it then shows up under *Data source*. | Calling one service's API from the key. |
+| **Transitous as the first source** (`TransitousSource`) | Free, needs no key, and has live times where operators publish them. What leaves at one stop and arrives at the other with the same trip id is a direct ride, so a refresh is two small requests and slower rides aren't dropped as they are by its trip planner. Stop ids change with new timetables, so a stop is found again by its name and place. | Reading timetable websites (their terms forbid it); an API key per user. |
+| **Glance cards are data, not drawings** (`GlanceCard`) | A card returns rows (text, note, value, bar) and the menu draws them, so every card fits every theme. A new one is a class and one `AddGlanceCard` line; its form comes from its settings class. | A drawing routine per card. |
 | **Captures are never cached** | The key with the latest capture shows what was on your screen, so its picture stays in memory only. | The frame cache on disk. |
 | **Toggl synced every 5 minutes, ticking locally** | The free plan allows about 30 requests an hour. One request (today's entries) gives the running timer, its start and today's total; the seconds are counted on the PC. Timers started in the Toggl app or website show up within `syncMinutes` (default 5, a setting on the timer key); presses update at once. | Polling every few seconds like the desktop app. |
 | **PC stats from Windows' own counters** (`SystemStats`) | CPU from kernel times, RAM from memory status, GPU and temperature from performance counters, network from adapter byte counts: no driver, no admin rights, no package such as LibreHardwareMonitor. The catch: temperature is the ACPI thermal zone (a board sensor), not the exact CPU core. | LibreHardwareMonitor (needs admin and a kernel driver). |
 | **Scripts run as `-EncodedCommand`** | Inline PowerShell is passed base64-encoded, so quotes and newlines never break. Scripts run off the input queue, so the key shows "running" and other keys stay responsive. | Writing temp .ps1 files, or quoting on the command line. |
-| **Passwords from Credential Manager** | `system.password` types a secret saved with `Dockhand secret set`; nothing in the profile. | Passwords in profile.json. |
+| **Passwords from Credential Manager** | `system.password` types a secret saved in the editor or with `Dockhand secret set`; nothing in the profile. The names of Dockhand's own tokens are refused, so a key can't type or replace them. | Passwords in profile.json. |
 | **Dropdowns filled from an account** (`[OptionsFrom]` + `ISettingOptions`) | The editor asks Toggl for your projects itself, so it works without the deck running, and any action can offer such a list without editor code. One request per editor session, because of Toggl's quota. The token is checked, then kept in Credential Manager. | Typing ids by hand; routing the list through the control pipe. |
 | **What a key shows and what it does are two settings** (`display` on a slot) | Any action's picture can go on any key, e.g. an app's live value on a key that does something else. A connected app can give an action a default picture (`display` on the action); the key's own choice overrides it, the press can be changed without touching the picture, and "same as the action" turns the default off. The picture is created as a second action on the same key, so it needs no changes in the actions themselves. Options with the same name are shared between the two, so one setting (e.g. a project) can drive both. | Copying a picture's settings into the press action, or a combined "key preset" that can only be edited as a whole. |
 | **Dockhand Connect: apps declare actions with an options schema over local HTTP+JSON** (`ConnectHub`, `ConnectServer`, [docs/CONNECT.md](docs/CONNECT.md)) | Any language can use it with no library; the schema (text, choice, toggle, number, colour, icon, list) lets the editor draw the form for an app's key exactly like for built-in actions, and Dockhand fits saved values to the schema before an app sees them. One generic `ExternalAction` serves every app, so nothing is compiled in. Apps' actions are saved to disk, so keys and the editor work while the app is off. Presses and turns go out over a server-sent-events stream or a localhost webhook, because both are a few lines in any language. The server reads chunked request bodies, because .NET's `HttpClient` and many others send JSON that way. An app's list is a menu of its own kind (`app`) in the menu system, so it needs no menu code in the app. | A plugin runtime (a process and a protocol per plugin, what the official app does), a DLL plugin API (C# only), MCP (made for AI models calling tools; can be a thin layer on top later). |
@@ -570,6 +717,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Each control only offers actions that work on it** (`ActionPlacement`) | Volume needs a knob, a clock needs a screen. On a knob, actions that react to turning are listed first. | One long list for everything. |
 | **Editor is a separate process** (`Dockhand.exe edit`) | The always-running deck process never loads the UI framework, so it stays small (about 90 MB, no Avalonia). Closing or crashing the editor can't stop the deck. | Editor inside the background process. |
 | **Forms built from the settings classes** | `[Description]`, `[Choices]`, `[Color]`, `[Multiline]` on a settings property give it a form field; adding an action needs no UI code. | A hand-made form per action. |
+| **Forms show only what matters now** (`[ShowWhen]`, `[Needed]`, `[Choices("value\|Name")]`) | A setting that has no effect is a question nobody can answer, and a key that does nothing needs a reason next to the field, not in the log. Values keep their short names in `profile.json` and get plain words in the editor. | All settings at once with notes on when they count; a check when saving. |
 | **Tray icon in plain Win32** | A few API calls; no UI framework in the background process. | Avalonia or WinForms tray icon. |
 | **Named pipe for control**, current user only | The pipe always belongs to your user account, so an administrator terminal and the normally started deck can talk to each other. The editor, tray and CLI talk to the deck without a network port anyone else can reach. | The old plugin's open `127.0.0.1` HTTP port. |
 | **`profile.json` is the single source of truth** | Hand-editable, diffable, reloaded on save; the editor just writes the same file (atomic, with a one-time `.bak` of hand-written files). | A database or hidden settings store. |
@@ -601,8 +749,17 @@ Decisions that shape the code, and why. New ones get added here.
 | **Animations run by time, and wait for the deck** (`KeyAnimator`) | A picture is only sent when the deck has taken the last ones, at most 15 a second. A slow deck shows fewer steps, but a page change never takes longer and nothing piles up. Presses count for the new page from the start. | A fixed number of steps, which would lag behind on a slow deck. |
 | **The app file isn't compressed** | Compressed it is 85 MB on disk instead of 215, but unpacks itself into memory at every start. Measured on Windows: 180 MB while running instead of 70 MB. | A smaller `Dockhand.exe`. |
 | **The load test runs the real app on a deck in memory** (`Dockhand loadtest`) | The same measurement works in CI and on any PC, without a deck and without touching the one that is there. It counts processor time rather than elapsed time, so other work on the machine changes little. | Timing single functions, which says nothing about a program that mostly waits. |
+| **The mouse buttons that open menus come from a low-level hook on a thread of its own** (`MenuWatcher`) | Windows has no other way to take a click before the program below gets it. It calls the hook for every mouse event of the PC, so the hook only sorts and hands the work on, and it exists only while a mouse button is set or such a menu is open. Shortcuts use `RegisterHotKey` and need no hook. | A hook in the deck's thread, where a slow key would make the pointer stutter; a hook that is always there. |
+| **A held button that turns out to be a click is given back** (`RingPresses`) | The button is kept for 0.18 s. If you let go before that, Dockhand clicks for you, so the middle button still opens links in a new tab. | Giving up the button's normal job. |
+| **The direction chooses, not the distance** (`RingShape`, `RingChoice`) | A slice reaches as far as you like, so a quick flick is enough. A fan touches the ring's edge and stays open on the way to its outer entries. | Exact clicking on small targets. |
+| **A pad is recorded in one run, and starting over forgets its shortcuts first** (`EditorSession.RecordPad`) | Windows gives a registered shortcut to Dockhand alone, so the editor wouldn't hear a key that already has one. Undo brings the old ones back. | Pausing all shortcuts while the editor listens. |
+| **The ring is a look of menus** (`ActionRing` shows any `PopupMenu`, `MenuTrigger`, `DeckMenu.Apps`) | There is one kind of thing to learn and edit. Every menu with a list, also Toggl's or a connected app's, can be a ring, and every menu can have a shortcut, a mouse button or programs. | Rings with their own settings and editor, which the first draft had. |
+| **A fan is part of its entry, one level deep** (`Slot.Fan`, `ChoiceMenu`) | The editor shows everything in one list, and dragging is enough to sort it. A fan works in all three looks. For entries used in several places there are menus. | Menus nested without limit; a separate screen for each fan. |
 | **Double and long press are added per control, and only those controls wait** (`double`, `long`) | A press can't be told from the first half of a double press before the time is up, so waiting is the price of having one. Controls without extras never pay it, and *Run without waiting* turns it off where running both is fine. | Telling presses apart everywhere, which delays every key. |
 | **One state machine decides what a press was** (`PressSorter`) | It gets the time with every call and has no timers of its own, so every rule is tested without waiting, and actions don't look for double presses themselves (the timer used to). | A timer in each action. |
+| **A carousel key is a list on the key, not an action that wraps others** (`carousel`) | Every entry is a real key of its own that stays on, so a countdown goes on out of sight and pictures are ready when it turns. The editor can use the same list as for menus. | An action with actions in its settings, like `deck.multi`, which can't show them. |
+| **When a carousel turns is decided in one place** (`CarouselTurner`) | Like `PressSorter` it gets the time with every call, so the rules for presses right after a turn are tested without waiting. | A timer per key. |
+| **A group's pictures share the keys' own actions as the default** (`press`) | A clock has nothing to press, so the keys keep working as before. Only pictures that say otherwise change them, and those actions are ready before their picture shows. | One action list per picture, which would have to be filled in for each. |
 | **A knob's release within 20 ms of its press is a bounce** (`KnobFilter`) | Otherwise a bouncing contact would end a long press as it starts. | Taking the first release. |
 | **MSI via InstallKit, for all users, autostart from Task Scheduler** | The installer adds a task that starts Dockhand when you sign in, without the Startup folder's delay. The deck itself runs without admin rights. | Startup folder shortcut. |
 

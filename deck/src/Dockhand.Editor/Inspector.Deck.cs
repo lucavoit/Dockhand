@@ -210,7 +210,7 @@ internal sealed partial class Inspector
             _ => "Always the night colors",
         });
         Row(DeckScreen.Live, "Live states and album colors", $"Live states {(visuals.LiveStates ? "on" : "off")}, album colors {(album.Keys == AlbumSettings.None ? "off" : "on")}");
-        Row(DeckScreen.Motion, "Animations", $"Key press: {motion.Press}, page change: {motion.Page}");
+        Row(DeckScreen.Motion, "Animations", $"Key press: {MotionName("press", motion.Press)}, page change: {MotionName("page", motion.Page)}");
         Row(DeckScreen.Sizes, "Text and icon size", $"Text {profile.Style?.TextSize ?? 100} %, icons {profile.Style?.IconSize ?? 100} %");
         Row(DeckScreen.Presses, "Double and long press", $"Second press within {Seconds(_session.Presses.DoubleWindow)}, hold for {Seconds(_session.Presses.LongHold)}");
         Section(null).Children.Add(rows);

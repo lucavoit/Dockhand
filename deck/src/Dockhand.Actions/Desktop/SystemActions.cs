@@ -10,16 +10,14 @@ namespace Dockhand.Actions.Desktop;
 public class LabelSettings
 {
     /// <summary>Text on the key; falls back to the slot's "title".</summary>
-    [Description("The text on the key.")]
+    [Example("Text on the key")]
     public string? Label { get; set; }
 
     /// <summary>Accent colour as #rrggbb.</summary>
-    [Description("Without one, the key uses its usual color.")]
     [Color]
     public string? Color { get; set; }
 
     /// <summary>A built-in icon name ("mic") or a PNG/JPEG/GIF file. Files keep their colours unless Color is set.</summary>
-    [Description("A built-in icon or your own picture. A picture keeps its colors unless you set one above.")]
     [Icon]
     public string? Icon { get; set; }
 }
@@ -94,10 +92,11 @@ public sealed class HotkeySettings : LabelSettings
     /// <summary>"Ctrl+Shift+M", "Win+D", "F13". Several chords run in sequence.</summary>
     [DisplayName("Shortcut")]
     [Format(SettingFormat.Shortcut)]
+    [Needed("Record a shortcut. Until then, a press does nothing.")]
     public List<string> Keys { get; set; } = [];
 
     [DisplayName("Pause between shortcuts")]
-    [Description("In milliseconds. 1000 is one second.")]
+    [Unit("milliseconds")]
     [Advanced]
     public int DelayMs { get; set; } = 30;
 
@@ -128,6 +127,7 @@ public sealed class HotkeyAction : LabelledAction<HotkeySettings>
 public sealed class TypeTextSettings : LabelSettings
 {
     [Multiline]
+    [Needed("Write the text to type. Until then, a press does nothing.")]
     public string Text { get; set; } = "";
 }
 
@@ -148,8 +148,9 @@ public sealed class LaunchSettings : LabelSettings
 {
     /// <summary>Program, document, folder or URL.</summary>
     [DisplayName("Open")]
-    [Description("A program, document or folder.")]
+    [Example("Program, document or folder")]
     [Format(SettingFormat.File)]
+    [Needed("Choose what to open. Until then, a press does nothing.")]
     public string Path { get; set; } = "";
 
     [Description("Words passed to the program when it starts, one per line.")]
@@ -176,12 +177,12 @@ public sealed class LaunchSettings : LabelSettings
 public sealed class WebsiteSettings : LabelSettings
 {
     [DisplayName("Address")]
-    [Description("For example https://github.com")]
+    [Example("https://github.com")]
+    [Needed("Add an address. Until then, a press does nothing.")]
     public string Path { get; set; } = "";
 
     /// <summary>Open in this browser instead of the default one.</summary>
-    [Description("Default is the one Windows uses.")]
-    [Choices("chrome", "msedge", "firefox", "brave", "opera")]
+    [Choices("|The usual one", "chrome|Chrome", "msedge|Edge", "firefox|Firefox", "brave|Brave", "opera|Opera")]
     public string? Browser { get; set; }
 }
 
@@ -245,7 +246,8 @@ public sealed class LaunchAction : LabelledAction<LaunchSettings>
 public sealed class MediaSettings : LabelSettings
 {
     /// <summary>playPause, next, previous, stop, mute, volumeUp, volumeDown.</summary>
-    [Choices("playPause", "next", "previous", "stop", "mute", "volumeUp", "volumeDown")]
+    [DisplayName("What it does")]
+    [Choices("playPause|Play or pause", "next|Next song", "previous|Previous song", "stop|Stop", "mute|Mute", "volumeUp|Volume up", "volumeDown|Volume down")]
     public string Key { get; set; } = "playPause";
 }
 
@@ -282,6 +284,9 @@ public sealed class MediaKeyAction(Media.NowPlayingService media) : LabelledActi
         canvas.IconAndLabel((x, y, size) => canvas.Icon(plays ? "pause" : "play", x, y, size, live.Color), Settings.Label ?? Title ?? (plays ? "Pause" : "Play"), Theme.Text);
     }
 
+    public override ActionNow? StateNow => IsPlayPause && media.Find(null)?.Playing is { } plays
+        ? new ActionNow(KeyCanvas.Color(plays ? "#34d399" : "#38bdf8"), plays ? "pause" : "play", plays ? "Pause" : "Play") : null;
+
     protected override string DefaultLabel => Settings.Key switch
     {
         "next" => "Next",
@@ -315,7 +320,9 @@ public sealed class MediaKeyAction(Media.NowPlayingService media) : LabelledActi
 public sealed class VolumeKnobSettings
 {
     /// <summary>Volume key presses per knob tick (each is 2 % on Windows).</summary>
-    [Description("How much one click of the knob changes. 1 is 2 %.")]
+    [DisplayName("Speed")]
+    [Description("How much one click of the knob changes.")]
+    [Choices("1|2 %, fine", "2|4 %", "3|6 %", "5|10 %, fast")]
     public int Step { get; set; } = 1;
 }
 
@@ -376,15 +383,17 @@ public sealed class KnobKeysAction : DeckAction<KnobKeysSettings>
 
 public sealed class AudioMuteSettings : LabelSettings
 {
-    [Description("What to mute.")]
+    [DisplayName("Mutes")]
     [Choices("speakers", "microphone")]
     public string Device { get; set; } = "speakers";
 
     [DisplayName("Icon while on")]
+    [Advanced]
     [Icon]
     public string? OnIcon { get; set; }
 
     [DisplayName("Icon while muted")]
+    [Advanced]
     [Icon]
     public string? MutedIcon { get; set; }
 }
@@ -410,6 +419,9 @@ public sealed class AudioMuteAction : DeckAction<AudioMuteSettings>
             return new ActionFace(Settings.Label ?? Title ?? (mic ? "Mute microphone" : "Mute sound"), accent, (canvas, x, y, size) => canvas.Icon(icon, x, y, size, accent));
         }
     }
+
+    public override ActionNow? StateNow => WindowsAudio.IsMuted(Device) is not { } muted ? null
+        : new ActionNow(muted ? Theme.Error : Theme.Ok, (Device == AudioDevice.Microphone, muted) switch { (true, true) => "mic-off", (true, false) => "mic", (false, true) => "volume-x", _ => "volume-2" });
 
     private AudioDevice Device => string.Equals(Settings.Device, "microphone", StringComparison.OrdinalIgnoreCase) ? AudioDevice.Microphone : AudioDevice.Speakers;
 

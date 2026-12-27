@@ -16,8 +16,31 @@ internal abstract partial class FormPanel
     /// <summary>Folded parts the user opened. They stay open on the next key.</summary>
     private static readonly HashSet<string> Unfolded = [];
 
+    protected static void Unfold(string id) => Unfolded.Add(id);
+
     /// <summary>A card that only shows its title until it is clicked.</summary>
-    protected StackPanel Folded(string id, string title, string? note = null)
+    /// <param name="summary">What is set in there now, under the title.</param>
+    protected StackPanel Folded(string id, string title, string? note = null, string? summary = null)
+    {
+        var (fold, inner) = Fold(id, title, note, summary);
+        AddCard(fold);
+        return inner;
+    }
+
+    /// <summary>The settings few people change, folded away at the end of a form.</summary>
+    protected void AddRare(StackPanel form, string id, IReadOnlyList<SettingField> fields, Func<SettingField, Avalonia.Controls.Control> editor)
+    {
+        if (fields.Count == 0)
+            return;
+        var names = string.Join(", ", fields.Select((f, i) => i == 0 ? f.Label : f.Label.ToLowerInvariant()));
+        var (fold, inner) = Fold(id, "More options", null, names);
+        foreach (var field in fields)
+            inner.Children.Add(editor(field));
+        form.Children.Add(fold);
+    }
+
+    /// <summary>A title that shows and hides what is below it. It stays as it was when the form is filled again.</summary>
+    protected static (StackPanel Fold, StackPanel Inner) Fold(string id, string title, string? note = null, string? summary = null)
     {
         var inner = new StackPanel { Spacing = 12, Margin = new Thickness(0, 10, 0, 0) };
         if (note is not null)
@@ -30,7 +53,10 @@ internal abstract partial class FormPanel
         head.Margin = new Thickness(-8, -4);
         head.Padding = new Thickness(8, 6);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        row.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 13.5, Foreground = Ui.Text });
+        var words = new StackPanel { Spacing = 1, Children = { new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 13.5, Foreground = Ui.Text } } };
+        if (summary is not null)
+            words.Children.Add(new TextBlock { Name = "Summary_" + id, Text = summary, FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap });
+        row.Children.Add(words);
         Grid.SetColumn(arrow, 1);
         row.Children.Add(arrow);
         head.Content = row;
@@ -47,8 +73,7 @@ internal abstract partial class FormPanel
             Show();
         };
         Show();
-        AddCard(new StackPanel { Children = { head, inner } });
-        return inner;
+        return (new StackPanel { Children = { head, inner } }, inner);
     }
 
     /// <summary>
@@ -231,7 +256,7 @@ internal abstract partial class FormPanel
         }
     }
 
-    private static WrapPanel KeyCaps(string chord)
+    private protected static WrapPanel KeyCaps(string chord)
     {
         var caps = new WrapPanel();
         foreach (var key in chord.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -247,7 +272,7 @@ internal abstract partial class FormPanel
     private Grid PathInput(SettingField field, string current, Action<string?> apply)
     {
         var folder = field.Format == SettingFormat.Folder;
-        var box = new TextBox { Text = current, Name = "Field_" + field.Key, PlaceholderText = folder ? "No folder" : null };
+        var box = new TextBox { Text = current, Name = "Field_" + field.Key, PlaceholderText = field.Example ?? (folder ? "No folder" : null) };
         box.TextChanged += (_, _) => apply(box.Text);
         var choose = Ui.Button(folder ? "Choose folder\u2026" : "Choose\u2026", "ghost");
         choose.Name = "Choose_" + field.Key;

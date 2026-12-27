@@ -12,6 +12,9 @@ public enum KeyPart
     Picture = 1,
     Press = 2,
     Both = Picture | Press,
+
+    /// <summary>Neither: the tile goes into the key's carousel, next to what is there.</summary>
+    Carousel = 4,
 }
 
 /// <summary>What the shelf does to the profile: tiles put on a control, and into menus.</summary>
@@ -48,12 +51,24 @@ public sealed partial class EditorSession
     /// </summary>
     public bool Assign(Control control, string actionId, KeyPart part)
     {
+        if (part == KeyPart.Carousel)
+            return AddToCarousel(control, int.MaxValue, actionId);
+        // A carousel is the display and the press at once, and so is what replaces one.
+        if (actionId == KeyCarousel.ActionId || CarouselOf(control) is not null)
+            part = KeyPart.Both;
         if (WhyNot(actionId, control, part) is not null)
             return false;
         Used(actionId);
         if (!HasScreen(control))
             part = KeyPart.Both;
         var slot = SlotOf(control) is { } old ? Clone(old) : new Slot();
+        if (actionId == KeyCarousel.ActionId)
+        {
+            if (CarouselOf(control) is null)
+                StartCarousel(slot, control);
+            return Put(control, slot);
+        }
+        slot.Carousel = null;
         if (part == KeyPart.Picture)
         {
             if (slot.Display?.Action != actionId)
@@ -192,20 +207,8 @@ public sealed partial class EditorSession
     /// <summary>The menu whose entries come from the shelf right now, or null.</summary>
     public string? FillingMenu => MenuOf(EditingMenu)?.Show == DeckMenu.Own ? EditingMenu : null;
 
-    /// <summary>Adds an entry for an action. Returns false for actions that need a key of their own.</summary>
-    public bool InsertEntry(string menu, int index, string actionId)
-    {
-        if (MenuOf(menu) is not { Show: DeckMenu.Own } || Catalog.ForMenus.All(r => r.Id != actionId))
-            return false;
-        Used(actionId);
-        ChangeMenu(menu, m =>
-        {
-            List<Slot> entries = [.. m.Entries ?? []];
-            entries.Insert(Math.Clamp(index, 0, entries.Count), new Slot { Action = actionId });
-            return m with { Entries = entries };
-        });
-        return true;
-    }
+    /// <summary>False for actions that need a key of their own.</summary>
+    public bool CanBeEntry(string actionId) => Catalog.ForMenus.Any(r => r.Id == actionId);
 
     /// <summary>Lists of connected apps that no menu shows yet: the shelf offers them ready-made.</summary>
     public IReadOnlyList<(string Source, string Name, ConnectAppFile App)> UnusedAppLists =>

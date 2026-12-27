@@ -55,7 +55,7 @@ internal sealed partial class Inspector
         {
             var linked = _session.IsLinked(control);
             var shown = _session.Catalog.Registry.DisplayOf(whole);
-            AddRow(ControlRow.Picture, "Display", open, () => (_session.KeyImage(control.Index), linked ? "From the press action"
+            AddRow(ControlRow.Picture, "Display", open, () => (_session.KeyImage(control.Index), _session.CarouselOf(control) is not null ? "The entry on show" : linked ? "From the press action"
                 : shown is not null ? ActionName(shown.Action) : slot is not null ? ActionName(slot.Action) : whole.Menu ?? "Nothing", null),
                 () => BuildPictureRow(control, whole, linked));
         }
@@ -66,7 +66,7 @@ internal sealed partial class Inspector
         {
             var label = row == ControlRow.Double ? "Double press" : "Long press";
             var extra = _session.ExtraOf(control, row);
-            var own = extra is null ? _session.OwnExtraOf(control) : null;
+            var own = extra is not null ? null : row == ControlRow.Long && _session.TurnsByHolding(control) ? "Next entry" : _session.OwnExtraOf(control);
             if (extra is null && row == ControlRow.Long && _session.OnPad)
                 continue; // a pad's shortcut doesn't say when you let go
             if (extra is null && own is null && open != row)
@@ -207,8 +207,11 @@ internal sealed partial class Inspector
         if (slot is { Menu: { } menu } && (slot.Action.Length == 0 || control.Type != ControlType.Knob))
             return (Icon(new ExtraPress { Menu = menu }), $"Opens {menu}", null);
         if (slot is not { Action.Length: > 0 })
-            return (null, slot is null ? "Choose an action" : "Nothing", null);
+            return (null, slot is null || _session.OnPad ? "Choose an action" : "Nothing", null);
         var name = ActionName(slot.Action);
+        if (_session.CarouselOf(control) is { } carousel)
+            return (_session.Catalog.Preview(new Slot { Action = slot.Action }, _session.DeckStyle, _session.Document.Profile, control.Index), name,
+                carousel.Items.Count switch { 0 => "Empty", 1 => "1 entry", var n => $"{n} entries" });
         var detail = Detail(slot.Action, slot.Settings) ?? (string.IsNullOrEmpty(slot.Title) ? null : slot.Title);
         return (_session.Catalog.Preview(new Slot { Action = slot.Action, Settings = slot.Settings, Title = slot.Title, Display = new SlotDisplay { Action = "" } }, _session.DeckStyle, _session.Document.Profile, control.Type == ControlType.Key ? control.Index : 0),
             name, slot.Menu is { } opens ? $"A press opens {opens}" : detail == name ? null : detail);
@@ -240,14 +243,16 @@ internal sealed partial class Inspector
     }
 
     /// <summary>The setting that tells two uses of an action apart, e.g. the shortcut or the page.</summary>
-    private static string? Detail(string action, System.Text.Json.JsonElement? settings)
+    private string? Detail(string action, System.Text.Json.JsonElement? settings)
     {
         if (settings is not { ValueKind: System.Text.Json.JsonValueKind.Object } s || action == "system.password")
             return null;
         if (s.TryGetProperty("keys", out var keys) && keys.ValueKind == System.Text.Json.JsonValueKind.Array)
             return string.Join(", ", keys.EnumerateArray().Select(k => k.ToString()));
+        var fields = _session.Catalog.Fields(action);
         return new[] { "label", "page", "path", "key" }
-            .Select(k => s.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null)
+            .Select(k => s.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String && v.GetString() is { } value
+                ? fields.FirstOrDefault(f => f.Key == k)?.NameOf(value) ?? value : null)
             .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
     }
 
@@ -255,17 +260,8 @@ internal sealed partial class Inspector
 
     private void BuildPictureRow(DeckControl control, Slot whole, bool linked)
     {
-        var card = Section(null);
-        var same = new ToggleSwitch { Name = "Link", IsChecked = linked, OnContent = "On", OffContent = "Off" };
-        same.IsCheckedChanged += (_, _) =>
-        {
-            if (!_building)
-                _session.SetLinked(control, same.IsChecked == true);
-        };
-        card.Children.Add(Field("Same as the press action", same, linked
-            ? "Switch it off, or click a tile below, to show something else. The press stays the same."
-            : "Tiles you click below change only the display."));
-        BuildPictureSettings(control, whole);
+        if (_session.CarouselOf(control) is null) // there each entry shows what it does
+            BuildLink(control, whole, linked);
         if (whole.Extras.Any())
         {
             var marks = new ToggleSwitch { Name = "ShowMarks", IsChecked = PressMarks.Shows(whole, _session.Presses, _session.GroupCell(control.Index) is not null), OnContent = "On", OffContent = "Off" };
@@ -287,6 +283,21 @@ internal sealed partial class Inspector
             appearance.Children.Add(back);
         }
         BuildLive(control, whole);
+    }
+
+    private void BuildLink(DeckControl control, Slot whole, bool linked)
+    {
+        var card = Section(null);
+        var same = new ToggleSwitch { Name = "Link", IsChecked = linked, OnContent = "On", OffContent = "Off" };
+        same.IsCheckedChanged += (_, _) =>
+        {
+            if (!_building)
+                _session.SetLinked(control, same.IsChecked == true);
+        };
+        card.Children.Add(Field("Same as the press action", same, linked
+            ? "Switch it off, or click a tile below, to show something else. The press stays the same."
+            : "Tiles you click below change only the display."));
+        BuildPictureSettings(control, whole);
     }
 
     private void BuildPressRow(DeckControl control, Slot? whole, Slot? slot)
@@ -323,6 +334,10 @@ internal sealed partial class Inspector
                 : twice ? $"Runs after {Seconds(_session.Presses.DoubleWindow)}, in case a second press follows." : "Runs when you let go, in case you hold."));
         }
 
+        var carousel = _session.CarouselOf(control);
+        if (carousel is not null)
+            BuildCarousel(control, carousel);
+
         // What the action needs comes first, then its look, then what few people change.
         var fields = slot is null ? [] : _session.Catalog.Fields(slot.Action);
         var editor = new SettingsEditor(fields, slot?.Settings);
@@ -340,10 +355,13 @@ internal sealed partial class Inspector
         var look = fields.Where(f => f.IsLook && !f.Advanced && (f.Key == "label" || _session.HasScreen(control)))
             .Select(f => _session.HasScreen(control) ? f : f with { Description = "Only shown here, under the control." }).ToList();
         var hasLabel = fields.Any(f => f.Key == "label");
-        if (look.Count > 0 || !hasLabel || whole.Title is not null)
+        if (carousel is null && (look.Count > 0 || !hasLabel || whole.Title is not null))
         {
-            var naming = Section(null);
-            if (!hasLabel || whole.Title is not null)
+            // A Multi action is about its steps; how it looks comes from the usual face.
+            var naming = slot?.Action != "deck.multi" ? Section(null) : Folded("multi-look", "Label, color and icon", null,
+                look.Select(f => editor.Get(f.Key)?.ToString()).FirstOrDefault(v => v is { Length: > 0 }) is null ? "As usual" : "Your own");
+            // A key that draws live values has no use for a name.
+            if (whole.Title is not null || (!hasLabel && (slot is null || !_session.HasScreen(control))))
             {
                 var title = new TextBox { Text = whole.Title ?? "", PlaceholderText = slot is null ? whole.Menu : "Optional", Name = "SlotTitle" };
                 title.TextChanged += (_, _) => { if (!_building) _session.SetTitle(control, title.Text); };
@@ -520,10 +538,43 @@ internal sealed partial class Inspector
         }
         foreach (var action in CommonExtras.Select(_session.Catalog.Registry.Get).OfType<DeckActionRegistration>().Where(a => _session.WhyNotExtra(a.Id) is null))
             Tile(action.Id, action.DisplayName, Icon(new ExtraPress { Action = action.Id }), action.Description, () => _session.AssignExtra(control, row, action.Id));
+        var actions = new StackPanel { Spacing = 12, Children = { tiles, Note("The tiles under the deck have all actions. Click one there, or drag it here.") } };
+        var menus = new StackPanel { Name = "MenuPicker", Spacing = 2, IsVisible = false, Children = { new TextBlock { Text = "Open which menu?", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) } } };
+        void ShowMenus(bool show) => (actions.IsVisible, menus.IsVisible) = (!show, show);
+        // One tile for all menus: otherwise they outnumber the actions.
+        if (_session.Menus.Count > 0)
+            Tile("menu", "Open a menu\u2026", IconPainter.RenderPreviewPng(c =>
+            {
+                c.Surface();
+                c.Icon("list", KeyCanvas.Center, KeyCanvas.Center, 76, SkiaSharp.SKColor.Parse("#f59e0b"));
+            }), "Pick one of your menus", () => ShowMenus(true));
         foreach (var menu in _session.Menus)
-            Tile("menu_" + menu, menu, Icon(new ExtraPress { Menu = menu }), "Opens this menu", () => _session.SetExtraMenu(control, row, menu));
-        card.Children.Add(tiles);
-        card.Children.Add(Note("The tiles under the deck have all actions. Click one there, or drag it here."));
+        {
+            var pick = Ui.Button("", "ghost", "A press opens this menu");
+            pick.Name = "Pick_menu_" + menu;
+            pick.HorizontalAlignment = HorizontalAlignment.Stretch;
+            pick.HorizontalContentAlignment = HorizontalAlignment.Left;
+            pick.Padding = new Thickness(6, 5);
+            pick.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 10,
+                Children =
+                {
+                    new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), ClipToBounds = true, Child = new Image { Source = new Bitmap(new MemoryStream(Icon(new ExtraPress { Menu = menu }))) } },
+                    new TextBlock { Text = menu, VerticalAlignment = VerticalAlignment.Center },
+                },
+            };
+            Avalonia.Automation.AutomationProperties.SetName(pick, menu);
+            pick.Click += (_, _) => _session.SetExtraMenu(control, row, menu);
+            menus.Children.Add(pick);
+        }
+        var back = Ui.Button("Back to the actions", "ghost");
+        back.Name = "BackToActions";
+        back.Margin = new Thickness(-4, 4, 0, 0);
+        back.Click += (_, _) => ShowMenus(false);
+        menus.Children.Add(back);
+        card.Children.Add(actions);
+        card.Children.Add(menus);
     }
 
     /// <summary>Timing of double and long presses, and what the deck shows of them.</summary>
@@ -548,13 +599,13 @@ internal sealed partial class Inspector
         Slide("Hold for a long press", "LongMs", PressSettings.MinLongMs, PressSettings.MaxLongMs, p => p.LongHold, (p, ms) => p with { LongMs = ms });
         void Switch(string label, string name, Func<PressSettings, bool> get, Func<PressSettings, bool, PressSettings> set)
         {
-            var toggle = new ToggleSwitch { Name = name, IsChecked = get(_session.Presses), OnContent = label, OffContent = label };
+            var toggle = new ToggleSwitch { Name = name, IsChecked = get(_session.Presses) };
             toggle.IsCheckedChanged += (_, _) =>
             {
                 if (!_building)
                     _session.SetPresses(set(_session.Presses, toggle.IsChecked == true));
             };
-            card.Children.Add(toggle);
+            card.Children.Add(Field(label, toggle, null));
         }
         Switch("Mark keys that have more presses", "PressMarks", p => p.Marks, (p, on) => p with { Marks = on });
         Switch("Fill a frame while you hold a key", "PressProgress", p => p.Progress, (p, on) => p with { Progress = on });

@@ -15,22 +15,22 @@ public sealed class KeyStyle
     public const string Modern = "modern", Glass = "glass", Cartoon = "cartoon";
 
     [DisplayName("Look")]
-    [Description("Modern is flat and quiet, Glass is frosted, Cartoon is bright with bold outlines.")]
-    [Choices(Modern, Glass, Cartoon)]
+    [Choices("|As in the theme", Modern + "|Modern: flat and quiet", Glass + "|Glass: frosted", Cartoon + "|Cartoon: bright, bold outlines")]
     public string? Preset { get; set; }
 
-    [Description("A font installed on this PC.")]
-    [Choices(ChoicesAttribute.Fonts)]
+    [Choices("|As in the theme", ChoicesAttribute.Fonts)]
     public string? Font { get; set; }
 
     [Description("For white and gray text. Gauges and warnings keep their color.")]
     [Color]
     public string? TextColor { get; set; }
 
-    [Description("In percent, from 50 to 200. 100 is normal.")]
+    [Description("From 50 to 200. 100 is normal.")]
+    [Unit("%")]
     public int? TextSize { get; set; }
 
-    [Description("In percent, from 50 to 200. An icon stops growing before it touches the label.")]
+    [Unit("%")]
+    [Description("From 50 to 200. An icon stops growing before it touches the label.")]
     public int? IconSize { get; set; }
 
     [Description("The background of the key.")]

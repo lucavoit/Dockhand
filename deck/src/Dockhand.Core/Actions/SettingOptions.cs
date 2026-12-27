@@ -44,6 +44,29 @@ public sealed class OptionsFromAttribute(Type source) : Attribute
     public Type Source { get; } = source;
 }
 
+/// <summary>One result of a search. Picking it writes <paramref name="Value"/>, whose "name" is shown from then on.</summary>
+public sealed record SearchResult(string Name, string? Detail, JsonObject Value);
+
+/// <summary>
+/// Finds the choices for a setting marked with <see cref="SearchFromAttribute"/>, where there are too
+/// many for a list, e.g. every train station. The editor calls it. Register it as a singleton.
+/// </summary>
+public interface ISettingSearch
+{
+    /// <summary>Shown in the empty field, e.g. "Search for a stop".</summary>
+    string Hint { get; }
+
+    /// <summary><paramref name="setting"/> reads the other settings of the form by key, or null if they aren't set.</summary>
+    Task<IReadOnlyList<SearchResult>> FindAsync(string text, Func<string, string?> setting, CancellationToken ct = default);
+}
+
+/// <summary>The editor shows a search field with the results from an <see cref="ISettingSearch"/>.</summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class SearchFromAttribute(Type source) : Attribute
+{
+    public Type Source { get; } = source;
+}
+
 /// <summary>A setting the editor fills in by itself (see <see cref="ISettingOptions"/>) and doesn't show.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class HiddenSettingAttribute : Attribute;

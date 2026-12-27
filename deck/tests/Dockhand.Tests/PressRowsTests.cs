@@ -28,7 +28,7 @@ public sealed class PressRowsTests : EditorWindowTests
         {
             Slot Now() => session.SlotOf(Control.Key(0))!;
             string Name(string row) => d.Find<TextBlock>("RowName_" + row).Text!;
-            Assert.Equal(("From the press action", "Hotkey"), (Name("Picture"), Name("Press")));
+            Assert.Equal(("From the press action", "Keyboard shortcut"), (Name("Picture"), Name("Press")));
             Assert.Contains("Display", Texts(d.Find<Button>("Row_Picture")));
             Assert.Contains("Color", Texts(d.Find<StackPanel>("OpenRow")));
             Assert.Equal("Ctrl+Shift+M", d.Find<TextBlock>("RowDetail_Press").Text);
@@ -172,9 +172,9 @@ public sealed class PressRowsTests : EditorWindowTests
         session.RenamePage("desk");
         session.SelectPage("start");
         Assert.Equal("desk", session.SlotOf(key)!.Long!.Settings!.Value.GetProperty("page").GetString());
-        session.RenameMenu("Songs", "Music");
+        session.RenameMenu("Songs", "Player");
         session.CloseMenu();
-        Assert.Equal("Music", session.SlotOf(key)!.Double!.Menu);
+        Assert.Equal("Player", session.SlotOf(key)!.Double!.Menu);
 
         var mine = session.AddMenu();
         session.CloseMenu();

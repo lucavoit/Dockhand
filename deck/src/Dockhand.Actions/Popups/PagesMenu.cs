@@ -11,11 +11,11 @@ public sealed class PagesMenu(IDeckPages pages) : ChoiceMenu
 {
     private readonly string _current = pages.CurrentPage;
     private List<string> _names = [];
-    private List<Choice>? _choices;
+    private List<MenuChoice>? _choices;
 
     protected override string EmptyText => "Every page is hidden in this menu";
 
-    protected override IReadOnlyList<Choice> Choices
+    protected override IReadOnlyList<MenuChoice> Choices
     {
         get
         {
@@ -23,7 +23,7 @@ public sealed class PagesMenu(IDeckPages pages) : ChoiceMenu
                 return _choices;
             var picked = MenuPick.Arrange(Picks, [.. pages.Pages.Select(p => PageEntries.Of(p, pages.FindPage(p)))], e => e.Id).ToList();
             _names = [.. picked.Select(p => p.Entry.Id)];
-            _choices = [.. picked.Select(p => new Choice(p.Label ?? p.Entry.Name, p.Entry.Color, () => IsCurrent(p.Entry.Id) ? "showing" : "",
+            _choices = [.. picked.Select(p => new MenuChoice(p.Label ?? p.Entry.Name, p.Entry.Color, () => IsCurrent(p.Entry.Id) ? "showing" : "",
                 p.Entry.Icon.Length == 0 ? null : ActionFaces.IconOf(p.Entry.Icon, p.Entry.Color)))];
             Index = Math.Max(0, _names.FindIndex(IsCurrent));
             return _choices;

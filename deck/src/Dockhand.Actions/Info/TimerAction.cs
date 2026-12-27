@@ -9,24 +9,28 @@ namespace Dockhand.Actions.Info;
 
 public sealed class TimerSettings
 {
-    [Description("Stopwatch counts up; countdown counts down from the time below.")]
-    [Choices("stopwatch", "countdown")]
+    [DisplayName("Kind")]
+    [Choices("stopwatch|Stopwatch, counts up", "countdown|Countdown, counts down")]
     public string Mode { get; set; } = "stopwatch";
 
-    [Description("Countdown length in minutes.")]
+    [DisplayName("Counts down from")]
+    [Unit("minutes")]
+    [ShowWhen(nameof(Mode), "countdown")]
     public int Minutes { get; set; } = 5;
 
-    [Description("Extra seconds for the countdown.")]
+    [DisplayName("and")]
+    [Unit("seconds")]
+    [ShowWhen(nameof(Mode), "countdown")]
     public int Seconds { get; set; }
 
-    [Description("Small text above the time.")]
+    [Example("Small text above the time")]
     public string? Label { get; set; }
 
-    [Description("Without one, the key uses its usual color.")]
     [Color]
     public string? Color { get; set; }
 
-    [Description("Beep when a countdown ends.")]
+    [DisplayName("Beep at the end")]
+    [ShowWhen(nameof(Mode), "countdown")]
     public bool Sound { get; set; } = true;
 }
 

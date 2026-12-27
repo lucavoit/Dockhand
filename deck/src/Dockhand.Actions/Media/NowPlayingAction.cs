@@ -10,31 +10,31 @@ namespace Dockhand.Actions.Media;
 
 public sealed class NowPlayingSettings
 {
-    [Description("How the song looks. bars moves on its own; it doesn't listen to the sound.")]
-    [Choices("title", "cover", "progress", "ring", "vinyl", "card", "blur", "ticker", "bars", "text")]
+    [Choices("title|Cover and title", "cover|Only the cover", "progress|Cover with progress", "ring|Ring around the cover", "vinyl|Record", "card|Card", "blur|Blurred cover", "ticker|Moving title", "bars|Dancing bars", "text|Only text")]
     public string Look { get; set; } = "title";
 
-    [Description("What a press opens: a program, or a link such as spotify:. Its logo shows while nothing plays.")]
+    [DisplayName("Music app")]
+    [Description("A program, or a link such as spotify: for Spotify. Its logo shows while nothing plays.")]
     public string App { get; set; } = "spotify:";
 
-    [Description("Show only what this app plays. Off: whatever is playing on the PC.")]
+    [DisplayName("Only songs from this app")]
+    [Description("Off: whatever is playing on the PC.")]
     public bool OnlyThisApp { get; set; } = true;
 
-    [Description("What a press does.")]
-    [Choices("open", "playPause", "next")]
+    [DisplayName("A press")]
+    [Choices("open|Opens the app", "playPause|Plays or pauses", "next|Plays the next song")]
     public string Press { get; set; } = "open";
 
-    [Description("Keep showing a paused song instead of the logo.")]
+    [DisplayName("Keep showing a paused song")]
     public bool ShowPaused { get; set; }
 
-    [Description("Logo while nothing plays. Empty: the app's own, if Dockhand knows it.")]
+    [DisplayName("Logo while nothing plays")]
     [Icon]
     public string? Icon { get; set; }
 
-    [Description("Text under the logo. Empty: only the logo.")]
+    [DisplayName("Text under the logo")]
     public string? Label { get; set; }
 
-    [Description("Without one, the color of the app.")]
     [Color]
     public string? Color { get; set; }
 }

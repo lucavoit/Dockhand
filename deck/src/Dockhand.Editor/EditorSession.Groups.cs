@@ -27,7 +27,8 @@ public sealed partial class EditorSession
     public KeyGroup? GroupOf(int key) => GroupCell(key)?.Group;
 
     /// <summary>Changes when a group is made, removed or reshaped, or changes kind: the inspector rebuilds then, not while text is typed.</summary>
-    public string GroupsKey => CurrentPage?.Groups is { } groups ? string.Join(';', groups.Select(g => $"{g.Column},{g.Row},{g.Columns},{g.Rows},{g.Show},{g.Indicator}")) : "";
+    public string GroupsKey => CurrentPage?.Groups is { } groups ? string.Join(';', groups.Select(g => $"{g.Column},{g.Row},{g.Columns},{g.Rows},{g.Indicator},{PictureAt(g)},{g.Carousel?.Turn},{g.Carousel?.Seconds},"
+        + string.Join('/', g.Pictures.Select(p => $"{p.Show}:{p.Press}:{string.Join('+', p.Actions?.Select(a => a?.Action) ?? [])}")))) : "";
 
     /// <summary>True if a group of this size fits with <paramref name="key"/> as its top left key and takes no key of another group.</summary>
     public bool CanGroup(int key, int columns, int rows)
@@ -46,6 +47,112 @@ public sealed partial class EditorSession
         var group = new KeyGroup { Column = key % DeckColumns, Row = key / DeckColumns, Columns = columns, Rows = rows };
         Document.Edit(p => (p.Pages[Page].Groups ??= []).Add(group));
         Changed?.Invoke();
+    }
+
+    private (string Page, KeyGroup Group, int At)? _picture;
+
+    /// <summary>Which of a group's pictures is open in the sidebar; the editor's deck shows that one.</summary>
+    public int PictureAt(KeyGroup group) =>
+        _picture is { } open && open.Page == Page && (open.Group.Column, open.Group.Row) == (group.Column, group.Row) ? Math.Clamp(open.At, 0, group.Pictures.Count - 1) : 0;
+
+    public void OpenPicture(KeyGroup group, int at)
+    {
+        _picture = (Page, group, at);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Adds a picture with the presses that suit it, and opens it.</summary>
+    public void AddPicture(KeyGroup group, string show)
+    {
+        if (group.Pictures.Count >= KeyCarousel.MaxItems)
+            return;
+        ChangePictures(group, pictures =>
+        {
+            if (pictures.Count == 1 && group.Indicator == GroupLayouts.Off)
+                group.Indicator = GroupLayouts.IconOnly; // what a key does changes with the picture now
+            var picture = new GroupPicture { Show = show };
+            if (show == GroupOptions.MediaKind)
+            {
+                (picture.Press, picture.Actions) = (GroupPicture.Each, [.. (group.Count == 2 ? new[] { "playPause", "next" } : ["previous", "playPause", "next"])
+                    .Select(k => new Slot { Action = "media.key", Settings = JsonSerializer.SerializeToElement(new { key = k }) })]);
+            }
+            else if (show == GroupOptions.StatsKind)
+                (picture.Press, picture.Actions) = (GroupPicture.One, [TaskManager()]);
+            pictures.Add(picture);
+        });
+        OpenPicture(group, group.Pictures.Count - 1);
+    }
+
+    internal static Slot TaskManager() => new() { Action = "system.launch", Title = "Task Manager", Settings = JsonSerializer.SerializeToElement(new { path = "taskmgr.exe", label = "Tasks" }) };
+
+    public void MovePicture(KeyGroup group, int from, int to)
+    {
+        var count = group.Pictures.Count;
+        if (from == to || from < 0 || to < 0 || from >= count || to >= count)
+            return;
+        ChangePictures(group, pictures =>
+        {
+            var moved = pictures[from];
+            pictures.RemoveAt(from);
+            pictures.Insert(to, moved);
+        });
+        OpenPicture(group, to);
+    }
+
+    public void RemovePicture(KeyGroup group, int at)
+    {
+        var count = group.Pictures.Count;
+        if (count < 2 || at < 0 || at >= count)
+            return;
+        var open = PictureAt(group);
+        ChangePictures(group, pictures => pictures.RemoveAt(at));
+        OpenPicture(group, open > at ? open - 1 : open);
+    }
+
+    /// <summary>Changes one picture. Edits of the same <paramref name="field"/> in quick succession are one undo step.</summary>
+    public void ChangePicture(KeyGroup group, int at, Action<GroupPicture> edit, string? field = null) => ChangePictures(group, pictures =>
+    {
+        if (at < pictures.Count)
+            edit(pictures[at]);
+    }, field);
+
+    public void ChangeTurning(KeyGroup group, Action<GroupCarousel> edit)
+    {
+        Document.Edit(_ => edit(group.Carousel ??= new GroupCarousel()), null);
+        Changed?.Invoke();
+    }
+
+    private void ChangePictures(KeyGroup group, Action<List<GroupPicture>> edit, string? field = null)
+    {
+        var before = group.Fingerprint;
+        Document.Edit(_ =>
+        {
+            List<GroupPicture> pictures = [.. group.Pictures];
+            edit(pictures);
+            group.SetPictures(pictures);
+        }, field is null ? null : $"group {field} {Page} {group.Column},{group.Row}");
+        if (group.Fingerprint != before)
+            Changed?.Invoke();
+    }
+
+    /// <summary>What the sidebar's form for one picture says. The gap and the signs are for the whole group.</summary>
+    public void SetPictureOptions(KeyGroup group, int at, JsonElement? values)
+    {
+        if (at == 0)
+        {
+            SetGroupOptions(group, values);
+            return;
+        }
+        if (values is not { ValueKind: JsonValueKind.Object } v || v.Deserialize<GroupOptions>(ProfileJson.Options) is not { } options)
+            return;
+        var picture = group.Pictures[at];
+        var first = group.Pictures[0];
+        ChangePictures(group, pictures =>
+        {
+            group.CopyOptions(options);
+            (picture.Show, picture.Layout, picture.Text, picture.Image) = (group.Show, group.Layout, group.Text, group.Image);
+            pictures[0] = first;
+        }, $"picture {at}");
     }
 
     public void SetGroupOptions(KeyGroup group, JsonElement? values)

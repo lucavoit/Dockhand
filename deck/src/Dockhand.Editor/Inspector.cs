@@ -29,7 +29,7 @@ internal sealed partial class Inspector : FormPanel
         _draggable = draggable;
     }
 
-    private string SelectionKey => $"{_session.OnSaver}|{_session.OnSaver && _session.SaverShows}|{(_session.OnSaver ? _session.TileOf(_session.Selected)?.Show : null)}|{_session.EditingDeckStyle}|{(_session.EditingDeckStyle ? _session.ScreenKey : null)}|{_session.Page}|{_session.PadShape?.Rows}x{_session.PadShape?.Columns}|{_session.Selected}|{_session.SelectedSlot?.Chord}|{_session.SelectedSlot?.TurnLeft}|{_session.SelectedSlot?.TurnRight}|{_session.SelectedSlot?.Action}|{_session.SelectedSlot?.Menu}|{_session.SelectedSlot?.Display?.Action}|{MenuKey}|{_session.Document.Pages.Count}|{_session.ActivePart}|{_session.Live}|{_session.Revision}|{_session.GroupsKey}|{_session.SelectedSlot?.Indicator}|{_session.Row}|{_session.ChoosingExtra}|{ExtraKey(_session.SelectedSlot?.Double)}|{ExtraKey(_session.SelectedSlot?.Long)}|{_session.SelectedSlot?.PressAtOnce}";
+    private string SelectionKey => $"{_session.OnSaver}|{_session.OnSaver && _session.SaverShows}|{(_session.OnSaver ? _session.TileOf(_session.Selected)?.Show : null)}|{_session.EditingDeckStyle}|{(_session.EditingDeckStyle ? _session.ScreenKey : null)}|{_session.Page}|{_session.PadShape?.Rows}x{_session.PadShape?.Columns}|{_session.Selected}|{_session.SelectedSlot?.Chord}|{_session.SelectedSlot?.TurnLeft}|{_session.SelectedSlot?.TurnRight}|{_session.SelectedSlot?.Action}|{_session.SelectedSlot?.Menu}|{_session.SelectedSlot?.Display?.Action}|{MenuKey}|{_session.Document.Pages.Count}|{_session.ActivePart}|{_session.Live}|{_session.Revision}|{_session.GroupsKey}|{_session.SelectedSlot?.Indicator}|{_session.Row}|{_session.ChoosingExtra}|{ExtraKey(_session.SelectedSlot?.Double)}|{ExtraKey(_session.SelectedSlot?.Long)}|{_session.SelectedSlot?.PressAtOnce}|{_session.CarouselOf(_session.Selected)?.Turn}|{_session.CarouselOf(_session.Selected)?.Seconds}";
 
     private static string ExtraKey(ExtraPress? press) => press is null ? "" : $"{press.Action}/{press.Menu}";
 
@@ -52,6 +52,7 @@ internal sealed partial class Inspector : FormPanel
             _shownFor = SelectionKey;
             _panel.Children.Clear();
             _rows.Clear();
+            (_entryRows, _entryHint) = (null, null);
             _heads.Clear();
             if (_session.EditingDeckStyle)
             {
@@ -70,8 +71,11 @@ internal sealed partial class Inspector : FormPanel
             }
             var control = _session.Selected;
             var whole = _session.SelectedSlot;
+            if (_session.OnPad && BuildPad())
+                return; // while recording, nothing else is asked
             AddControlHeading(control, whole is not null, whole is { Action.Length: > 0 });
-            BuildRows(control, whole);
+            // A pad key that only has its shortcut has nothing to do yet.
+            BuildRows(control, _session.OnPad && whole?.IsEmpty == true ? null : whole);
             if (_session.OnPad)
                 BuildPadShortcuts(control);
             BuildGroup(control);
@@ -86,7 +90,7 @@ internal sealed partial class Inspector : FormPanel
     private void AddControlHeading(DeckControl control, bool used, bool acts)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(2, 0, -6, 0) };
-        row.Children.Add(new TextBlock { Text = Heading(control), FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = _session.OnPad ? EditorSession.PadName(control) : Heading(control), FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, VerticalAlignment = VerticalAlignment.Center });
         if (used)
         {
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };

@@ -72,9 +72,11 @@ public sealed partial class EditorSession : IDisposable
     {
         if (GroupCell(index) is { } member)
         {
-            var slot = SlotOf(Control.Key(index));
-            return GroupPainter.Preview(member.Group, member.Column, member.Row, Catalog.GroupData,
-                GroupPainter.IndicatorOf(slot, member.Group, Catalog.Registry), Themes.ForKey(look, slot, index)?.WithScene(null), AppFaceOf(member.Group));
+            var own = SlotOf(Control.Key(index));
+            var view = member.Group.Showing(PictureAt(member.Group));
+            var slot = view.Pictures[0].SlotOn(own, member.Row * view.Columns + member.Column) ?? own;
+            return GroupPainter.Preview(view, member.Column, member.Row, Catalog.GroupData,
+                GroupPainter.IndicatorOf(slot, view, Catalog.Registry), Themes.ForKey(look, own, index)?.WithScene(null), AppFaceOf(view));
         }
         return Catalog.Preview(SlotOf(Control.Key(index)), look, Document.Profile, index, Keys);
     }
@@ -125,7 +127,7 @@ public sealed partial class EditorSession : IDisposable
         if (OnSaver && !HasScreen(control))
             return;
         LeaveDeckStyle();
-        EditingMenu = null;
+        (EditingMenu, Recording) = (null, -1);
         if (control != Selected)
             (_row, ChoosingExtra) = (ControlRow.Press, false);
         Selected = control;
@@ -137,7 +139,7 @@ public sealed partial class EditorSession : IDisposable
         if (!Document.Profile.Pages.ContainsKey(page))
             return;
         LeaveSaver();
-        Page = page;
+        (Page, Recording) = (page, -1);
         if (OnPad)
             Selected = Selected.Type == ControlType.Knob && Selected.Index < PadShape!.Knobs ? Selected : Control.Key(0);
         else if (Live)
@@ -286,7 +288,7 @@ public sealed partial class EditorSession : IDisposable
     private bool Fits(Slot slot, Control target) =>
         slot.Action.Length == 0 || Catalog.Registry.Get(slot.Action) is not { } reg || Catalog.For(target).Contains(reg);
 
-    private static Slot Clone(Slot slot) =>
+    internal static Slot Clone(Slot slot) =>
         JsonSerializer.Deserialize<Slot>(JsonSerializer.Serialize(slot, ProfileJson.Options), ProfileJson.Options)!;
 
     public void SetTitle(Control control, string? title)
@@ -378,6 +380,8 @@ public sealed partial class EditorSession : IDisposable
         if (MenuOf(name) is null)
             return;
         LeaveDeckStyle();
+        if (!string.Equals(EditingMenu, name, StringComparison.OrdinalIgnoreCase))
+            (FillingFan, OpenFan) = (-1, -1);
         EditingMenu = Menus.First(m => string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
         Changed?.Invoke();
     }

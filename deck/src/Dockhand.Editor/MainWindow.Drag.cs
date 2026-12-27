@@ -76,7 +76,8 @@ public sealed partial class MainWindow
         (_itemTarget, _itemEntry, _itemRow) = (null, -1, null);
         _dragLayer.Children.Clear();
 
-        if ((item.Kind == DragKind.Entry || (_session.FillingMenu is not null && item.Kind == DragKind.Action))
+        if ((item.Kind == DragKind.Entry || ((_session.FillingMenu is not null || _session.FillingCarousel) && item.Kind == DragKind.Action))
+            && !(item.Kind == DragKind.Action && _inspector.RowAt(at, this) is { Row: ControlRow.Double or ControlRow.Long })
             && _inspector.EntrySlotAt(at, this) is { } place)
         {
             _itemEntry = place.Index;
@@ -93,8 +94,9 @@ public sealed partial class MainWindow
         }
         else if (item.Kind is DragKind.Action or DragKind.Menu && _inspector.RowAt(at, this) is { } onRow)
         {
-            var no = item.Kind == DragKind.Menu ? onRow.Row == ControlRow.Picture ? "A menu goes on a press" : null
+            var no = item.Kind == DragKind.Menu ? onRow.Row == ControlRow.Picture ? "A menu goes on a press" : onRow.Row == ControlRow.Press && _session.CarouselOf(_session.Selected) is not null ? "Has a carousel" : null
                 : onRow.Row is ControlRow.Double or ControlRow.Long ? _session.WhyNotExtra(item.Id)
+                : _session.CarouselOf(_session.Selected) is not null ? _session.WhyNotInCarousel(_session.Selected, item.Id)
                 : _session.WhyNot(item.Id, _session.Selected, onRow.Row == ControlRow.Picture ? KeyPart.Picture : KeyPart.Both);
             _itemRow = no is null ? onRow.Row : null;
             var frame = new Border
@@ -128,10 +130,14 @@ public sealed partial class MainWindow
         if (item.Kind == DragKind.Saver)
             return _session.HasScreen(control) ? ([(KeyPart.Picture, "Show here")], null) : ([(KeyPart.Picture, "No screen here")], "No screen here");
         if (item.Kind != DragKind.Action)
-            return ([(KeyPart.Press, "Open with press")], null);
+            return _session.CarouselOf(control) is null ? ([(KeyPart.Press, "Open with press")], null) : ([(KeyPart.Press, "Has a carousel")], "Has a carousel");
         if (_session.WhyNot(item.Id, control) is { } no)
             return ([(KeyPart.Both, no)], no);
         if (!_session.HasScreen(control))
+            return ([(KeyPart.Both, "Put here")], null);
+        if (_session.CarouselOf(control) is not null)
+            return _session.WhyNotInCarousel(control, item.Id) is { } full ? ([(KeyPart.Both, full)], full) : ([(KeyPart.Carousel, "Add"), (KeyPart.Both, "Replace")], null);
+        if (item.Id == Dockhand.Core.Configuration.KeyCarousel.ActionId)
             return ([(KeyPart.Both, "Put here")], null);
         if (_session.Catalog.Registry.Get(item.Id) is { CanPress: false })
             return ([(KeyPart.Picture, "Display only")], null);
@@ -207,18 +213,26 @@ public sealed partial class MainWindow
             case (ControlRow.Double or ControlRow.Long, DragKind.Menu): _session.SetExtraMenu(control, row, item.Id); break;
             case (ControlRow.Double or ControlRow.Long, _): _session.AssignExtra(control, row, item.Id); break;
             case (_, DragKind.Menu): _session.SetMenu(control, item.Id); break;
-            default: _session.Assign(control, item.Id, _session.ActivePart); break;
+            default:
+                if (_session.FillingCarousel)
+                {
+                    _session.OpenRow(ControlRow.Press);
+                    _inspector.AddEntry(int.MaxValue, item.Id);
+                }
+                else
+                    _session.Assign(control, item.Id, _session.ActivePart);
+                break;
         }
     }
 
     private void Drop(DragItem item, (DeckControl Control, KeyPart Part)? target, int entry)
     {
-        if (entry >= 0 && (item.Kind == DragKind.Entry || _session.FillingMenu is not null))
+        if (entry >= 0 && (item.Kind == DragKind.Entry || _session.FillingMenu is not null || _session.FillingCarousel))
         {
             if (item.Kind == DragKind.Entry)
                 _inspector.MoveEntry(item.Index, entry);
             else if (!_inspector.AddEntry(entry, item.Id))
-                _shelf.Note("This one needs a key of its own.");
+                _shelf.Note(_session.FillingCarousel ? $"{_session.WhyNotInCarousel(_session.Selected, item.Id)}." : "This one needs a key of its own.");
             return;
         }
         if (target is not var (control, part))
@@ -228,7 +242,7 @@ public sealed partial class MainWindow
             case DragKind.Action:
                 _session.Assign(control, item.Id, part);
                 _session.Select(control);
-                if (_session.HasScreen(control) && part != KeyPart.Both)
+                if (_session.HasScreen(control) && part is KeyPart.Picture or KeyPart.Press)
                     _session.OpenRow(part == KeyPart.Picture ? ControlRow.Picture : ControlRow.Press);
                 break;
             case DragKind.Menu:
@@ -257,6 +271,10 @@ public sealed partial class MainWindow
         {
             case DragKind.Action when _session.FillingMenu is not null:
                 _inspector.AddEntry(int.MaxValue, item.Id);
+                break;
+            case DragKind.Action when _session.FillingCarousel:
+                if (!_inspector.AddEntry(int.MaxValue, item.Id))
+                    _shelf.Note($"{_session.WhyNotInCarousel(_session.Selected, item.Id)}.");
                 break;
             case DragKind.Action when _session.OnExtra:
                 if (_session.WhyNotExtra(item.Id) is { } not)
@@ -298,7 +316,7 @@ public sealed partial class MainWindow
     /// <summary>Scrolls a long menu while a tile is held near its top or bottom edge.</summary>
     private void ScrollAtEdge()
     {
-        if (_item is null || !_itemMoved || (_session.FillingMenu is null && _item.Kind != DragKind.Entry) || AreaOf(_inspector) is not { } area || _itemAt.X < area.X)
+        if (_item is null || !_itemMoved || (_session.FillingMenu is null && !_session.FillingCarousel && _item.Kind != DragKind.Entry) || AreaOf(_inspector) is not { } area || _itemAt.X < area.X)
             return;
         const double edge = 44;
         var by = _itemAt.Y < area.Y + edge ? -12 : _itemAt.Y > area.Bottom - edge && _itemAt.Y < area.Bottom + edge ? 12 : 0;

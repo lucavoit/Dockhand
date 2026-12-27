@@ -10,20 +10,24 @@ namespace Dockhand.Actions.Info;
 
 public sealed class StatsSettings
 {
-    [Choices("cpu", "ram", "gpu", "temperature", "disk", "download", "upload")]
+    [DisplayName("Measures")]
+    [Choices("cpu|Processor (CPU)", "ram|Memory (RAM)", "gpu|Graphics card (GPU)", "temperature|Temperature", "disk|Disk space", "download|Download speed", "upload|Upload speed")]
     public string Metric { get; set; } = "cpu";
 
-    [Description("ring: a gauge. graph: the last minute as a chart.")]
-    [Choices("ring", "graph")]
+    [DisplayName("Shown as")]
+    [Choices("ring|A gauge", "graph|A chart of the last minute")]
     public string Display { get; set; } = "ring";
 
-    [Description("Drive for disk, e.g. C: or D:.")]
+    [Example("C:")]
+    [ShowWhen(nameof(Metric), "disk")]
     public string Drive { get; set; } = "C:";
 
-    [Description("Seconds between readings.")]
+    [DisplayName("Measures again")]
+    [Advanced]
+    [Choices("1|Every second", "2|Every 2 seconds", "5|Every 5 seconds", "10|Every 10 seconds", "30|Every 30 seconds")]
     public int Interval { get; set; } = 2;
 
-    [Description("The text on the key. Without one, the name of what it measures.")]
+    [Example("What it measures")]
     public string? Label { get; set; }
 
     [Description("Without one: green, then amber and red as it gets high.")]
