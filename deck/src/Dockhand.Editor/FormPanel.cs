@@ -77,6 +77,12 @@ internal abstract partial class FormPanel : UserControl
 
     protected Avalonia.Controls.Control FieldEditor(SettingsEditor editor, SettingField field, Action<System.Text.Json.JsonElement?> commit)
     {
+        if (field.Shared is { } group)
+        {
+            // Kept in one place for all that use it. Only this field is written, so that forms don't undo each other.
+            var own = editor = new SettingsEditor([field], _session.SharedValues(group));
+            commit = _ => _session.SetShared(group, field.Key, own.Get(field.Key));
+        }
         var error = new TextBlock { Foreground = MainWindow.Warn, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
         void Apply(string? text)
         {

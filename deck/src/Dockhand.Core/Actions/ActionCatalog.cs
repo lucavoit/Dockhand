@@ -92,6 +92,17 @@ public sealed class NeededAttribute(string missing) : Attribute
     public string Missing { get; } = missing;
 }
 
+/// <summary>
+/// Settings that all actions and cards with this <paramref name="name"/> have in common, such as a goal for the
+/// day. They follow the class's own fields in the editor and are kept once, in <see cref="Profile.Shared"/>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class SharedSettingsAttribute(string name, Type type) : Attribute
+{
+    public string Name { get; } = name;
+    public Type Type { get; } = type;
+}
+
 /// <summary>What a number counts, e.g. "minutes". It stands behind the box.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class UnitAttribute(string unit) : Attribute
@@ -162,6 +173,9 @@ public sealed record SettingField(
 
     /// <summary>The setting this one depends on, by its key, and the values it shows for.</summary>
     public (string Key, IReadOnlyList<string> Values)? When { get; init; }
+
+    /// <summary>The name under which the profile keeps this once for everyone (see <see cref="SharedSettingsAttribute"/>), or null for a setting of its own.</summary>
+    public string? Shared { get; init; }
 
     public string? Missing { get; init; }
     public string? Unit { get; init; }
@@ -242,6 +256,8 @@ public static class SettingsSchema
                 });
             }
         }
+        if (settingsType.GetCustomAttribute<SharedSettingsAttribute>() is { } shared)
+            fields.AddRange(ForSettings(shared.Type).Select(f => f with { Shared = shared.Name }));
         return fields;
     }
 

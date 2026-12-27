@@ -264,6 +264,8 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `info.timer` | key/knob | `mode` (stopwatch, countdown), `minutes`, `seconds`, `label`, `sound`. Press starts/pauses, double or long press resets; turning a knob sets the countdown. |
 | `info.departure` | key | The next train or bus of a route that you can still reach: line, time, minutes left, delay. The key gets an amber frame when it is time to go. Settings as for the *Train and bus* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
 | `info.weather` | key | One thing about the weather of a place. `show`: `now`, `rain` (the next 6 hours), `today`, `tomorrow`, `in 2 days`, `wind`, `uv`, `humidity`, `sun` (sunrise and sunset). `now` and `rain` get an amber frame when rain is likely within the hour. Other settings as for the *Weather* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
+| `water.drink` | key | `press`: `add` a glass (`amount` in ml for a bottle, 0 = your glass), `undo` the last one, or `snooze` reminders for 15 minutes. `show`: `glass` (fills up), `next` (the next drink), `day` (by the hour), `week`, `streak`. Only `next` gets an amber frame when a glass is due. Plus `label`, `color` and the [shared settings](#water). |
+| `water.reminders` | key | Turns the reminders on or off; the frame is red while they are off. `label`. |
 | `ai.usage` | key | `provider` (claude, copilot), `claudeMetric`, `claudeLimit`, `style`, `theme`: same as the old plugin. Copilot uses `Dockhand copilot-login`, else the old plugin's sign-in (copied to Credential Manager the first time it works), else other Copilot clients or `gh`. If none works, the key says *Sign in*: press it and a window shows the code and opens GitHub. |
 | `toggl.timer` | key | `showToday`, `showDescription`, `syncMinutes` (default 5, 0 = only at start and on presses). The running timer, ticking every second: project, description, today's total. Press stops it, or resumes the last entry. Replaces Toggl's mini timer window. |
 | `toggl.knob` | knob | Turn or press to open the project popup, turn to pick, press to start (or "Stop timer"). It uses the look and projects of the profile's first `toggl` menu, if there is one. Where no popup can be shown, turning picks on the Toggl timer key instead. |
@@ -284,6 +286,7 @@ settings. The same kind can be there several times, e.g. one *Train and bus* car
 |---|---|---|
 | Train and bus | `departures` | The route (below), and `count`: departures in the overview, 1 to 4 |
 | Weather | `weather` | The place (below), `rain`: say when it rains next, `days`: 0 to 3 days in the overview |
+| Water | `water` | `next`: the next drink in the overview. On its own page also the last 7 days. Goal and glass: see [Water](#water) |
 | Toggl | `toggl` | `today` (today's hours), `goal` (hours a day, shown as a bar) |
 | PC | `pc` | `processor`, `memory`, `graphics`, `temperature`: what the overview shows |
 | AI usage | `ai` | `provider` (claude, copilot), `claudeLimit` |
@@ -321,6 +324,27 @@ The first source is [meteoblue](https://www.meteoblue.com). It needs a key, whic
 the editor asks for it at *Place* and keeps it in Windows Credential Manager. Every forecast uses up some of the key's credits, so
 Dockhand asks at 6:00, 12:00 and 18:00, once for each place, and remembers the answer over a restart. What the *rain* key says can
 therefore be a few hours old.
+
+## Water
+
+![Water: six keys, and the card in Glance](docs/images/water.png)
+
+One press logs a glass. There is no fixed timer: the day's goal is spread evenly over your hours, and a glass is due when you are
+behind. Drink more now and the next one comes later. A reminder is only an amber frame on the key that shows the next drink, with no
+sound and no window.
+
+These settings are the same for all water keys and the card. Change them on any of them; the profile keeps them once:
+
+```jsonc
+"shared": { "water": { "goal": 2, "glass": 250, "from": 9, "until": 18, "onlyWithToggl": false } }
+```
+
+- `goal` in liters (2 is only a number to start with), `glass` in ml.
+- `from`, `until`: the hours in which you want to be reminded.
+- `onlyWithToggl`: remind only while a Toggl timer runs.
+
+To take back a wrong press, add a double or long press with *Takes the last one back*. The log is the file `water.json` next to
+Dockhand's other data; it stays on your PC. A streak counts the days in a row at your goal and skips days without any drink.
 
 ## Themes
 
@@ -709,6 +733,8 @@ Decisions that shape the code, and why. New ones get added here.
 | **Forecasts come through one small interface** (`IWeatherSource`) | As for departures: find places, get a forecast, and say at which hours a new one is worth asking for. All keys and cards of a place share one answer, which is kept in `weather.json`, so restarts don't use up the key. | A request per key; asking every hour, which the free key doesn't last for. |
 | **Sunrise and sunset are calculated** (`Sun`) | They follow from the place and the date. The free forecast doesn't include them, and a short formula is right to a few minutes. | Another service or package for two times a day. |
 | **A search can ask for a key** (`ISettingAccount`) | The field that needs the service asks for its key and tries it before it is saved. Toggl's project list uses the same box. | A separate page for accounts. |
+| **Settings that several keys share** (`[SharedSettings]`) | The water goal is one number, however many keys show it. The attribute adds these fields to each form, and the profile keeps them once under `shared`. | The same goal on every key, which soon differs; a separate settings page. |
+| **Water follows a pace, not a timer** (`WaterService`) | What should be drunk by now is worked out when a key is drawn, so nothing runs in the background and a late start or a big glass moves the next reminder by itself. | A reminder every hour, no matter what you drank. |
 | **Glance cards are data, not drawings** (`GlanceCard`) | A card returns rows (text, note, value, bar) and the menu draws them, so every card fits every theme. A new one is a class and one `AddGlanceCard` line; its form comes from its settings class. | A drawing routine per card. |
 | **Captures are never cached** | The key with the latest capture shows what was on your screen, so its picture stays in memory only. | The frame cache on disk. |
 | **Toggl synced every 5 minutes, ticking locally** | The free plan allows about 30 requests an hour. One request (today's entries) gives the running timer, its start and today's total; the seconds are counted on the PC. Timers started in the Toggl app or website show up within `syncMinutes` (default 5, a setting on the timer key); presses update at once. | Polling every few seconds like the desktop app. |

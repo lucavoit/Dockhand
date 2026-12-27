@@ -100,6 +100,10 @@ public sealed class Profile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public VisualSettings? Visuals { get; set; }
 
+    /// <summary>Settings that several keys and cards have in common, by name, e.g. "water".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, JsonElement>? Shared { get; set; }
+
     public Dictionary<string, Page> Pages { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Menus by name. A slot opens one with its <see cref="Slot.Menu"/>.</summary>
