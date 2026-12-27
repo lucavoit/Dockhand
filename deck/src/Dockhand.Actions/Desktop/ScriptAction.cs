@@ -10,17 +10,19 @@ namespace Dockhand.Actions.Desktop;
 
 public sealed class ScriptSettings : LabelSettings
 {
-    [Description("A .ps1 file. Without one, the script below runs.")]
+    [Example("A .ps1 file")]
+    [Description("Or leave it empty and write the script below.")]
     [Format(SettingFormat.File)]
     public string? File { get; set; }
 
-    [Description("Runs when no file is chosen.")]
     [Multiline]
+    [ShowWhen(nameof(File), "")]
+    [Needed("Choose a file or write a script. Until then, a press does nothing.")]
     public string? Script { get; set; }
 
-    [Description("powershell comes with Windows. pwsh is PowerShell 7, which you install yourself.")]
+    [DisplayName("Run with")]
     [Advanced]
-    [Choices("powershell", "pwsh")]
+    [Choices("powershell|PowerShell that comes with Windows", "pwsh|PowerShell 7, if you installed it")]
     public string Shell { get; set; } = "powershell";
 
     [DisplayName("Without a window")]
@@ -28,11 +30,13 @@ public sealed class ScriptSettings : LabelSettings
     [Advanced]
     public bool Hidden { get; set; } = true;
 
-    [Description("Show the last line the script prints on the key.")]
+    [DisplayName("Show the result on the key")]
+    [Description("The last line that the script prints.")]
     public bool ShowOutput { get; set; }
 
     [DisplayName("Stop after")]
-    [Description("In seconds. 0 means never.")]
+    [Unit("seconds")]
+    [Description("0 means never.")]
     [Advanced]
     public int TimeoutSeconds { get; set; } = 60;
 }

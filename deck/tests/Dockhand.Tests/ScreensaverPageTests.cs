@@ -148,7 +148,7 @@ public sealed class ScreensaverPageTests : EditorWindowTests
             Assert.Equal("Back at 14:00", session.TileOf(Control.Key(0))!.Label);
 
             // The background's form was made before that; it must not bring the old text back.
-            d.Window.GetLogicalDescendants().OfType<ComboBox>().Single().SelectedItem = ScreenSettings.Fit;
+            d.Window.GetLogicalDescendants().OfType<ComboBox>().Single(b => b.Name == "Field_screensaverFit").SelectedItem = ScreenSettings.Fit;
             await d.Settle();
             Assert.Equal((ScreenSettings.Fit, "Back at 14:00"), (session.Screen.ScreensaverFit, session.TileOf(Control.Key(0))!.Label));
 

@@ -28,7 +28,7 @@ public sealed class PressRowsTests : EditorWindowTests
         {
             Slot Now() => session.SlotOf(Control.Key(0))!;
             string Name(string row) => d.Find<TextBlock>("RowName_" + row).Text!;
-            Assert.Equal(("From the press action", "Hotkey"), (Name("Picture"), Name("Press")));
+            Assert.Equal(("From the press action", "Keyboard shortcut"), (Name("Picture"), Name("Press")));
             Assert.Contains("Display", Texts(d.Find<Button>("Row_Picture")));
             Assert.Contains("Color", Texts(d.Find<StackPanel>("OpenRow")));
             Assert.Equal("Ctrl+Shift+M", d.Find<TextBlock>("RowDetail_Press").Text);

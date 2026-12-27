@@ -7,11 +7,12 @@ namespace Dockhand.Core.Configuration;
 /// <summary>profile.json <c>"popup"</c>: the on-screen deck for when the hardware isn't at hand.</summary>
 public sealed class PopupSettings
 {
-    [Description("Opens the on-screen deck from anywhere. Without one, the tray icon still opens it.")]
+    [DisplayName("Shortcut that opens it")]
+    [Description("Works in every program. Without one, the tray icon still opens it.")]
     [Format(SettingFormat.Shortcut)]
     public string? Hotkey { get; set; } = "Ctrl+Alt+D";
 
-    [Description("Close the on-screen deck after a key is pressed.")]
+    [DisplayName("Close after a press")]
     public bool CloseAfterPress { get; set; }
 
     [JsonIgnore]
@@ -21,7 +22,8 @@ public sealed class PopupSettings
 /// <summary>profile.json <c>"remote"</c>: the deck in a phone or browser on your home network.</summary>
 public sealed class RemoteSettings
 {
-    [Description("Lets phones and browsers on your home network use the deck. They need the secret link.")]
+    [DisplayName("Use the deck from your phone")]
+    [Description("Works on your home network, with a secret link that you get here.")]
     public bool Enabled { get; set; }
 
     [Description("Only change this if another program uses the same number. Windows asks once whether to allow it.")]
@@ -35,7 +37,8 @@ public sealed class RemoteSettings
 /// <summary>profile.json <c>"connect"</c>: the local interface other apps use to add keys (see docs/CONNECT.md).</summary>
 public sealed class ConnectSettings
 {
-    [Description("Let apps on this PC offer keys to Dockhand. Each new app still needs your OK.")]
+    [DisplayName("Let apps add keys")]
+    [Description("Each new app asks you first.")]
     public bool Enabled { get; set; } = true;
 
     [Description("Only change this if another program uses the same number. Other PCs can't reach it.")]
@@ -55,6 +58,8 @@ public sealed class BackupSettings
 
     [DisplayName("Backups to keep")]
     [Description("Older ones are deleted.")]
+    [Unit("copies")]
+    [ShowWhen(nameof(Folder), "!")]
     public int Keep { get; set; } = 30;
 
     [JsonIgnore]

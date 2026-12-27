@@ -73,7 +73,8 @@ public static class GroupPainter
         var gap = Math.Clamp(g.Gap, 0, 40);
         var (sw, sh) = (g.Columns * S + (g.Columns - 1) * gap, g.Rows * S + (g.Rows - 1) * gap);
         var layout = GroupLayouts.Resolve(g.Show, g.Layout, g.Columns, g.Rows);
-        var pad = indicator is { Mode: not GroupLayouts.Off } ? 30f : 0f;
+        var foot = g.Dots is null ? 0f : 6f; // room for the dots, on every key so that they line up
+        var pad = (indicator is { Mode: not GroupLayouts.Off } ? 30f : 0f) + foot;
 
         c.Canvas.Save();
         c.Canvas.Translate(-column * (S + gap), -row * (S + gap)); // the stage: all keys and the gaps as one surface
@@ -91,7 +92,9 @@ public static class GroupPainter
             case GroupOptions.AppKind: AppKeys(c, g, f, cell, pad); break;
         }
         if (indicator is { Mode: not GroupLayouts.Off })
-            Indicator(c, indicator);
+            Indicator(c, indicator, foot);
+        if (g.Dots is var (count, at) && cell == g.Count - 1)
+            CarouselAction.DrawDots(c, count, at);
     }
 
     /// <summary>A key of a group as a PNG, for the editor's deck.</summary>
@@ -281,7 +284,7 @@ public static class GroupPainter
         if (track is null)
         {
             if (column == 0)
-                Lines(c, ["Nothing playing"], 0, 18, FontWeight.SemiBold, Theme.Text, bottom: true);
+                Lines(c, ["Nothing playing"], pad, 18, FontWeight.SemiBold, Theme.Text, bottom: true);
             return;
         }
         var cols = g.Columns;
@@ -391,7 +394,7 @@ public static class GroupPainter
 
     // ---- indicator ----
 
-    private static void Indicator(KeyCanvas c, GroupIndicator ind)
+    private static void Indicator(KeyCanvas c, GroupIndicator ind, float foot)
     {
         var icon = ind.Mode is GroupLayouts.IconOnly or GroupLayouts.Both && ind.Icon is not null;
         var wantsText = ind.Mode is GroupLayouts.TextOnly or GroupLayouts.Both && ind.Text.Length > 0;
@@ -403,7 +406,7 @@ public static class GroupPainter
         var textWidth = text.Length > 0 ? c.Measure(text, size, FontWeight.SemiBold) : 0;
         var content = (icon ? iconSize : 0) + (icon && text.Length > 0 ? 5 : 0) + textWidth;
         var width = Math.Min(room, content + 16);
-        var (x, y) = ((S - width) / 2, S - 10 - height);
+        var (x, y) = ((S - width) / 2, S - 10 - height - foot);
         if (!ind.Plain)
             c.RoundRect(x, y, width, height, height / 2, new SKColor(0, 0, 0, 175));
         var left = (S - content) / 2;
@@ -427,6 +430,8 @@ public static class GroupPainter
         var text = slot.Title is { Length: > 0 } title ? title : slot.Action.Length == 0 ? slot.Menu ?? "" : registration?.DisplayName ?? slot.Action;
         string? own = slot.Settings is { ValueKind: System.Text.Json.JsonValueKind.Object } settings && settings.TryGetProperty("icon", out var icon)
             && icon.ValueKind == System.Text.Json.JsonValueKind.String ? icon.GetString() : null;
+        if (string.IsNullOrEmpty(own) && slot.Action == "media.key" && slot.Settings is { ValueKind: System.Text.Json.JsonValueKind.Object } media && media.TryGetProperty("key", out var key))
+            own = key.ToString() switch { "next" => "skip-forward", "previous" => "skip-back", "stop" => "square", "mute" => "volume-x", "volumeUp" => "volume-2", "volumeDown" => "volume-1", _ => null };
         return new GroupIndicator(mode, text, slot.Action.Length == 0 ? "list" : IconFor(slot.Action, own), group.Plain);
     }
 

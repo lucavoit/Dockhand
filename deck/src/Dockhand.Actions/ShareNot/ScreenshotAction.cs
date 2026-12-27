@@ -8,18 +8,18 @@ namespace Dockhand.Actions.ShareNot;
 
 public sealed class ScreenshotSettings : LabelSettings
 {
-    [Description("gif and mp4 record the screen with ShareNot: press to start, press again to stop.")]
-    [Choices("screenshot", "gif", "mp4")]
+    [DisplayName("Takes")]
+    [Choices("screenshot|A screenshot", "gif|A GIF (ShareNot)", "mp4|A video, MP4 (ShareNot)")]
     public string Capture { get; set; } = "screenshot";
 
-    [DisplayName("Area")]
-    [Description("snip: pick an area. window: the one in front. screen: the whole screen. last: the same area again (ShareNot). clipboard: all screens. Recordings of a screen ask for the area.")]
-    [Choices("snip", "window", "screen", "last", "clipboard")]
+    [DisplayName("Of")]
+    [Choices("snip|An area you pick", "window|The window in front", "screen|The whole screen", "last|The same area again (ShareNot)", "clipboard|All screens")]
     public string Mode { get; set; } = "snip";
 
     [DisplayName("Take it with")]
-    [Description("For screenshots. Recordings always use ShareNot. Without ShareNot on this PC, Windows takes them.")]
-    [Choices("windows", "sharenot")]
+    [Description("Without ShareNot on this PC, Windows takes it.")]
+    [Choices("windows|Windows", "sharenot|ShareNot")]
+    [ShowWhen(nameof(Capture), "screenshot")]
     public string Tool { get; set; } = "windows";
 }
 

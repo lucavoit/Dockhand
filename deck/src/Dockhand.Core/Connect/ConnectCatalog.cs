@@ -74,7 +74,11 @@ public static class ConnectCatalog
             o.Help,
             o.Type != "choice" ? [] : o.Choices is { Count: > 0 } ? o.Choices.Select(c => c.Value).ToList()
                 : o.ChoicesFrom is { } from && app.Lists.TryGetValue(from, out var items) ? items.Select(c => c.Value).ToList() : [],
-            o.Default is { ValueKind: not JsonValueKind.Null } d ? d.Clone() : null)).ToList();
+            o.Default is { ValueKind: not JsonValueKind.Null } d ? d.Clone() : null)
+            { Names = NamesOf(o.Choices is { Count: > 0 } own ? own : o.ChoicesFrom is { } list ? app.Lists.GetValueOrDefault(list) : null) }).ToList();
+
+    private static Dictionary<string, string> NamesOf(IEnumerable<ConnectChoice>? choices) =>
+        (choices ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Label)).DistinctBy(c => c.Value).ToDictionary(c => c.Value, c => c.Label!);
 }
 
 /// <summary>

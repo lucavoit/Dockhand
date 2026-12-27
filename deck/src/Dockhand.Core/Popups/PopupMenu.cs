@@ -33,6 +33,9 @@ public abstract class PopupMenu
     /// <summary>The actions of a menu written in the profile.</summary>
     public IReadOnlyList<Slot> Entries { get; internal set; } = [];
 
+    /// <summary>The cards of a Glance menu; null = the ones it starts with.</summary>
+    public IReadOnlyList<MenuCard>? Cards { get; internal set; }
+
     /// <summary>Runs an action's press on the deck; the text names it in an error message.</summary>
     protected internal Func<Slot, string, Task> Press { get; set; } = (_, _) => Task.CompletedTask;
 
@@ -46,6 +49,7 @@ public abstract class PopupMenu
         Picks = menu.Items ?? [];
         Others = menu.Others;
         Entries = menu.Entries ?? [];
+        Cards = menu.Cards;
     }
 
     /// <summary>Size of the panel in logical pixels.</summary>
