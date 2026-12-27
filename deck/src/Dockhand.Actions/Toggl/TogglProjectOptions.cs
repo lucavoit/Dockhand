@@ -17,7 +17,7 @@ public sealed class TogglProjectOptions(TogglApi api, ISecretStore secrets) : IS
     public string? ColorKey => "projectColor";
     public string NoneLabel => "Stop only (no project)";
     public string TokenLabel => "Toggl API token";
-    public string TokenHelp => "Copy it from the bottom of track.toggl.com/profile. It is kept in Windows Credential Manager and shared by all Toggl keys.";
+    public string TokenHelp => $"Copy it from the bottom of track.toggl.com/profile. It is kept in {Dockhand.Core.Security.SecretStore.Place} and shared by all Toggl keys.";
     public bool Connected => api.HasToken;
 
     public Task<IReadOnlyList<SettingOption>> LoadAsync(bool refresh = false, CancellationToken ct = default)

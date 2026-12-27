@@ -20,7 +20,7 @@ public sealed class MeteoblueSource(HttpClient http, ISecretStore secrets) : IWe
     public IReadOnlyList<int> UpdatesAt { get; } = [6, 12, 18];
 
     public string TokenLabel => "meteoblue key";
-    public string TokenHelp => "Free for a year: search for \u201Cmeteoblue free weather API\u201D and sign up. The key is kept in Windows Credential Manager and shared by all weather keys and cards.";
+    public string TokenHelp => $"Free for a year: search for \u201Cmeteoblue free weather API\u201D and sign up. The key is kept in {Dockhand.Core.Security.SecretStore.Place} and shared by all weather keys and cards.";
     public bool Connected => secrets.Get(SecretName) is { Length: > 0 };
 
     public async Task ConnectAsync(string token, CancellationToken ct = default)

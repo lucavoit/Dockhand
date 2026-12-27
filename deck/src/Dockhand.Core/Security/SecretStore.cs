@@ -7,7 +7,7 @@ namespace Dockhand.Core.Security;
 
 /// <summary>
 /// Named secrets (API tokens). On Windows they live in Credential Manager under
-/// "Dockhand:&lt;name&gt;", protected by DPAPI for your user. Set one with
+/// "Dockhand:&lt;name&gt;", protected by DPAPI for your user, on Linux in the desktop's password store. Set one with
 /// <c>Dockhand secret set &lt;name&gt;</c>.
 /// </summary>
 public interface ISecretStore
@@ -20,7 +20,10 @@ public interface ISecretStore
 public static class SecretStore
 {
     public static ISecretStore CreateDefault() =>
-        OperatingSystem.IsWindows() ? new WindowsCredentialStore() : new EnvironmentSecretStore();
+        OperatingSystem.IsWindows() ? new WindowsCredentialStore() : OperatingSystem.IsLinux() ? new LinuxSecretStore() : new EnvironmentSecretStore();
+
+    /// <summary>What to call the store where the user reads about it.</summary>
+    public static string Place => OperatingSystem.IsWindows() ? "Windows Credential Manager" : "your desktop's password store";
 }
 
 /// <summary>Windows Credential Manager (generic credentials, persisted for this user on this PC).</summary>
@@ -111,7 +114,7 @@ public sealed class WindowsCredentialStore : ISecretStore
     private static extern void CredFree(IntPtr buffer);
 }
 
-/// <summary>Development fallback off Windows: AJAZZDECK_SECRET_&lt;NAME&gt; environment variables, read-only.</summary>
+/// <summary>For machines without a password store: AJAZZDECK_SECRET_&lt;NAME&gt; environment variables, read-only.</summary>
 public sealed class EnvironmentSecretStore : ISecretStore
 {
     public string? Get(string name) => Environment.GetEnvironmentVariable(Key(name));

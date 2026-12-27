@@ -173,7 +173,7 @@ internal sealed class LinuxInput(Func<Task<ILinuxInputTarget>> open)
 [SupportedOSPlatform("linux")]
 internal sealed class PortalInput : ILinuxInputTarget
 {
-    private const string Desktop = "org.freedesktop.portal.Desktop", Root = "/org/freedesktop/portal/desktop", Remote = "org.freedesktop.portal.RemoteDesktop";
+    private const string Desktop = LinuxPortal.Name, Root = LinuxPortal.Root, Remote = "org.freedesktop.portal.RemoteDesktop";
     private const uint Keyboard = 1, Pointer = 2, UntilRevoked = 2;
     private const int NotchPixels = 15;
 
@@ -243,31 +243,9 @@ internal sealed class PortalInput : ILinuxInputTarget
         }
     }
 
-    /// <summary>A portal answers with a signal of its own, however long the user takes.</summary>
-    private async Task<Dictionary<string, VariantValue>> AskAsync(string method, string signature, LinuxBus.WriteBody arguments, Dictionary<string, VariantValue> options)
-    {
-        var token = "dockhand" + Guid.NewGuid().ToString("N");
-        options["handle_token"] = token;
-        var request = $"{Root}/request/{_bus.UniqueName![1..].Replace('.', '_')}/{token}";
-        var answer = new TaskCompletionSource<(uint Code, Dictionary<string, VariantValue> Results)>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var gone = await _bus.WatchServiceAsync(Desktop, there =>
-        {
-            if (!there && _session.Length > 0)
-                answer.TrySetException(new InvalidOperationException("The desktop closed the question."));
-        });
-        using var watch = await _bus.OnAsync(Desktop, request, "org.freedesktop.portal.Request", "Response", static (m, _) =>
-        {
-            var reader = m.GetBodyReader();
-            return (reader.ReadUInt32(), reader.ReadDictionaryOfStringToVariantValue());
-        }, r => answer.TrySetResult(r));
-        await _bus.CallAsync(Desktop, Root, Remote, method, signature, (ref MessageWriter w) =>
-        {
-            arguments(ref w);
-            w.WriteDictionary(options);
-        });
-        var (code, results) = await answer.Task;
-        return code == 0 ? results : throw new InvalidOperationException("The desktop didn't let Dockhand press keys. Press again to be asked again.");
-    }
+    private async Task<Dictionary<string, VariantValue>> AskAsync(string method, string signature, LinuxBus.WriteBody arguments, Dictionary<string, VariantValue> options) =>
+        await _bus.AskAsync(Remote, method, signature, arguments, options)
+            ?? throw new InvalidOperationException("The desktop didn't let Dockhand press keys. Press again to be asked again.");
 
     public async Task SendAsync(IReadOnlyList<InputStep> steps)
     {

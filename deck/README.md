@@ -65,7 +65,7 @@ reasoning: [docs/DESIGN.md](docs/DESIGN.md).
   change is saved there too, keeping the last 30.
 - **Which keys do you use?** Every press is counted; the editor shows the count per key and lists
   the keys that were never pressed.
-- **Only your code runs.** Tokens live in Windows Credential Manager, every HTTP client has a host
+- **Only your code runs.** Tokens live in Windows Credential Manager or the Linux desktop's password store, every HTTP client has a host
   allowlist, and the deck is controlled through a named pipe that only your user can open. The
   phone remote is the only network port, and only while you turn it on.
 
@@ -119,10 +119,14 @@ a newer one, and test builds are numbered `0.2.<run>`.
 ## Linux
 
 The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
-so do key presses, typing and mouse events in other windows, volume and mute, now playing, media keys, menus, the ring at the pointer, the on-screen deck and pages that follow the program in front (see below for which desktops).
-What still needs Windows is switched off there: system stats, screenshots and the
-Credential Manager (secrets come from environment variables). The editor is the same Avalonia app
-(`Dockhand edit`). It has not been run on a real Linux desktop with a deck yet, so expect rough edges.
+so do key presses, typing and mouse events in other windows, volume and mute, now playing, media keys, menus, the ring
+at the pointer, the on-screen deck, pages that follow the program in front (see below for which desktops), PC stats,
+passwords and tokens, and screenshots. The editor is the same Avalonia app (`Dockhand edit`). It has not been run on a
+real Linux desktop with a deck yet, so expect rough edges.
+
+What still needs Windows: ShareNot (GIFs, videos, its menu), PowerShell scripts and allowing new apps in Connect. In the
+Flatpak, keys that start or close a program and the PC stats key's press don't work either, because the sandbox keeps
+Dockhand away from other programs; websites open fine. The AppImage, .deb and .rpm have no such limit.
 
 Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`),
 **AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
@@ -150,7 +154,10 @@ to a text screen), so pick something else; with Shift added they work. The on-sc
 another program comes to the front, not with a click elsewhere. The first shortcut, text or mouse key makes the desktop ask
 whether Dockhand may control the keyboard and mouse; allow it and press again. The answer is remembered if the desktop
 offers that. Text is typed with the keys of your layout, so a character that the layout doesn't have is left out (é on a
-German one): check that for passwords. Media keys go to the player that the now playing key
+German one): check that for passwords. Tokens and passwords
+are kept in the desktop's password store (KWallet, GNOME Keyring); if it is locked, the desktop asks for its password.
+Screenshots are taken by Spectacle on KDE and by the desktop's own tool elsewhere, which also decide where they go.
+GPU load shows up for AMD cards only. Media keys go to the player that the now playing key
 shows, so one that hasn't played anything yet stays silent. In the Flatpak, covers from the web (Spotify) show up, but
 those that a browser keeps in its own folder don't. Linux gives F13 to F24
 other names, so a pad that sends them on their own may do nothing on KDE; let it send shortcuts such as
@@ -888,6 +895,9 @@ Decisions that shape the code, and why. New ones get added here.
 | **Volume and mute on Linux through libpulse** (`LinuxAudio`) | It works with PipeWire and PulseAudio, and one open connection hears about every change, so the mute key follows other programs without asking them again and again. KDE shows its own volume bar when it is there. | Starting `wpctl` or `pactl` for every click of the knob (not in Flatpak's runtime for sure, and slow); sending volume keys (needs the permission to type). |
 | **What's playing on Linux comes from MPRIS over D-Bus** (`LinuxMediaSource`) | Spotify, browsers, VLC and nearly every other player report there, with changes as events, as on Windows. The media keys ask the same player, so they need no permission to type. Covers are fetched from the address the player names, at most 8 MB. | `playerctl` as a program of its own; pressing the keyboard's media keys. |
 | **Key presses on Linux go through the desktop's RemoteDesktop portal** (`LinuxInput`), and through XTEST on X11 | The desktop asks the user once and can take it back, it works inside a Flatpak, and characters follow the user's layout. While the question is open nothing is queued, so a password can't end up in another window. | `/dev/uinput`: needs a rule that lets every program of the user press keys, and knows only key positions, not the layout. `ydotool`, `wtype`: another program to install; `wtype` doesn't work on KDE. |
+| **Secrets on Linux in the Secret Service** (`LinuxSecretStore`) | KWallet, GNOME Keyring and KeePassXC all offer it on D-Bus, also to a Flatpak. After a "no" to unlocking, keys don't ask again for ten minutes. A variable `AJAZZDECK_SECRET_<NAME>` comes first, for machines without a desktop. | A file with a password of its own; `libsecret` (one more library for a few calls). |
+| **Load and temperature on Linux from `/proc` and `/sys`** (`LinuxStats`) | Plain files that need no rights or tools and work in a Flatpak. | NVIDIA's library (not in the Flatpak's reach, and could not be tried); starting `sensors` or `nvidia-smi` every second. |
+| **Screenshots on Linux by Spectacle, else the portal** (`LinuxScreenshot`) | The user's own tool, with its folder, clipboard and editing. | Pressing its shortcuts (they can be changed); taking the picture in Dockhand (Wayland asks each time). |
 
 ## Brand
 

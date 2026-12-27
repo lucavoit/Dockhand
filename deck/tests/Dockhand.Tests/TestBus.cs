@@ -37,10 +37,10 @@ internal sealed class TestBus : IDisposable
     }
 
     /// <summary>A connection that owns a name and answers calls to a path.</summary>
-    public async Task<DBusConnection> ServeAsync(string name, string path, Action<MethodContext> handle)
+    public async Task<DBusConnection> ServeAsync(string name, string path, Action<MethodContext> handle, bool children = false)
     {
         var bus = await ConnectAsync();
-        bus.AddMethodHandler(new Handler(path, handle));
+        bus.AddMethodHandler(new Handler(path, handle, children));
         await bus.RequestNameAsync(name);
         return bus;
     }
@@ -70,10 +70,10 @@ internal sealed class TestBus : IDisposable
         _daemon.Dispose();
     }
 
-    private sealed class Handler(string path, Action<MethodContext> handle) : IPathMethodHandler
+    private sealed class Handler(string path, Action<MethodContext> handle, bool children) : IPathMethodHandler
     {
         public string Path => path;
-        public bool HandlesChildPaths => false;
+        public bool HandlesChildPaths => children;
 
         public ValueTask HandleMethodAsync(MethodContext context)
         {
