@@ -194,13 +194,14 @@ public sealed class ExternalAction(ConnectHub? hub = null) : DeckAction
                 c.Arc(KeyCanvas.Center, cy, r, 0, 360, 9, Theme.Track);
                 if (progress > 0)
                     c.Arc(KeyCanvas.Center, cy, r, -90, (float)(360 * progress), 9, accent);
-                c.Text(c.Fit(value, 64, 26, FontWeight.Bold), KeyCanvas.Center, cy + 9, 26, Theme.Text, FontWeight.Bold);
+                var size = c.FitSize(value, 62, 26, 17, FontWeight.Bold);
+                c.Text(c.Fit(value, 64, size, FontWeight.Bold), KeyCanvas.Center, cy + size * 0.35f, size, Theme.Text, FontWeight.Bold);
                 c.Text(c.Fit(title, 128, 19, FontWeight.SemiBold), KeyCanvas.Center, bottom - 8, 19, Theme.Dim, FontWeight.SemiBold);
             }
             else
             {
                 var hasIcon = icon is not null && c.Icon(icon, KeyCanvas.Center, 34, 34, accent);
-                var size = value.Length > 5 ? 32f : 44f;
+                var size = c.FitSize(value, 128, 44, 26, FontWeight.Bold);
                 c.Text(c.Fit(value, 128, size, FontWeight.Bold), KeyCanvas.Center, hasIcon ? 88 : 80, size, Theme.Text, FontWeight.Bold);
                 c.Text(c.Fit(title, 128, 19, FontWeight.SemiBold), KeyCanvas.Center, bottom - 8, 19, Theme.Dim, FontWeight.SemiBold);
             }

@@ -450,6 +450,15 @@ public sealed partial class KeyCanvas
         return runs;
     }
 
+    /// <summary>The largest size at which the whole text fits, so a time or an amount isn't cut off. Never below <paramref name="smallest"/>.</summary>
+    public float FitSize(string text, float maxWidth, float largest, float smallest, FontWeight weight = FontWeight.Regular)
+    {
+        var size = largest;
+        while (size > smallest && Measure(text, size, weight) > maxWidth)
+            size--;
+        return size;
+    }
+
     /// <summary>Shortens text with "…" until it fits.</summary>
     public string Fit(string text, float maxWidth, float size, FontWeight weight = FontWeight.Regular)
     {
