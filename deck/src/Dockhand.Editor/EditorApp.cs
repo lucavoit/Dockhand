@@ -17,6 +17,7 @@ public sealed class EditorApp : Application
         Styles.Add(new FluentTheme());
         RequestedThemeVariant = ThemeVariant.Dark;
         Ui.Apply(this);
+        TitleBar.Style(this);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -26,7 +27,10 @@ public sealed class EditorApp : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    public static AppBuilder Build() => AppBuilder.Configure<EditorApp>().UsePlatformDetect();
+    // Drawn window decorations are what lets the title bar be our own on Linux. Without them the desktop's bar stays.
+#pragma warning disable AVALONIA_X11_CSD
+    public static AppBuilder Build() => AppBuilder.Configure<EditorApp>().UsePlatformDetect().With(new X11PlatformOptions { EnableDrawnDecorations = true });
+#pragma warning restore AVALONIA_X11_CSD
 
     /// <summary>Entry point for "Dockhand edit". One editor at a time.</summary>
     public static int Run(DeckPaths paths, string[] args)
