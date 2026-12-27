@@ -76,7 +76,6 @@ public sealed partial class MainWindow : Window
         Height = 860;
         MinWidth = 980;
         MinHeight = 620;
-        Background = Ui.Bg;
         _startButton.IsVisible = false;
         _startButton.Padding = new Thickness(10, 3);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -110,7 +109,7 @@ public sealed partial class MainWindow : Window
         SizeChanged += (_, e) => _shelf.SetRows(e.NewSize.Height < 760 ? 1 : 2);
         _root = root;
         _layers = new Panel { Children = { root, _dragLayer, _notice } };
-        Content = _layers;
+        TitleBar.Add(this, _layers);
         KeyDown += OnShortcut;
 
         session.Changed += OnSessionChanged;
@@ -238,11 +237,8 @@ public sealed partial class MainWindow : Window
 
     private Control BuildHeader()
     {
-        Control title;
-        if (typeof(MainWindow).Assembly.GetManifestResourceStream("dockhand-logo.png") is { } logo)
-            title = new Image { Source = new Bitmap(logo), Height = 24, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-        else
-            title = new TextBlock { Text = "Dockhand", FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        // The logo sits in the title bar above; this keeps the room the tabs start after.
+        var title = new Border { Width = 0 };
 
         var add = Ui.Button("+", "ghost", "Add a page");
         add.Padding = new Thickness(10, 4);
@@ -308,7 +304,7 @@ public sealed partial class MainWindow : Window
         help.Click += (_, _) => ShowWizard();
         right.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _deckButton, settings, help } });
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), Margin = new Thickness(22, 12, 18, 12) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), Margin = new Thickness(22, 8, 18, 12) };
         grid.Children.Add(title);
         Grid.SetColumn(pageBar, 1);
         grid.Children.Add(pageBar);
