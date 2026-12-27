@@ -115,6 +115,8 @@ internal sealed partial class SettingsPanel
         var apps = await _session.ConnectedAppsAsync();
         Dispatcher.UIThread.Post(() =>
         {
+            if (_session.IsClosed)
+                return;
             list.Children.RemoveRange(1, list.Children.Count - 1); // the heading stays
             var files = _session.Catalog.ConnectedApps;
             if (apps is null)
@@ -153,7 +155,10 @@ internal sealed partial class SettingsPanel
                 return;
             }
             remove.IsEnabled = false;
-            if (await _session.RevokeAppAsync(app.App))
+            var revoked = await _session.RevokeAppAsync(app.App);
+            if (_session.IsClosed)
+                return;
+            if (revoked)
                 _session.TurnOn(Integrations.OfApp(app.App)); // allowed again later, it starts afresh
             list.Children.RemoveRange(1, list.Children.Count - 1);
             list.Children.Add(new TextBlock { Text = "Asking Dockhand\u2026", Foreground = Ui.Dim });

@@ -119,6 +119,21 @@ public sealed class IntegrationsEditorTests : EditorWindowTests
         });
 
     [Fact]
+    public Task Closing_the_editor_while_it_asks_for_the_apps_is_fine() => HeadlessApp.Session.Dispatch(async () =>
+    {
+        var session = Session(Profile, app: true);
+        var settings = new SettingsWindow(session);
+        settings.Show(SettingsTab.Apps); // asks the deck, which isn't there
+        session.Dispose();
+        for (var i = 0; i < 60; i++)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            await Task.Delay(25);
+        }
+        return true;
+    }, CancellationToken.None);
+
+    [Fact]
     public Task The_editor_hides_what_is_off_and_offers_to_turn_it_on() => WithWindow(Session(Profile.Replace("{ \"pages\"", "{ \"off\": [ \"toggl\" ], \"pages\"")), async d =>
     {
         Assert.DoesNotContain(d.Tiles, t => t.Name!.Contains("toggl."));

@@ -6,6 +6,9 @@ namespace Dockhand.Editor;
 /// <summary>Turning integrations off and on. All of it is part of the profile, so Undo takes it back.</summary>
 public sealed partial class EditorSession
 {
+    /// <summary>The editor was closed; an answer from the deck can still come after that.</summary>
+    internal bool IsClosed => _disposed;
+
     public Integrations Integrations => Catalog.Registry.Integrations;
 
     /// <summary>An integration's name: a built-in one's, or the connected app's.</summary>
