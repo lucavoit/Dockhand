@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Dockhand.Actions.Desktop;
 
-/// <summary>Synthesises keyboard input with SendInput. No-op off Windows so the rest stays testable.</summary>
+/// <summary>Synthesises keyboard and mouse input, with SendInput on Windows and <see cref="LinuxInput"/> on Linux.</summary>
 public static class WindowsInput
 {
     public const ushort VolumeMute = 0xAD, VolumeDown = 0xAE, VolumeUp = 0xAF;
@@ -98,6 +98,8 @@ public static class WindowsInput
     {
         if (OperatingSystem.IsWindows())
             SetCursorPos(x, y);
+        else if (OperatingSystem.IsLinux())
+            LinuxInput.Shared.Send([new(StepKind.MoveTo, x, y)]);
     }
 
     private static Input Mouse(uint flags, int dx = 0, int dy = 0, int data = 0) => new()
@@ -137,6 +139,12 @@ public static class WindowsInput
     /// <summary>Types text as Unicode characters, independent of the keyboard layout.</summary>
     public static void Type(string text)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            if (text.Length > 0)
+                LinuxInput.Shared.Send([.. LinuxInput.Write(text)]);
+            return;
+        }
         var inputs = new List<Input>();
         foreach (var ch in text)
         {
@@ -148,11 +156,39 @@ public static class WindowsInput
 
     private static void Send(List<Input> inputs)
     {
-        if (!OperatingSystem.IsWindows() || inputs.Count == 0)
+        if (inputs.Count == 0)
+            return;
+        if (OperatingSystem.IsLinux())
+            LinuxInput.Shared.Send([.. inputs.Select(ForLinux)]);
+        if (!OperatingSystem.IsWindows())
             return;
         var array = inputs.ToArray();
         if (SendInput((uint)array.Length, array, Marshal.SizeOf<Input>()) != array.Length)
             throw new InvalidOperationException($"SendInput was blocked (error {Marshal.GetLastWin32Error()}). Is an elevated window focused?");
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private static InputStep ForLinux(Input input)
+    {
+        if (input.Type == InputKeyboard)
+        {
+            var key = input.Data.Keyboard;
+            // Off Windows, Scan leaves the key itself in place of the scan code.
+            var byPlace = (key.Flags & KeyEventFScanCode) != 0;
+            return LinuxInput.Press(byPlace ? key.ScanCode : key.VirtualKey, (key.Flags & KeyEventFKeyUp) == 0, byPlace);
+        }
+        var mouse = input.Data.Mouse;
+        var data = unchecked((int)mouse.MouseData);
+        return mouse.Flags switch
+        {
+            0x0001 => new(StepKind.MoveBy, mouse.X, mouse.Y),
+            0x0800 => new(StepKind.Wheel, -data / 120), // Linux counts down as positive
+            0x1000 => new(StepKind.Wheel, 0, data / 120),
+            0x0002 or 0x0004 => new(StepKind.Button, 0x110, Down: mouse.Flags == 0x0002),
+            0x0008 or 0x0010 => new(StepKind.Button, 0x111, Down: mouse.Flags == 0x0008),
+            0x0020 or 0x0040 => new(StepKind.Button, 0x112, Down: mouse.Flags == 0x0020),
+            _ => new(StepKind.Button, data == 2 ? 0x114 : 0x113, Down: mouse.Flags == 0x0080),
+        };
     }
 
     private const uint InputKeyboard = 1, KeyEventFExtendedKey = 0x1, KeyEventFKeyUp = 0x2, KeyEventFUnicode = 0x4, KeyEventFScanCode = 0x8;

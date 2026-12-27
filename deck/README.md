@@ -119,8 +119,8 @@ a newer one, and test builds are numbered `0.2.<run>`.
 ## Linux
 
 The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
-so do volume and mute, now playing, media keys, menus, the ring at the pointer, the on-screen deck and pages that follow the program in front (see below for which desktops).
-What still needs Windows is switched off there: key presses sent to other windows, system stats and the
+so do key presses, typing and mouse events in other windows, volume and mute, now playing, media keys, menus, the ring at the pointer, the on-screen deck and pages that follow the program in front (see below for which desktops).
+What still needs Windows is switched off there: system stats, screenshots and the
 Credential Manager (secrets come from environment variables). The editor is the same Avalonia app
 (`Dockhand edit`). It has not been run on a real Linux desktop with a deck yet, so expect rough edges.
 
@@ -147,7 +147,10 @@ What the desktop decides:
 
 Mouse buttons can't open menus on any of them; use a shortcut. Ctrl+Alt+F1 to F12 belong to Linux itself (it switches
 to a text screen), so pick something else; with Shift added they work. The on-screen deck closes when
-another program comes to the front, not with a click elsewhere. Media keys go to the player that the now playing key
+another program comes to the front, not with a click elsewhere. The first shortcut, text or mouse key makes the desktop ask
+whether Dockhand may control the keyboard and mouse; allow it and press again. The answer is remembered if the desktop
+offers that. Text is typed with the keys of your layout, so a character that the layout doesn't have is left out (é on a
+German one): check that for passwords. Media keys go to the player that the now playing key
 shows, so one that hasn't played anything yet stays silent. In the Flatpak, covers from the web (Spotify) show up, but
 those that a browser keeps in its own folder don't. Linux gives F13 to F24
 other names, so a pad that sends them on their own may do nothing on KDE; let it send shortcuts such as
@@ -884,6 +887,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **An invisible window follows the mouse while a menu is open** (`LinuxPointer`) | Only a program's own windows hear about the mouse on Wayland. It covers the screen just as long as the menu is there, so clicks choose instead of reaching the program below, as on Windows. | Choosing with the deck and keyboard only. |
 | **Volume and mute on Linux through libpulse** (`LinuxAudio`) | It works with PipeWire and PulseAudio, and one open connection hears about every change, so the mute key follows other programs without asking them again and again. KDE shows its own volume bar when it is there. | Starting `wpctl` or `pactl` for every click of the knob (not in Flatpak's runtime for sure, and slow); sending volume keys (needs the permission to type). |
 | **What's playing on Linux comes from MPRIS over D-Bus** (`LinuxMediaSource`) | Spotify, browsers, VLC and nearly every other player report there, with changes as events, as on Windows. The media keys ask the same player, so they need no permission to type. Covers are fetched from the address the player names, at most 8 MB. | `playerctl` as a program of its own; pressing the keyboard's media keys. |
+| **Key presses on Linux go through the desktop's RemoteDesktop portal** (`LinuxInput`), and through XTEST on X11 | The desktop asks the user once and can take it back, it works inside a Flatpak, and characters follow the user's layout. While the question is open nothing is queued, so a password can't end up in another window. | `/dev/uinput`: needs a rule that lets every program of the user press keys, and knows only key positions, not the layout. `ydotool`, `wtype`: another program to install; `wtype` doesn't work on KDE. |
 
 ## Brand
 
