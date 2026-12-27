@@ -20,7 +20,7 @@ public sealed class ExtraPressTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("dockhand-press-").FullName;
 
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
+    public void Dispose() => TempFolder.Delete(_dir);
 
     private sealed class FakeDisplay : IPopupDisplay
     {

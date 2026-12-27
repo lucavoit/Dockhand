@@ -19,7 +19,7 @@ public sealed class RingWindowsTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("dockhand-ringwin-").FullName;
 
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
+    public void Dispose() => TempFolder.Delete(_dir);
 
     private const string Profile = """
         { "menus": {
