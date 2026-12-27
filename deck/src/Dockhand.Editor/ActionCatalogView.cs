@@ -68,7 +68,7 @@ public sealed class ActionCatalogView : IDisposable
     public ISecretStore Secrets => _provider.GetRequiredService<ISecretStore>();
 
     /// <summary>Names in that store which belong to Dockhand itself, so a password can't take their place.</summary>
-    public static IReadOnlyList<string> OwnSecrets { get; } = [Dockhand.Actions.Toggl.TogglApi.SecretName, Dockhand.Actions.AiUsage.CopilotQuotaClient.SecretName];
+    public static IReadOnlyList<string> OwnSecrets { get; } = [Dockhand.Actions.Toggl.TogglApi.SecretName, Dockhand.Actions.AiUsage.CopilotQuotaClient.SecretName, Dockhand.Actions.Weather.MeteoblueSource.SecretName];
 
     /// <summary>The kinds of menus a press can open on the screen.</summary>
     public IReadOnlyList<PopupMenuRegistration> MenuKinds { get; }
@@ -230,6 +230,9 @@ public sealed class ActionCatalogView : IDisposable
 
     /// <summary>Where departures can come from.</summary>
     public IReadOnlyList<string> DepartureSources => [.. _provider.GetServices<Dockhand.Actions.Departures.IDepartureSource>().Select(s => s.Name)];
+
+    /// <summary>Where forecasts can come from.</summary>
+    public IReadOnlyList<string> WeatherSources => [.. _provider.GetServices<Dockhand.Actions.Weather.IWeatherSource>().Select(s => s.Name)];
 
     /// <summary>The kinds of cards a Glance menu can have.</summary>
     public IReadOnlyList<Dockhand.Actions.Glance.GlanceCardKind> CardKinds => [.. _provider.GetServices<Dockhand.Actions.Glance.GlanceCardKind>()];

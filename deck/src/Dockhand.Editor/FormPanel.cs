@@ -125,6 +125,7 @@ internal abstract partial class FormPanel : UserControl
                     ChoicesAttribute.Pages => _session.Document.Pages,
                     ChoicesAttribute.Fonts => KeyCanvas.InstalledFonts(),
                     Dockhand.Actions.Departures.RouteSettings.SourceNames => _session.Catalog.DepartureSources,
+                    Dockhand.Actions.Weather.WeatherSettings.SourceNames => _session.Catalog.WeatherSources,
                     Dockhand.Actions.ShareNot.WorkflowSettings.ShareNotWorkflows => _session.Catalog.ShareNotWorkflows,
                     _ => [c],
                 }).Where(c => c.Length > 0).Distinct().ToList();
@@ -271,16 +272,7 @@ internal abstract partial class FormPanel : UserControl
             status.Foreground = problem ? MainWindow.Warn : MainWindow.Faint;
         }
 
-        var token = new TextBox { PasswordChar = '\u2022', PlaceholderText = source.TokenLabel, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var connect = Ui.Button("Connect", "primary");
-        var tokenRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto") };
-        Grid.SetColumn(connect, 2);
-        tokenRow.Children.Add(token);
-        tokenRow.Children.Add(connect);
-        var tokenForm = new StackPanel { Spacing = 5 };
-        tokenForm.Children.Add(tokenRow);
-        tokenForm.Children.Add(new TextBlock { Text = source.TokenHelp, Foreground = MainWindow.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap });
-
+        StackPanel tokenForm = null!;
         var reload = Ui.Button("Reload list", "ghost");
         var change = Ui.Button("Change token", "ghost");
         var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -310,34 +302,7 @@ internal abstract partial class FormPanel : UserControl
                 reload.IsEnabled = true;
             }
         }
-        async Task Connect()
-        {
-            if (string.IsNullOrWhiteSpace(token.Text))
-                return;
-            connect.IsEnabled = false;
-            Say("Connecting\u2026");
-            try
-            {
-                await source.ConnectAsync(token.Text);
-                token.Text = "";
-                await Load(refresh: false);
-            }
-            catch (Exception ex)
-            {
-                Say(ex.Message, problem: true);
-            }
-            finally
-            {
-                connect.IsEnabled = true;
-            }
-        }
-
-        connect.Click += async (_, _) => await Connect();
-        token.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-                await Connect();
-        };
+        tokenForm = TokenForm(source, Say, () => Load(refresh: false));
         reload.Click += async (_, _) => await Load(refresh: true);
         change.Click += (_, _) => tokenForm.IsVisible = !tokenForm.IsVisible;
 
@@ -349,6 +314,51 @@ internal abstract partial class FormPanel : UserControl
         stack.Children.Add(tokenForm);
         stack.Children.Add(links);
         return stack;
+    }
+
+    /// <summary>The box for a service's token. <paramref name="connected"/> runs once the service has accepted it.</summary>
+    private static StackPanel TokenForm(ISettingAccount account, Action<string?, bool> say, Func<Task> connected)
+    {
+        var token = new TextBox { Name = "Token", PasswordChar = '\u2022', PlaceholderText = account.TokenLabel, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var connect = Ui.Button("Connect", "primary");
+        connect.Name = "Connect";
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto") };
+        Grid.SetColumn(connect, 2);
+        row.Children.Add(token);
+        row.Children.Add(connect);
+
+        async Task Connect()
+        {
+            if (string.IsNullOrWhiteSpace(token.Text))
+                return;
+            connect.IsEnabled = false;
+            say("Connecting\u2026", false);
+            try
+            {
+                await account.ConnectAsync(token.Text);
+                token.Text = "";
+                await connected();
+            }
+            catch (Exception ex)
+            {
+                say(ex.Message, true);
+            }
+            finally
+            {
+                connect.IsEnabled = true;
+            }
+        }
+        connect.Click += async (_, _) => await Connect();
+        token.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+                await Connect();
+        };
+        return new StackPanel
+        {
+            Spacing = 5,
+            Children = { row, new TextBlock { Text = account.TokenHelp, Foreground = MainWindow.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap } },
+        };
     }
 
     protected static Avalonia.Controls.Control OptionView(SettingOption? option)

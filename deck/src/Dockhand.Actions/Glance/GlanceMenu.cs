@@ -17,7 +17,7 @@ public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCard
     public const string All = "all", Single = "single";
 
     /// <summary>What it shows until the user changes it.</summary>
-    public static readonly IReadOnlyList<MenuCard> Starters = [new("departures"), new("toggl"), new("pc")];
+    public static readonly IReadOnlyList<MenuCard> Starters = [new("departures"), new("weather"), new("toggl"), new("pc")];
 
     private const float Width = 420, Left = 18, Head = 24, Line = 34, Gap = 10, Row = 50, MinHeight = 250, MaxHeight = 560;
 
@@ -154,7 +154,12 @@ public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCard
     private static float Badge(KeyCanvas canvas, GlanceCard card, GlanceRow row, float y, float height)
     {
         if (row.Badge is not { Length: > 0 } badge)
-            return Left;
+        {
+            if (row.Icon is not { } icon)
+                return Left;
+            canvas.Icon(icon, Left + 11, y + height / 2, 21, row.Faded ? Theme.Dim : row.Color ?? card.Kind.Color);
+            return Left + 32;
+        }
         const float size = 14;
         var width = Math.Clamp(canvas.Measure(badge, size, FontWeight.Bold) + 12, 40, 76);
         var color = row.Color ?? card.Kind.Color;

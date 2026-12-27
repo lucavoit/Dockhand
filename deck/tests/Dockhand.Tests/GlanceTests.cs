@@ -380,7 +380,7 @@ public sealed class GlanceTests : EditorWindowTests
             await d.Click("Card_0");
             d.Find<TextBox>("CardName").Text = "To work";
             await d.Settle();
-            Assert.Equal(["To work", null, null], Cards().Select(c => c.Name));
+            Assert.Equal(["To work", null, null, null], Cards().Select(c => c.Name));
 
             // The source is a choice, and the search asks the one that is picked.
             var source = d.Find<ComboBox>("Field_source");
@@ -406,15 +406,15 @@ public sealed class GlanceTests : EditorWindowTests
             var add = d.Find<ComboBox>("AddCard");
             add.SelectedIndex = add.ItemsSource!.Cast<string>().ToList().IndexOf("Countdown");
             await d.Settle();
-            Assert.Equal(["departures", "toggl", "pc", "countdown"], Cards().Select(c => c.Show));
+            Assert.Equal(["departures", "weather", "toggl", "pc", "countdown"], Cards().Select(c => c.Show));
             Assert.NotNull(d.Try<TextBox>("Field_date")); // the new one is open
             await d.Click("HideCard_1");
             await d.Click("RemoveCard_2");
-            Assert.Equal([("departures", false), ("toggl", true), ("countdown", false)], Cards().Select(c => (c.Show, c.Hidden)));
+            Assert.Equal([("departures", false), ("weather", true), ("pc", false), ("countdown", false)], Cards().Select(c => (c.Show, c.Hidden)));
             Assert.NotNull(d.Try<TextBox>("Field_date"));
-            d.Window.GetLogicalDescendants().OfType<Inspector>().First().MoveEntry(2, 0);
+            d.Window.GetLogicalDescendants().OfType<Inspector>().First().MoveEntry(3, 0);
             await d.Settle();
-            Assert.Equal(["countdown", "departures", "toggl"], Cards().Select(c => c.Show));
+            Assert.Equal(["countdown", "departures", "weather", "pc"], Cards().Select(c => c.Show));
             session.Undo();
             await d.Settle();
             Assert.Equal("departures", Cards()[0].Show);
