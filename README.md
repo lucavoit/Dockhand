@@ -15,7 +15,7 @@ three knobs) without the official software. One process, no plugin runtime, no b
 > details come from public open-source projects. Some features use undocumented, unofficial
 > endpoints that may change or break at any time. Use at your own risk; no warranty of any kind.
 
-![The Dockhand editor](deck/docs/images/editor.png)
+![The Dockhand editor, with the theme picker open](deck/docs/images/themes.png)
 
 ## Feature tour
 
@@ -30,7 +30,8 @@ if it crashes. Until it's up, the key shows a placeholder instead of a dead squa
 ### Editor made for dragging
 Drag a tile from the shelf onto a key: the top of the key sets its picture, the bottom sets what a
 press does, the middle sets both. Move, swap, copy and paste keys, undo and redo everything, record
-a shortcut by pressing it. The first start walks you through it, with or without a dock plugged in.
+a shortcut by pressing it. The first start walks you through it, with or without a dock plugged in. Settings are kept short:
+each screen asks only what you need and keeps the rest one click away.
 
 ### One picture across several keys
 Merge neighbouring keys into one big display (a clock over three keys, a CPU/RAM/GPU row, a cover
@@ -60,6 +61,35 @@ day or with Windows' light and dark mode, and the music keys can borrow their co
 album cover. Each of these can be turned off, and with all of them off keys draw as before.
 
 ![The same keys in four looks: plain, day, night and album colours](deck/docs/images/visuals.png)
+
+### Themes
+Pick a look and see it on your own keys before you switch: Modern, Glass, Cartoon, or your own.
+A theme sets colours by role (background, text, accents, active, warning), a font and a day and
+night version, for the whole deck or just one page. Make one from a picture, a Base16 scheme or a
+Winamp skin, and share it as a small file that holds looks only.
+
+### Holiday themes
+Halloween, Christmas, New Year and Easter: one moving picture behind all keys, and each key reacts
+when you press it (a ghost looks out, the snow falls off, a firework goes off, a chick hatches). They
+switch on by themselves around the date and hand back to your theme afterwards. Off until you turn
+them on.
+
+![Halloween, Christmas, New Year and Easter on the same six keys](deck/docs/images/holidays.png)
+
+### Carousel keys
+One key can show several things in turn: the timer, the song, the next train. A press runs the one
+on show, and a countdown that ends or a warning comes to the front by itself. A group of keys can
+take turns showing several pictures as well.
+
+![A carousel key in three looks, with the dots at the bottom showing the position](deck/docs/images/carousel.png)
+
+### Glance
+A menu that only shows things: turn the knob through cards for the next train or bus, your Toggl
+day, PC load, AI usage and a countdown to your holiday. Departures come from Transitous, a free
+timetable service with many countries, so a key can say when to leave for the next ride and flag
+a cancelled one.
+
+![Glance with all cards, one route in full, and a departure key](deck/docs/images/glance.png)
 
 ### Double press, long press
 Every key, button and knob can do one thing on a press, another on a double press and a third on
