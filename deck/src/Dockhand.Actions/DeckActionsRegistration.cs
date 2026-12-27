@@ -8,6 +8,7 @@ using Dockhand.Actions.Media;
 using Dockhand.Actions.Popups;
 using Dockhand.Actions.ShareNot;
 using Dockhand.Actions.Toggl;
+using Dockhand.Actions.Weather;
 using Dockhand.Core;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
@@ -68,6 +69,12 @@ public static class DeckActionsRegistration
         services.AddSingleton<StopSearch>();
         services.AddDeckAction<NextDepartureAction>("info.departure", "Next departure", "Info", "Your next train or bus, and when to leave for it. Press opens Glance.", ActionPlacement.Screen, menu: DeckMenu.Glance);
 
+        // Weather. Another source of forecasts = one class and one AddWeatherSource line.
+        services.AddWeatherSource<MeteoblueSource>(MeteoblueSource.Hosts);
+        services.AddDeckService<WeatherService>();
+        services.AddSingleton<PlaceSearch>();
+        services.AddDeckAction<WeatherAction>("info.weather", "Weather", "Info", "The weather now, rain in the next hours, a day, wind, UV, humidity or sunset. Press opens Glance.", ActionPlacement.Screen, menu: DeckMenu.Glance);
+
         // AI usage (replaces the old Stream Dock plugin and its Node helper)
         services.AddSingleton(_ => new ClaudeUsageReader());
         services.AddDeckHttpClient<CopilotQuotaClient>(CopilotQuotaClient.Hosts);
@@ -94,11 +101,12 @@ public static class DeckActionsRegistration
         services.AddPopupMenu<CaptureMenu>("capture", "Capture", "Screenshot, GIF, MP4, read text and your ShareNot workflows.", "crop", "#a3e635", keyState: typeof(RecordingKeyState), entries: typeof(CaptureEntries), looks: looks);
         services.AddPopupMenu<LatestCaptureMenu>("latestCapture", "Latest capture", "Edit, copy or pin your newest ShareNot capture.", "image", "#a3e635", entries: typeof(LatestCaptureEntries), looks: looks);
         services.AddPopupMenu<PagesMenu>("pages", "Pages", "All pages of the deck. Goes to the one you choose.", "panels-top-left", PageEntries.Violet, entries: typeof(PageEntries), looks: looks);
-        services.AddPopupMenu<GlanceMenu>(DeckMenu.Glance, "Glance", "Only shows things: your next train, the PC, Toggl and more. You choose the cards.", "glasses", "#38bdf8",
+        services.AddPopupMenu<GlanceMenu>(DeckMenu.Glance, "Glance", "Only shows things: your next train, the weather, the PC, Toggl and more. You choose the cards.", "glasses", "#38bdf8",
             looks: [new(GlanceMenu.All, "All cards, then one by one"), new(GlanceMenu.Single, "One card at a time")]);
 
         // Cards for Glance
         services.AddGlanceCard<DeparturesCard, DeparturesCardSettings>("departures", "Train and bus", "The next departures of one route.", "train-front", "#38bdf8");
+        services.AddGlanceCard<WeatherCard, WeatherCardSettings>("weather", "Weather", "Now, the next rain and the next days.", "cloud-sun", "#38bdf8");
         services.AddGlanceCard<TogglCard, TogglCardSettings>("toggl", "Toggl", "The running timer and today's hours.", "clock", "#e57cd8");
         services.AddGlanceCard<PcCard, PcCardSettings>("pc", "PC", "Processor, memory, graphics and temperature.", "cpu", "#34d399");
         services.AddGlanceCard<AiUsageCard, AiUsageCardSettings>("ai", "AI usage", "What is left of Claude Code or Copilot.", "sparkles", "#a78bfa");
@@ -113,6 +121,14 @@ public static class DeckActionsRegistration
         services.AddDeckHttpClient<TSource>(hosts)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = System.Net.DecompressionMethods.All });
         return services.AddSingleton<IDepartureSource>(sp => sp.GetRequiredService<TSource>());
+    }
+
+    /// <summary>Adds a place to get forecasts from. It shows up under "Data source" by its name; the first one is the default.</summary>
+    public static IServiceCollection AddWeatherSource<TSource>(this IServiceCollection services, params string[] hosts) where TSource : class, IWeatherSource
+    {
+        services.AddDeckHttpClient<TSource>(hosts)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, AutomaticDecompression = System.Net.DecompressionMethods.All });
+        return services.AddSingleton<IWeatherSource>(sp => sp.GetRequiredService<TSource>());
     }
 
     /// <summary>Adds a kind of card to the Glance menu. The editor makes its form from <typeparamref name="TSettings"/>.</summary>

@@ -5,11 +5,25 @@ namespace Dockhand.Core.Actions;
 /// <summary>One entry of a dropdown whose choices come from an account. Picking it writes <paramref name="Values"/>.</summary>
 public sealed record SettingOption(string Name, string? Color, IReadOnlyDictionary<string, JsonNode?> Values);
 
+/// <summary>The key or token a service needs from the user. The editor asks for it where it is missing.</summary>
+public interface ISettingAccount
+{
+    /// <summary>What the account needs, e.g. "Toggl API token".</summary>
+    string TokenLabel { get; }
+
+    string TokenHelp { get; }
+
+    bool Connected { get; }
+
+    /// <summary>Checks the token against the account and keeps it only if it works.</summary>
+    Task ConnectAsync(string token, CancellationToken ct = default);
+}
+
 /// <summary>
 /// Loads the choices for a setting marked with <see cref="OptionsFromAttribute"/>, e.g. Toggl
 /// projects. The editor calls it, never the running deck. Register it as a singleton.
 /// </summary>
-public interface ISettingOptions
+public interface ISettingOptions : ISettingAccount
 {
     /// <summary>Setting keys an option fills in. The first one identifies the option.</summary>
     IReadOnlyList<string> Keys { get; }
@@ -22,16 +36,6 @@ public interface ISettingOptions
 
     /// <summary>The entry for picking nothing.</summary>
     string NoneLabel { get; }
-
-    /// <summary>What the account needs, e.g. "Toggl API token".</summary>
-    string TokenLabel { get; }
-
-    string TokenHelp { get; }
-
-    bool Connected { get; }
-
-    /// <summary>Checks the token against the account and keeps it only if it works.</summary>
-    Task ConnectAsync(string token, CancellationToken ct = default);
 
     /// <summary>The choices, from memory after the first call unless <paramref name="refresh"/> is set.</summary>
     Task<IReadOnlyList<SettingOption>> LoadAsync(bool refresh = false, CancellationToken ct = default);
@@ -55,6 +59,9 @@ public interface ISettingSearch
 {
     /// <summary>Shown in the empty field, e.g. "Search for a stop".</summary>
     string Hint { get; }
+
+    /// <summary>What has to be connected before it finds anything, or null. It may depend on the other settings, as in <see cref="FindAsync"/>.</summary>
+    ISettingAccount? Account(Func<string, string?> setting) => null;
 
     /// <summary><paramref name="setting"/> reads the other settings of the form by key, or null if they aren't set.</summary>
     Task<IReadOnlyList<SearchResult>> FindAsync(string text, Func<string, string?> setting, CancellationToken ct = default);

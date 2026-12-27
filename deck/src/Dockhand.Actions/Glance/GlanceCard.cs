@@ -17,7 +17,10 @@ public sealed record GlanceRow(string Text, string Note = "", string Value = "",
     /// <summary>On a colored plate in front, e.g. the number of a line.</summary>
     public string? Badge { get; init; }
 
-    /// <summary>For the badge and the bar; null = the card's color.</summary>
+    /// <summary>In front, if there is no badge, e.g. the sky of a day.</summary>
+    public string? Icon { get; init; }
+
+    /// <summary>For the badge, the icon and the bar; null = the card's color.</summary>
     public SKColor? Color { get; init; }
 
     /// <summary>For the value; null = like the text.</summary>

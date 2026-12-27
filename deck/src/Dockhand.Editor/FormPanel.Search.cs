@@ -111,8 +111,39 @@ internal abstract partial class FormPanel
                 return;
             e.Handled = true;
         };
+        // A service that needs a key asks for it here first; which one depends on the picked source.
+        var account = new ContentControl { Name = "Account_" + field.Key, IsVisible = false };
+        ISettingAccount? shown = null;
+        void ShowAccount()
+        {
+            var needed = search.Account(key => editor.Get(key)?.ToString());
+            if (needed != shown)
+            {
+                shown = needed;
+                account.Content = needed is null ? null : AccountView(needed);
+            }
+            account.IsVisible = needed is not null;
+            box.IsEnabled = needed is not { Connected: false };
+        }
+        StackPanel AccountView(ISettingAccount needed)
+        {
+            var change = Ui.Button("Change key", "ghost");
+            change.Name = "ChangeKey";
+            StackPanel form = null!;
+            form = TokenForm(needed, Say, () =>
+            {
+                Say(null);
+                (form.IsVisible, change.IsVisible, box.IsEnabled) = (false, true, true);
+                return Task.CompletedTask;
+            });
+            (form.IsVisible, change.IsVisible) = (!needed.Connected, needed.Connected);
+            change.Click += (_, _) => form.IsVisible = !form.IsVisible;
+            return new StackPanel { Spacing = 5, Children = { form, change } };
+        }
+        ShowAccount();
+        editor.Changed += ShowAccount;
         // Not at once: the focus leaves the box before a result gets its click.
-        var stack = new StackPanel { Spacing = 5, Children = { box, results, status } };
+        var stack = new StackPanel { Spacing = 5, Children = { box, results, status, account } };
         stack.LostFocus += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             if (!stack.IsKeyboardFocusWithin && !results.IsPointerOver)

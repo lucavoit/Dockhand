@@ -263,6 +263,7 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `info.stats` | key | `metric` (cpu, ram, gpu, temperature, disk, download, upload), `display` (ring, graph), `drive`, `interval`, `label`, `color`. Press opens Task Manager. |
 | `info.timer` | key/knob | `mode` (stopwatch, countdown), `minutes`, `seconds`, `label`, `sound`. Press starts/pauses, double or long press resets; turning a knob sets the countdown. |
 | `info.departure` | key | The next train or bus of a route that you can still reach: line, time, minutes left, delay. The key gets an amber frame when it is time to go. Settings as for the *Train and bus* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
+| `info.weather` | key | One thing about the weather of a place. `show`: `now`, `rain` (the next 6 hours), `today`, `tomorrow`, `in 2 days`, `wind`, `uv`, `humidity`, `sun` (sunrise and sunset). `now` and `rain` get an amber frame when rain is likely within the hour. Other settings as for the *Weather* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
 | `ai.usage` | key | `provider` (claude, copilot), `claudeMetric`, `claudeLimit`, `style`, `theme`: same as the old plugin. Copilot uses `Dockhand copilot-login`, else the old plugin's sign-in (copied to Credential Manager the first time it works), else other Copilot clients or `gh`. If none works, the key says *Sign in*: press it and a window shows the code and opens GitHub. |
 | `toggl.timer` | key | `showToday`, `showDescription`, `syncMinutes` (default 5, 0 = only at start and on presses). The running timer, ticking every second: project, description, today's total. Press stops it, or resumes the last entry. Replaces Toggl's mini timer window. |
 | `toggl.knob` | knob | Turn or press to open the project popup, turn to pick, press to start (or "Stop timer"). It uses the look and projects of the profile's first `toggl` menu, if there is one. Where no popup can be shown, turning picks on the Toggl timer key instead. |
@@ -282,6 +283,7 @@ settings. The same kind can be there several times, e.g. one *Train and bus* car
 | Card | `show` | Settings |
 |---|---|---|
 | Train and bus | `departures` | The route (below), and `count`: departures in the overview, 1 to 4 |
+| Weather | `weather` | The place (below), `rain`: say when it rains next, `days`: 0 to 3 days in the overview |
 | Toggl | `toggl` | `today` (today's hours), `goal` (hours a day, shown as a bar) |
 | PC | `pc` | `processor`, `memory`, `graphics`, `temperature`: what the overview shows |
 | AI usage | `ai` | `provider` (claude, copilot), `claudeLimit` |
@@ -305,6 +307,20 @@ A route has these settings, on the card and on the `info.departure` key:
 The first source is [Transitous](https://transitous.org), a free service run by volunteers, with
 [timetables of many countries](https://transitous.org/sources/). Whether delays are known depends on the operator; without them the card says
 *timetable*. Dockhand asks only while a key or a card shows the route: every 2 minutes before a departure, otherwise every 10 to 30.
+
+![Weather: six keys, and the card in Glance](docs/images/weather.png)
+
+The weather card and the `info.weather` key share these settings:
+
+- `place`: type a town in the editor and pick it. For two places, add a card or key for each.
+- `units`: `celsius` (with km/h) or `fahrenheit` (with mph).
+- `rainFrom`: how likely rain has to be, in percent, before it is mentioned (60).
+- `source`: where the forecast comes from.
+
+The first source is [meteoblue](https://www.meteoblue.com). It needs a key, which is [free for a year](https://docs.meteoblue.com/en/weather-apis/free-weather-api/overview);
+the editor asks for it at *Place* and keeps it in Windows Credential Manager. Every forecast uses up some of the key's credits, so
+Dockhand asks at 6:00, 12:00 and 18:00, once for each place, and remembers the answer over a restart. What the *rain* key says can
+therefore be a few hours old.
 
 ## Themes
 
@@ -690,6 +706,9 @@ Decisions that shape the code, and why. New ones get added here.
 | **Ready-made menus store only differences** (`items` on a menu) | Order, own names and hidden entries are kept by id, and what isn't listed is added at the end. So a later version's new entries appear in menus you have changed. | Turning a ready-made menu into a copy of its entries, which would never get new ones. |
 | **Departures come through one small interface** (`IDepartureSource`) | Keys, cards and the editor don't know the service behind it. Another one (a city's own API, a home server) is a class with two methods, find stops and list departures, and one `AddDepartureSource` line; it then shows up under *Data source*. | Calling one service's API from the key. |
 | **Transitous as the first source** (`TransitousSource`) | Free, needs no key, and has live times where operators publish them. What leaves at one stop and arrives at the other with the same trip id is a direct ride, so a refresh is two small requests and slower rides aren't dropped as they are by its trip planner. Stop ids change with new timetables, so a stop is found again by its name and place. | Reading timetable websites (their terms forbid it); an API key per user. |
+| **Forecasts come through one small interface** (`IWeatherSource`) | As for departures: find places, get a forecast, and say at which hours a new one is worth asking for. All keys and cards of a place share one answer, which is kept in `weather.json`, so restarts don't use up the key. | A request per key; asking every hour, which the free key doesn't last for. |
+| **Sunrise and sunset are calculated** (`Sun`) | They follow from the place and the date. The free forecast doesn't include them, and a short formula is right to a few minutes. | Another service or package for two times a day. |
+| **A search can ask for a key** (`ISettingAccount`) | The field that needs the service asks for its key and tries it before it is saved. Toggl's project list uses the same box. | A separate page for accounts. |
 | **Glance cards are data, not drawings** (`GlanceCard`) | A card returns rows (text, note, value, bar) and the menu draws them, so every card fits every theme. A new one is a class and one `AddGlanceCard` line; its form comes from its settings class. | A drawing routine per card. |
 | **Captures are never cached** | The key with the latest capture shows what was on your screen, so its picture stays in memory only. | The frame cache on disk. |
 | **Toggl synced every 5 minutes, ticking locally** | The free plan allows about 30 requests an hour. One request (today's entries) gives the running timer, its start and today's total; the seconds are counted on the PC. Timers started in the Toggl app or website show up within `syncMinutes` (default 5, a setting on the timer key); presses update at once. | Polling every few seconds like the desktop app. |
