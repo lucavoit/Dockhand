@@ -137,7 +137,7 @@ internal static class LoadTest
             bench.Press(0);
             await Task.Delay(3000);
         }
-        foreach (var scenario in (Scenario[])[scenarios[0], scenarios[1], scenarios[1], scenarios[2], scenarios[1], .. scenarios.Skip(2)])
+        foreach (var scenario in scenarios)
         {
             Console.Error.WriteLine($"{scenario.Name} …");
             await using var bench = await Bench.StartAsync(root, scenario.Profile);
@@ -145,15 +145,7 @@ internal static class LoadTest
             var act = scenario.Act?.Invoke(bench, stop.Token) ?? Task.CompletedTask;
             await Task.Delay(time / 5); // what only happens at the start isn't counted
             var before = Reading.Take(bench);
-            var line = new StringBuilder($"- probe {scenario.Name}: ");
-            for (var second = 0; second < (int)time.TotalSeconds; second++)
-            {
-                var (a, pdh, all) = (Reading.Take(bench), Dockhand.Actions.Desktop.SystemStats.ProbePdh, Dockhand.Actions.Desktop.SystemStats.ProbeAll);
-                await Task.Delay(1000);
-                var b = Reading.Take(bench);
-                line.Append(CultureInfo.InvariantCulture, $"[cpu {(b.Cpu - a.Cpu).TotalMilliseconds:0} jit {(b.Compiling - a.Compiling).TotalMilliseconds:0} pdh {Dockhand.Actions.Desktop.SystemStats.ProbePdh - pdh:0} stats {Dockhand.Actions.Desktop.SystemStats.ProbeAll - all:0}] ");
-            }
-            running.Add(line.ToString());
+            await Task.Delay(time);
             var after = Reading.Take(bench);
             await stop.CancelAsync();
             try { await act; } catch (OperationCanceledException) { }

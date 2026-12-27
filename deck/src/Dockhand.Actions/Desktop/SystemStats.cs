@@ -33,8 +33,6 @@ public static class SystemStats
     public sealed record Snapshot(double? Cpu, double? Ram, double? RamUsedGb, double? Gpu, double? TemperatureC,
         double? DownBytesPerSecond, double? UpBytesPerSecond);
 
-    public static double ProbePdh, ProbeAll;
-
     public static Snapshot Read()
     {
         lock (Gate)
@@ -43,13 +41,9 @@ public static class SystemStats
             if (now - _sampledAt < MinAge.TotalMilliseconds)
                 return _last;
             _sampledAt = now;
-            var all = System.Diagnostics.Stopwatch.StartNew();
             var (ram, ramGb) = Memory();
             var (down, up) = Network(now);
-            var pdh = System.Diagnostics.Stopwatch.StartNew();
             var (gpu, temp) = Counters();
-            ProbePdh += pdh.Elapsed.TotalMilliseconds;
-            ProbeAll += all.Elapsed.TotalMilliseconds;
             return _last = new Snapshot(Cpu(), ram, ramGb, gpu, temp, down, up);
         }
     }
