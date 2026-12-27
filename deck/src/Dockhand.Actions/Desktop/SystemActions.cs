@@ -302,14 +302,17 @@ public sealed class MediaKeyAction(Media.NowPlayingService media) : LabelledActi
 
     public override Task OnKeyDownAsync()
     {
+        if (Settings.Key is "mute" or "volumeUp" or "volumeDown")
+        {
+            if (!(Settings.Key == "mute" ? SystemAudio.ToggleMute() : SystemAudio.Change(Settings.Key == "volumeUp" ? 1 : -1)))
+                ShowAlert();
+            return Task.CompletedTask;
+        }
         WindowsInput.Tap(Settings.Key switch
         {
             "next" => WindowsInput.MediaNext,
             "previous" => WindowsInput.MediaPrevious,
             "stop" => WindowsInput.MediaStop,
-            "mute" => WindowsInput.VolumeMute,
-            "volumeUp" => WindowsInput.VolumeUp,
-            "volumeDown" => WindowsInput.VolumeDown,
             _ => WindowsInput.MediaPlayPause,
         });
         return Task.CompletedTask;
@@ -330,13 +333,15 @@ public sealed class VolumeKnobAction : DeckAction<VolumeKnobSettings>
 {
     public override Task OnTurnAsync(int ticks)
     {
-        WindowsInput.Tap(ticks > 0 ? WindowsInput.VolumeUp : WindowsInput.VolumeDown, Math.Abs(ticks) * Math.Max(1, Settings.Step));
+        if (!SystemAudio.Change(ticks * Math.Max(1, Settings.Step)))
+            ShowAlert();
         return Task.CompletedTask;
     }
 
     public override Task OnKeyDownAsync()
     {
-        WindowsInput.Tap(WindowsInput.VolumeMute);
+        if (!SystemAudio.ToggleMute())
+            ShowAlert();
         return Task.CompletedTask;
     }
 }
@@ -419,18 +424,18 @@ public sealed class AudioMuteAction : DeckAction<AudioMuteSettings>
         }
     }
 
-    public override ActionNow? StateNow => WindowsAudio.IsMuted(Device) is not { } muted ? null
+    public override ActionNow? StateNow => SystemAudio.IsMuted(Device) is not { } muted ? null
         : new ActionNow(muted ? Theme.Error : Theme.Ok, (Device == AudioDevice.Microphone, muted) switch { (true, true) => "mic-off", (true, false) => "mic", (false, true) => "volume-x", _ => "volume-2" });
 
     private AudioDevice Device => string.Equals(Settings.Device, "microphone", StringComparison.OrdinalIgnoreCase) ? AudioDevice.Microphone : AudioDevice.Speakers;
 
     public override Task OnAppearAsync()
     {
-        _muted = WindowsAudio.IsMuted(Device);
+        _muted = SystemAudio.IsMuted(Device);
         // Core Audio has change callbacks, but a cheap poll also follows default-device switches.
         _watch = new Timer(_ =>
         {
-            var now = WindowsAudio.IsMuted(Device);
+            var now = SystemAudio.IsMuted(Device);
             if (now != _muted)
             {
                 _muted = now;
@@ -449,8 +454,8 @@ public sealed class AudioMuteAction : DeckAction<AudioMuteSettings>
 
     public override Task OnKeyDownAsync()
     {
-        var current = WindowsAudio.IsMuted(Device);
-        if (current is { } muted && WindowsAudio.SetMuted(Device, !muted) is { } now)
+        var current = SystemAudio.IsMuted(Device);
+        if (current is { } muted && SystemAudio.SetMuted(Device, !muted) is { } now)
             _muted = now;
         else
             ShowAlert();

@@ -7,12 +7,14 @@ public enum AudioDevice { Speakers, Microphone }
 
 /// <summary>
 /// Mute state of the default playback or recording device through Windows Core Audio
-/// (IAudioEndpointVolume). Null off Windows or when there is no such device.
+/// (IAudioEndpointVolume), on Linux through <see cref="LinuxAudio"/>. Null when there is no such device.
 /// </summary>
-public static class WindowsAudio
+public static class SystemAudio
 {
     public static bool? IsMuted(AudioDevice device)
     {
+        if (OperatingSystem.IsLinux())
+            return LinuxAudio.Default.IsMuted(device);
         if (!OperatingSystem.IsWindows())
             return null;
         try
@@ -32,6 +34,8 @@ public static class WindowsAudio
     /// <summary>Sets mute and returns the new state, or null if it could not.</summary>
     public static bool? SetMuted(AudioDevice device, bool muted)
     {
+        if (OperatingSystem.IsLinux())
+            return LinuxAudio.Default.SetMuted(device, muted);
         if (!OperatingSystem.IsWindows())
             return null;
         try
@@ -48,6 +52,27 @@ public static class WindowsAudio
         {
             return null;
         }
+    }
+
+    /// <summary>One press of the keyboard's volume key is 2 %.</summary>
+    private const float KeyStep = 0.02f;
+
+    /// <summary>Presses the keyboard's volume keys, which makes Windows show its volume bar; on Linux the same through the sound server. False if there are no speakers.</summary>
+    public static bool Change(int presses)
+    {
+        if (OperatingSystem.IsLinux())
+            return LinuxAudio.Default.Change(presses * KeyStep);
+        WindowsInput.Tap(presses > 0 ? WindowsInput.VolumeUp : WindowsInput.VolumeDown, Math.Abs(presses));
+        return true;
+    }
+
+    /// <summary>Like the keyboard's mute key.</summary>
+    public static bool ToggleMute()
+    {
+        if (OperatingSystem.IsLinux())
+            return LinuxAudio.Default.IsMuted(AudioDevice.Speakers) is { } muted && LinuxAudio.Default.SetMuted(AudioDevice.Speakers, !muted) is not null;
+        WindowsInput.Tap(WindowsInput.VolumeMute);
+        return true;
     }
 
     [SupportedOSPlatform("windows")]
