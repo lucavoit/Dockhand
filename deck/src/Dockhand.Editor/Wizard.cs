@@ -62,7 +62,7 @@ internal sealed class Wizard : Panel
         (_session, _firstRun, _start) = (session, firstRun, start);
         _layout = firstRun ? StarterLayout.All[0].Id : null;
         Name = "Wizard";
-        Background = Brush.Parse("#D005070B");
+        Background = Ui.Backdrop;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
 
         _back.Name = "WizardBack";
@@ -79,9 +79,9 @@ internal sealed class Wizard : Panel
         skip.Click += (_, _) => Closed?.Invoke();
         _skip = skip;
 
-        Control logo = typeof(Wizard).Assembly.GetManifestResourceStream("dockhand-logo.png") is { } png
-            ? new Image { Source = new Bitmap(png), Height = 24, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 16) }
-            : Heading("Dockhand");
+        Control logo = Ui.Logo(24) is { } picture ? picture : Heading("Dockhand");
+        logo.HorizontalAlignment = HorizontalAlignment.Left;
+        logo.Margin = new Thickness(0, 0, 0, 16);
         DockPanel.SetDock(logo, Dock.Top);
         DockPanel.SetDock(skip, Dock.Bottom);
         var side = new Border
@@ -101,7 +101,7 @@ internal sealed class Wizard : Panel
         Grid.SetColumn(main, 1);
         Children.Add(new Border
         {
-            Width = 880, Height = 550, Background = Ui.Card, BorderBrush = Brush.Parse("#2A3346"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(21),
+            Width = 880, Height = 550, Background = Ui.Card, BorderBrush = Ui.FieldLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(21),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, BoxShadow = BoxShadows.Parse("0 30 80 0 #B0000000"),
             Child = columns,
         });
@@ -251,10 +251,10 @@ internal sealed class Wizard : Panel
                 new Border
                 {
                     Width = 22, Height = 22, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(done ? 0 : 2),
-                    BorderBrush = current ? Ui.Amber : Ui.Line, Background = done ? Ui.Ok : Brushes.Transparent,
+                    BorderBrush = current ? Ui.AmberLine : Ui.Line, Background = done ? Ui.Ok : Brushes.Transparent,
                     Child = new TextBlock
                     {
-                        Text = done ? "✓" : $"{index + 1}", FontSize = 11, FontWeight = FontWeight.Bold, Foreground = done ? Ui.Bg : current ? Ui.Amber : Ui.Dim,
+                        Text = done ? "✓" : $"{index + 1}", FontSize = 11, FontWeight = FontWeight.Bold, Foreground = done ? Ui.Bg : current ? Ui.AmberInk : Ui.Dim,
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     },
                 },
@@ -277,7 +277,7 @@ internal sealed class Wizard : Panel
         var right = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
         if (_session.Device is { } device)
         {
-            right.Children.Add(Pill("Found and working", Ui.Ok, "#2234D399"));
+            right.Children.Add(Pill("Found and working", Ui.Ok, Ui.OkSoft));
             var name = device.Split(" (");
             right.Children.Add(new TextBlock { Text = name[0], FontSize = 17, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
             if (name.Length > 1)
@@ -287,7 +287,7 @@ internal sealed class Wizard : Panel
             right.Children.Add(_message);
             return Page("Your dock", "Dockhand found it, and it answers.", Two(Deck(), right));
         }
-        right.Children.Add(Pill(_session.Live ? "No dock connected" : "Dockhand isn't running", Ui.Amber, "#22F59E0B"));
+        right.Children.Add(Pill(_session.Live ? "No dock connected" : "Dockhand isn't running", Ui.AmberInk, Ui.AmberSoft));
         if (_session.Live)
         {
             right.Children.Add(Note("Plug it in with its USB cable. If it is plugged in, quit the Stream Dock software: only one program can use the dock at a time."));
@@ -295,7 +295,7 @@ internal sealed class Wizard : Panel
             {
                 await _session.FindDeckAsync();
                 if (!HasDock)
-                    Say("Still no dock. You can carry on without it.", Ui.Amber);
+                    Say("Still no dock. You can carry on without it.", Ui.AmberInk);
             }));
         }
         else
@@ -470,9 +470,9 @@ internal sealed class Wizard : Panel
             var heard = i == 0 && _padChord is not null;
             keys.Children.Add(new Border
             {
-                Width = 48, Height = 48, Margin = new Thickness(4), CornerRadius = new CornerRadius(9), Background = Brush.Parse("#10141E"),
-                BorderBrush = heard ? Ui.Ok : Brush.Parse("#232B3B"), BorderThickness = new Thickness(heard ? 2 : 1),
-                Child = heard ? new TextBlock { Text = "1", FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
+                Width = 48, Height = 48, Margin = new Thickness(4), CornerRadius = new CornerRadius(9), Background = Ui.DeckCap,
+                BorderBrush = heard ? Ui.DeckOk : Ui.DeckCapLine, BorderThickness = new Thickness(heard ? 2 : 1),
+                Child = heard ? new TextBlock { Text = "1", Foreground = Ui.DeckText, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
             });
         }
         return Page(title, text, Two(left, new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = Body(keys) }));
@@ -561,7 +561,7 @@ internal sealed class Wizard : Panel
     private void SayPad(string text)
     {
         if (_padMessage is { } message)
-            (message.Text, message.Foreground) = (text, Ui.Amber);
+            (message.Text, message.Foreground) = (text, Ui.AmberInk);
     }
 
     private static StackPanel List(params string[] lines)
@@ -592,9 +592,9 @@ internal sealed class Wizard : Panel
         return grid;
     }
 
-    private static Control Pill(string text, IBrush color, string background) => new Border
+    private static Control Pill(string text, IBrush color, IBrush background) => new Border
     {
-        Background = Brush.Parse(background), CornerRadius = new CornerRadius(99), Padding = new Thickness(12, 6), HorizontalAlignment = HorizontalAlignment.Left,
+        Background = background, CornerRadius = new CornerRadius(99), Padding = new Thickness(12, 6), HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock { Text = "●  " + text, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = color },
     };
 
@@ -629,7 +629,7 @@ internal sealed class Wizard : Panel
         card.Padding = new Thickness(13);
         card.CornerRadius = new CornerRadius(14);
         card.BorderThickness = new Thickness(2);
-        card.BorderBrush = selected ? Ui.Amber : Ui.Line;
+        card.BorderBrush = selected ? Ui.AmberLine : Ui.Line;
         card.Background = selected ? Ui.AmberSoft : Ui.Raised;
         card.HorizontalAlignment = HorizontalAlignment.Stretch;
         card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -710,7 +710,7 @@ internal sealed class Wizard : Panel
     private void Glow(bool over)
     {
         if (_target is Border target)
-            target.BorderBrush = over ? Ui.Ok : Ui.Amber;
+            target.BorderBrush = over ? Ui.DeckOk : Ui.Amber;
     }
 
     /// <summary>What a key of the page in view shows; null for an empty one.</summary>
@@ -726,11 +726,11 @@ internal sealed class Wizard : Panel
         {
             Control face = image(i) is { } png
                 ? new Image { Source = new Bitmap(new MemoryStream(png)), Stretch = Stretch.UniformToFill }
-                : new TextBlock { Text = "+", FontSize = 20, Foreground = Brush.Parse("#4B5A72"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                : new TextBlock { Text = "+", FontSize = 20, Foreground = Ui.DeckNotch, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var key = new Border
             {
                 Width = 66, Height = 66, Margin = new Thickness(3), Padding = new Thickness(2), CornerRadius = new CornerRadius(12), Background = Ui.Bezel, BorderThickness = new Thickness(2.5),
-                BorderBrush = i == target ? _placed is null ? Ui.Amber : Ui.Ok : Brushes.Transparent,
+                BorderBrush = i == target ? _placed is null ? Ui.Amber : Ui.DeckOk : Brushes.Transparent,
                 BoxShadow = i == target && _placed is null ? BoxShadows.Parse("0 0 14 2 #90F59E0B") : default,
                 Child = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = face },
             };
@@ -753,20 +753,20 @@ internal sealed class Wizard : Panel
 
         static Control Knob(double size) => new Border
         {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Brush.Parse("#222938"), BorderBrush = Brush.Parse("#2A3345"), BorderThickness = new Thickness(1.5),
+            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Ui.DeckKnob, BorderBrush = Ui.DeckKnobLine, BorderThickness = new Thickness(1.5),
             HorizontalAlignment = HorizontalAlignment.Center,
-            Child = new Border { Width = 3, Height = size / 5, CornerRadius = new CornerRadius(1.5), Background = Brush.Parse("#5B6579"), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) },
+            Child = new Border { Width = 3, Height = size / 5, CornerRadius = new CornerRadius(1.5), Background = Ui.DeckNotch, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) },
         };
     }
 
     private static Border Body(Control content) => new()
     {
-        Background = Ui.DeckBody, BorderBrush = Brush.Parse("#262E40"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Padding = new Thickness(14), Child = content,
+        Background = Ui.DeckBody, BorderBrush = Ui.DeckLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Padding = new Thickness(14), Child = content,
     };
 
     private static Control KeyCap(string text) => new Border
     {
-        Background = Ui.Surface, BorderBrush = Brush.Parse("#2A3346"), BorderThickness = new Thickness(1, 1, 1, 3), CornerRadius = new CornerRadius(7), Padding = new Thickness(9, 3),
+        Background = Ui.Surface, BorderBrush = Ui.FieldLine, BorderThickness = new Thickness(1, 1, 1, 3), CornerRadius = new CornerRadius(7), Padding = new Thickness(9, 3),
         Child = new TextBlock { Text = text, FontSize = 13, FontWeight = FontWeight.SemiBold },
     };
 

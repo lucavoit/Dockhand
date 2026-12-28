@@ -82,7 +82,7 @@ internal sealed partial class Inspector
         var problem = new TextBlock { Name = "RecordProblem", FontSize = 12.5, Foreground = Ui.Error, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false };
         var box = new Border
         {
-            Name = "PadRecorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.Amber, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 18),
+            Name = "PadRecorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.AmberLine, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 18),
             Child = new StackPanel
             {
                 Spacing = 6,

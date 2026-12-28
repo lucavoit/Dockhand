@@ -183,7 +183,7 @@ internal sealed partial class Inspector
         foreach (var way in ways)
             options.Children.Add(way);
         var link = Ui.Link(text, name);
-        var plus = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { IconView("plus", 15, Ui.Amber)!, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } } };
+        var plus = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { IconView("plus", 15, Ui.AmberInk)!, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } } };
         link.Content = plus;
         Avalonia.Automation.AutomationProperties.SetName(link, text);
         link.Click += (_, _) => options.IsVisible = !options.IsVisible;
@@ -460,7 +460,7 @@ internal sealed partial class Inspector
         var filling = _session.FillingFan == fan;
         var add = Ui.Button("", "ghost", filling ? "Click again to add to the menu itself" : "Click, then pick tiles below. Or drag them here.");
         add.Name = $"FillFan_{fan}";
-        add.Content = new TextBlock { Text = filling ? "Tiles you click go into this fan" : "+ Add to this fan", FontSize = 12, Foreground = filling ? Ui.Amber : Ui.Dim };
+        add.Content = new TextBlock { Text = filling ? "Tiles you click go into this fan" : "+ Add to this fan", FontSize = 12, Foreground = filling ? Ui.AmberInk : Ui.Dim };
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         add.HorizontalContentAlignment = HorizontalAlignment.Left;
         add.Padding = new Thickness(8, 5);
@@ -549,7 +549,7 @@ internal sealed partial class Inspector
         if (off is not null)
             kind = $"Left out, {_session.IntegrationName(off)} is off";
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = entry.Hidden || off is not null ? 0.45 : 1 };
-        row.Children.Add(new Image { Source = new Bitmap(new MemoryStream(_session.Catalog.EntryIcon(face))), Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(Ui.EntryPicture(_session.Catalog.EntryIcon(face)));
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = face.Label, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = room });
         if (!string.Equals(kind, face.Label, StringComparison.OrdinalIgnoreCase))
@@ -863,11 +863,7 @@ internal sealed partial class Inspector
                 ? new PickRow(p with { Name = entry.Name }, () => Image(entry), false)
                 : new PickRow(p, () => null, true, "Not available now"))];
         }
-        Avalonia.Controls.Control Image(MenuEntry entry) => new Image
-        {
-            Source = new Bitmap(new MemoryStream(_session.Catalog.EntryIcon(new ActionFace(entry.Name, entry.Color, entry.Icon.Length == 0 ? null : ActionFaces.IconOf(entry.Icon, entry.Color))))),
-            Width = 20, Height = 20,
-        };
+        Avalonia.Controls.Control Image(MenuEntry entry) => Ui.EntryPicture(_session.Catalog.EntryIcon(new ActionFace(entry.Name, entry.Color, entry.Icon.Length == 0 ? null : ActionFaces.IconOf(entry.Icon, entry.Color))));
         void Save(List<MenuPick> picks, string? field)
         {
             var original = picks.Count == all.Count && picks.Zip(all).All(p => p.First.Id == p.Second.Id && p.First is { Hidden: false, Label: null });

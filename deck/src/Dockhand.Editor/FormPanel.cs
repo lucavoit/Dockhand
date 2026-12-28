@@ -207,7 +207,7 @@ internal abstract partial class FormPanel : UserControl
         TextBlock? missing = null;
         if (field.Missing is not null)
         {
-            missing = new TextBlock { Text = field.Missing, Foreground = Ui.Amber, FontSize = 12, TextWrapping = TextWrapping.Wrap, Name = "Missing_" + field.Key };
+            missing = new TextBlock { Text = field.Missing, Foreground = Ui.AmberInk, FontSize = 12, TextWrapping = TextWrapping.Wrap, Name = "Missing_" + field.Key };
             stack.Children.Add(missing);
         }
         void Look()
@@ -487,7 +487,7 @@ internal abstract partial class FormPanel : UserControl
             var path = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(entry.PathData), Width = 24, Height = 24 };
             if (entry.IsBrand && IconLibrary.KeyColor(entry.Name) is { } brand)
             {
-                path.Fill = color ?? new SolidColorBrush(Color.FromArgb(brand.Alpha, brand.Red, brand.Green, brand.Blue));
+                path.Fill = color ?? Ui.Tint(Color.FromArgb(brand.Alpha, brand.Red, brand.Green, brand.Blue));
             }
             else
             {

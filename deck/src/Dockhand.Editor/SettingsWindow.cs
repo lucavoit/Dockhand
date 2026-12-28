@@ -92,7 +92,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             var profile = _session.Document.Profile;
             switch (tab)
             {
-                case SettingsTab.General: BuildGeneral(); break;
+                case SettingsTab.General: BuildGeneral(profile); break;
                 case SettingsTab.Popup: BuildPopup(profile); break;
                 case SettingsTab.Inputs: BuildInputs(profile); break;
                 case SettingsTab.Remote: BuildRemote(profile); break;
@@ -107,12 +107,13 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
         }
     }
 
-    private void BuildGeneral()
+    private void BuildGeneral(Profile profile)
     {
-        var card = Section("General");
+        SectionCard<AppSettings>("Look", null, profile.App, (p, v) => p.App = v, v => v.IsDefault);
         if (!AutostartSwitch.Supported)
             return;
-        var note = new TextBlock { Foreground = Ui.Warn, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
+        var card = Section("Start");
+        var note = new TextBlock { Foreground = Ui.AmberInk, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
         var toggle = new ToggleSwitch { IsChecked = AutostartSwitch.IsOn() };
         toggle.IsCheckedChanged += (_, _) =>
         {
@@ -189,7 +190,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             var chord = new TextBlock
             {
                 Text = _listening == row ? "Press the key on the pad\u2026" : string.IsNullOrWhiteSpace(input.Chord) ? "No shortcut yet" : input.Chord,
-                Foreground = string.IsNullOrWhiteSpace(input.Chord) || _listening == row ? Ui.Amber : Ui.Text, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = string.IsNullOrWhiteSpace(input.Chord) || _listening == row ? Ui.AmberInk : Ui.Text, VerticalAlignment = VerticalAlignment.Center,
                 Name = "Chord_" + row,
             };
             var acts = new ComboBox { ItemsSource = targets.Select(t => t.Text).ToList(), HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 190, Margin = new Thickness(8, 0), Name = "Acts_" + row };
@@ -318,7 +319,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
         backupCard.Children.Add(transfer);
     }
 
-    private StackPanel SectionCard<T>(string title, string note, T? current, Action<Profile, T?> assign, Func<T, bool> isDefault, Action? edited = null) where T : class, new()
+    private StackPanel SectionCard<T>(string title, string? note, T? current, Action<Profile, T?> assign, Func<T, bool> isDefault, Action? edited = null) where T : class, new()
     {
         var card = Section(title, note);
         var fields = SettingsSchema.ForSettings(typeof(T));

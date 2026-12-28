@@ -77,6 +77,10 @@ public sealed class Profile
                 yield return input;
     }
 
+    /// <summary>How Dockhand itself looks, not the deck.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AppSettings? App { get; set; }
+
     /// <summary>Automatic backups into a folder.</summary>
     public BackupSettings? Backup { get; set; }
 

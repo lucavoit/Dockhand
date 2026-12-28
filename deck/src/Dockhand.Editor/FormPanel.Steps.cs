@@ -34,12 +34,12 @@ internal abstract partial class FormPanel
             var set = Color.TryParse(current, out var color);
             any.Content = new Border
             {
-                Width = 30, Height = 30, CornerRadius = new CornerRadius(8), BorderBrush = Brush.Parse("#334059"), BorderThickness = new Thickness(1),
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(8), BorderBrush = Ui.FieldLineHover, BorderThickness = new Thickness(1),
                 Background = set ? new SolidColorBrush(color) : Ui.Raised, Child = set ? null : IconView("palette", 15, Ui.Dim),
             };
             Avalonia.Automation.AutomationProperties.SetName(any, set ? $"{field.Label}: {current}" : $"{field.Label}: the usual one");
             foreach (var (hex, dot) in presets)
-                dot.BorderBrush = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase) ? Brushes.White : Brush.Parse("#33FFFFFF");
+                dot.BorderBrush = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase) ? Ui.Text : Ui.Line;
             clear.IsVisible = set;
         }
         void Pick(string color)
@@ -84,7 +84,7 @@ internal abstract partial class FormPanel
         Avalonia.Automation.AutomationProperties.SetName(box, field.Label);
         var choose = Ui.Button("Choose\u2026", "ghost", "One of the programs that are open now");
         choose.Name = "Choose_" + field.Key;
-        choose.Foreground = Ui.Amber;
+        choose.Foreground = Ui.AmberInk;
         var list = new MenuFlyout { Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedRight };
         list.Opening += (_, _) =>
         {
@@ -138,7 +138,7 @@ internal abstract partial class FormPanel
             else if (saved)
                 Say("\u2713 Saved on this PC by Windows, not in your Dockhand profile.", Ui.Ok);
             else
-                Say(Name().Length == 0 ? "Give it a name and save the password. Windows keeps it on this PC, never in your Dockhand profile." : "Not saved on this PC yet. Until then, a press does nothing.", Ui.Amber);
+                Say(Name().Length == 0 ? "Give it a name and save the password. Windows keeps it on this PC, never in your Dockhand profile." : "Not saved on this PC yet. Until then, a press does nothing.", Ui.AmberInk);
         }
         void Save()
         {
@@ -146,7 +146,7 @@ internal abstract partial class FormPanel
                 return;
             if (Name().Length == 0 || string.IsNullOrEmpty(password.Text))
             {
-                Say(Name().Length == 0 ? "Give it a name first." : "Type the password first.", Ui.Amber);
+                Say(Name().Length == 0 ? "Give it a name first." : "Type the password first.", Ui.AmberInk);
                 (Name().Length == 0 ? name : password).Focus();
                 return;
             }
@@ -343,7 +343,7 @@ internal abstract partial class FormPanel
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         if (number is { } n)
             row.Children.Add(new TextBlock { Text = $"{n}", Foreground = Ui.Faint, FontSize = 12, MinWidth = 12, VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(new Image { Source = new Bitmap(new MemoryStream(_session.Catalog.EntryIcon(face))), Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(Ui.EntryPicture(_session.Catalog.EntryIcon(face)));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = face.Label, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 170 } } };
         if (!string.Equals(kind, face.Label, StringComparison.OrdinalIgnoreCase))
             text.Children.Add(new TextBlock { Text = kind, Foreground = Ui.Faint, FontSize = 11.5 });

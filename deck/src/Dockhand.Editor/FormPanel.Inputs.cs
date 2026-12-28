@@ -106,7 +106,7 @@ internal abstract partial class FormPanel
             var body = new StackPanel { Spacing = 2, Children = { title, new TextBlock { Text = "Esc cancels", Foreground = Ui.Dim, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center }, type } };
             var box = new Border
             {
-                Name = "Recorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.Amber, BorderThickness = new Thickness(1.5),
+                Name = "Recorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.AmberLine, BorderThickness = new Thickness(1.5),
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Child = body,
             };
             // Tunnelled: while recording, every key belongs to the shortcut, also Ctrl+Z, Tab and Enter.
@@ -210,7 +210,7 @@ internal abstract partial class FormPanel
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
                 row.Children.Add(new Border
                 {
-                    Background = Brush.Parse("#0E121B"), BorderBrush = Brush.Parse("#263044"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+                    Background = Ui.Field, BorderBrush = Ui.FieldLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(8, 6), Child = KeyCaps(chords[i]), Name = "Shortcut_" + i,
                 });
                 var again = Record("Record", i);
@@ -262,7 +262,7 @@ internal abstract partial class FormPanel
         foreach (var key in chord.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             caps.Children.Add(new Border
             {
-                Background = Brush.Parse("#2A3346"), CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 3), Margin = new Thickness(0, 0, 5, 0),
+                Background = Ui.KeyCap, CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 3), Margin = new Thickness(0, 0, 5, 0),
                 Child = new TextBlock { Text = key, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Ui.Text },
             });
         return caps;
@@ -276,7 +276,7 @@ internal abstract partial class FormPanel
         box.TextChanged += (_, _) => apply(box.Text);
         var choose = Ui.Button(folder ? "Choose folder\u2026" : "Choose\u2026", "ghost");
         choose.Name = "Choose_" + field.Key;
-        choose.Foreground = Ui.Amber;
+        choose.Foreground = Ui.AmberInk;
         choose.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)

@@ -29,15 +29,10 @@ internal sealed partial class SettingsPanel
     private static Border IconBadge(Integration integration)
     {
         var color = new Color(255, integration.Color.Red, integration.Color.Green, integration.Color.Blue);
-        var icon = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(Dockhand.Core.Rendering.KeyRenderer.RenderPreviewPng(c =>
-        {
-            c.Canvas.Clear(SkiaSharp.SKColors.Transparent);
-            c.Icon(integration.Icon, 72, 72, 130, integration.Color);
-        })));
         return new Border
         {
             Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(color, 0.14),
-            Child = new Image { Source = icon, Width = 19, Height = 19 },
+            Child = IconView(integration.Icon, 19, Ui.Tint(color)),
         };
     }
 
@@ -57,7 +52,7 @@ internal sealed partial class SettingsPanel
             toggle.IsChecked = !off;
             _building = before;
             badge.Opacity = title.Opacity = off ? 0.45 : 1;
-            status.Foreground = off ? Ui.Amber : Ui.Dim;
+            status.Foreground = off ? Ui.AmberInk : Ui.Dim;
             status.Text = off ? uses == 0 ? "Off" : $"Off. {Places(uses)} {(uses == 1 ? "does" : "do")} nothing until you turn it on."
                 : uses == 0 ? about : $"{about} Used in {Places(uses)}.";
         }
@@ -127,7 +122,7 @@ internal sealed partial class SettingsPanel
                 {
                     Text = files.Count == 0 ? "Dockhand is not running, so its allowed apps can't be shown. Start it and open this page again."
                         : "Dockhand is not running, so apps can't be removed now. Start it and open this page again.",
-                    Foreground = Ui.Amber, FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                    Foreground = Ui.AmberInk, FontSize = 12, TextWrapping = TextWrapping.Wrap,
                 });
                 return;
             }

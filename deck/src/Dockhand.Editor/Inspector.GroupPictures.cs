@@ -44,7 +44,7 @@ internal sealed partial class Inspector
             Tool("chevron-up", $"PictureUp_{i}", $"Move {kind.Name} up", at > 0, () => _session.MovePicture(group, at, at - 1), 1);
             Tool("chevron-down", $"PictureDown_{i}", $"Move {kind.Name} down", at < pictures.Count - 1, () => _session.MovePicture(group, at, at + 1), 2);
             Tool("x", $"PictureRemove_{i}", $"Remove {kind.Name}", true, () => _session.RemovePicture(group, at), 3);
-            rows.Children.Add(new Border { Child = row, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1.5), BorderBrush = at == open ? Ui.Amber : Ui.LineSoft, Background = Ui.Surface });
+            rows.Children.Add(new Border { Child = row, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1.5), BorderBrush = at == open ? Ui.AmberLine : Ui.LineSoft, Background = Ui.Surface });
 
             void Tool(string icon, string id, string tip, bool enabled, Action click, int column)
             {

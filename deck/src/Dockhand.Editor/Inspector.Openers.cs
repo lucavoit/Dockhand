@@ -29,7 +29,7 @@ internal sealed partial class Inspector
         var triggers = menu.OpenWith ?? [];
         var hasApps = menu.Apps is { Count: > 0 };
         if (openers.Count == 0 && triggers.Count == 0 && !hasApps)
-            card.Children.Add(new TextBlock { Text = "Nothing opens this menu yet.", Foreground = Ui.Amber, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            card.Children.Add(new TextBlock { Text = "Nothing opens this menu yet.", Foreground = Ui.AmberInk, FontSize = 12, TextWrapping = TextWrapping.Wrap });
 
         var list = new StackPanel { Spacing = 6, Name = "MenuOpeners" };
         for (var i = 0; i < triggers.Count; i++)
@@ -284,7 +284,7 @@ internal sealed partial class Inspector
         var title = new TextBlock { Name = "OpenerText", Text = "Press a shortcut, or click here with a mouse button", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
         var box = new Border
         {
-            Name = "OpenerRecorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.Amber, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 14),
+            Name = "OpenerRecorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.AmberLine, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 14),
             Child = new StackPanel { Spacing = 3, Children = { title, new TextBlock { Text = "Hold Ctrl, Alt or Shift with it if you like. Esc cancels.", Foreground = Ui.Dim, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap } } },
         };
         var done = false;
