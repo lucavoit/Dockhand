@@ -206,6 +206,7 @@ internal static class Ui
         r["MenuFlyoutPresenterBorderBrush"] = FieldLine;
         r["MenuFlyoutItemBackgroundPointerOver"] = KeyCap;
         r["MenuFlyoutItemBackgroundPressed"] = RaisedHover;
+        r["ContentControlThemeFontFamily"] = Font; // popups and lists are not inside a window
         r["ToolTipBackground"] = Raised;
         r["ToolTipBorderBrush"] = FieldLine;
 
