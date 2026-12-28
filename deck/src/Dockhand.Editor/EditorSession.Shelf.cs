@@ -2,6 +2,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Connect;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -38,10 +39,10 @@ public sealed partial class EditorSession
     /// <summary>Why an action can't go on that part of a control, or null if it can.</summary>
     public string? WhyNot(string actionId, Control target, KeyPart part = KeyPart.Both) => Catalog.Registry.Get(actionId) switch
     {
-        null => "Not available",
-        { Placement: ActionPlacement.Knob } when target.Type != ControlType.Knob => "Needs a knob",
-        { Placement: ActionPlacement.Screen } when !HasScreen(target) => "Needs a screen",
-        _ when part == KeyPart.Picture && !HasScreen(target) => "Needs a screen",
+        null => T("Not available", "Nicht verfügbar"),
+        { Placement: ActionPlacement.Knob } when target.Type != ControlType.Knob => T("Needs a knob", "Braucht einen Regler"),
+        { Placement: ActionPlacement.Screen } when !HasScreen(target) => T("Needs a screen", "Braucht einen Bildschirm"),
+        _ when part == KeyPart.Picture && !HasScreen(target) => T("Needs a screen", "Braucht einen Bildschirm"),
         _ => null,
     };
 

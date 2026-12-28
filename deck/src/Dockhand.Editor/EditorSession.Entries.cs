@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Rings;
 using Dockhand.Core.Runtime;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -140,13 +141,13 @@ public sealed partial class EditorSession
     public string? WhyNotOpener(string menu, RingInput input, int except = -1)
     {
         if (!input.IsAllowed)
-            return "The left button alone is needed for clicking. Hold Ctrl, Alt or Shift with it.";
+            return T("The left button alone is needed for clicking. Hold Ctrl, Alt or Shift with it.", "Die linke Taste allein brauchst du zum Klicken. Halte Strg, Alt oder Umschalt dazu.");
         if (input.Key is { } key)
         {
             if (key.Length == 1 || key is "Space" or "Enter" or "Tab" or "Backspace" or "Delete" or "Left" or "Right" or "Up" or "Down" or "Home" or "End" or "PageUp" or "PageDown")
             {
                 if ((input.Modifiers & ~RingModifiers.Shift) == 0)
-                    return "You need this key for typing. Hold Ctrl, Alt or Win with it.";
+                    return T("You need this key for typing. Hold Ctrl, Alt or Win with it.", "Diese Taste brauchst du zum Tippen. Halte Strg, Alt oder Win dazu.");
             }
             if (FormPanel.Problem(input.ToString()) is { } unknown)
                 return unknown;
@@ -157,12 +158,12 @@ public sealed partial class EditorSession
         {
             var own = string.Equals(other, menu, StringComparison.OrdinalIgnoreCase);
             if ((set.OpenWith ?? []).Where((_, i) => !own || i != except).Any(t => Same(t.Input)))
-                return own ? "This already opens this menu." : $"This already opens \u201C{other}\u201D.";
+                return own ? T("This already opens this menu.", "Das öffnet dieses Menü schon.") : T($"This already opens \u201C{other}\u201D.", $"Das öffnet schon „{other}“.");
         }
         if (Same((Document.Profile.Popup ?? new PopupSettings()).Hotkey))
-            return "This shortcut opens the on-screen deck.";
+            return T("This shortcut opens the on-screen deck.", "Dieses Tastenkürzel öffnet das Deck am Bildschirm.");
         if (Document.Profile.AllInputs().Any(i => Same(i.Chord)))
-            return "This shortcut belongs to a key of a pad.";
+            return T("This shortcut belongs to a key of a pad.", "Dieses Tastenkürzel gehört zu einer Taste eines Pads.");
         return null;
     }
 

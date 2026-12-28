@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Desktop;
 
@@ -37,7 +38,7 @@ public static class WindowsInput
             else if ((raw[0] is 'F' or 'f') && int.TryParse(raw[1..], out var f) && f is >= 1 and <= 24)
                 keys.Add((ushort)(0x70 + f - 1));
             else
-                throw new FormatException($"Unknown key '{raw}' in '{chord}'");
+                throw new FormatException(T($"Unknown key '{raw}' in '{chord}'", $"Unbekannte Taste „{raw}“ in „{chord}“"));
         }
         return keys;
     }
@@ -164,7 +165,7 @@ public static class WindowsInput
             return;
         var array = inputs.ToArray();
         if (SendInput((uint)array.Length, array, Marshal.SizeOf<Input>()) != array.Length)
-            throw new InvalidOperationException($"SendInput was blocked (error {Marshal.GetLastWin32Error()}). Is an elevated window focused?");
+            throw new InvalidOperationException(T($"SendInput was blocked (error {Marshal.GetLastWin32Error()}). Is an elevated window focused?", $"Windows hat die Eingabe blockiert (Fehler {Marshal.GetLastWin32Error()}). Ist ein Fenster mit Administratorrechten vorne?"));
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]

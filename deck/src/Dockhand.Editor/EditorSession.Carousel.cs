@@ -1,6 +1,7 @@
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -23,8 +24,8 @@ public sealed partial class EditorSession
 
     /// <summary>Why an action can't go into a control's carousel, or null if it can.</summary>
     public string? WhyNotInCarousel(Control control, string actionId) =>
-        actionId == KeyCarousel.ActionId ? "This is a carousel already"
-        : CarouselOf(control) is { Items.Count: >= KeyCarousel.MaxItems } ? $"It holds {KeyCarousel.MaxItems} at most"
+        actionId == KeyCarousel.ActionId ? T("This is a carousel already", "Das ist schon ein Karussell")
+        : CarouselOf(control) is { Items.Count: >= KeyCarousel.MaxItems } ? T($"It holds {KeyCarousel.MaxItems} at most", $"Es fasst höchstens {KeyCarousel.MaxItems}")
         : WhyNot(actionId, control);
 
     public bool AddToCarousel(Control control, int index, string actionId)

@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Dockhand.Core.Actions;
 using Control = Avalonia.Controls.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -32,8 +33,8 @@ internal abstract partial class FormPanel
     {
         if (fields.Count == 0)
             return;
-        var names = string.Join(", ", fields.Select((f, i) => i == 0 ? f.Label : f.Label.ToLowerInvariant()));
-        var (fold, inner) = Fold(id, "More options", null, names);
+        var names = string.Join(", ", fields.Select((f, i) => i == 0 || German ? f.Label : f.Label.ToLowerInvariant()));
+        var (fold, inner) = Fold(id, T("More options", "Weitere Optionen"), null, names);
         foreach (var field in fields)
             inner.Children.Add(editor(field));
         form.Children.Add(fold);
@@ -100,10 +101,10 @@ internal abstract partial class FormPanel
 
         Control Recorder(int index)
         {
-            var title = new TextBlock { Text = "Press the keys now", FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Name = "RecorderText" };
-            var type = Ui.Link("Type it instead", "TypeShortcut");
+            var title = new TextBlock { Text = T("Press the keys now", "Drück jetzt die Tasten"), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Name = "RecorderText" };
+            var type = Ui.Link(T("Type it instead", "Stattdessen eintippen"), "TypeShortcut");
             type.HorizontalAlignment = HorizontalAlignment.Center;
-            var body = new StackPanel { Spacing = 2, Children = { title, new TextBlock { Text = "Esc cancels", Foreground = Ui.Dim, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center }, type } };
+            var body = new StackPanel { Spacing = 2, Children = { title, new TextBlock { Text = T("Esc cancels", "Esc bricht ab"), Foreground = Ui.Dim, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center }, type } };
             var box = new Border
             {
                 Name = "Recorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.AmberLine, BorderThickness = new Thickness(1.5),
@@ -126,20 +127,20 @@ internal abstract partial class FormPanel
                 }
                 else if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.System)
                 {
-                    title.Text = "\u2026 and now the key";
+                    title.Text = T("\u2026 and now the key", "… und jetzt die Taste");
                 }
                 else
                 {
-                    title.Text = "This key can't be used in a shortcut";
+                    title.Text = T("This key can't be used in a shortcut", "Diese Taste geht nicht in einem Tastenkürzel");
                 }
             }, RoutingStrategies.Tunnel);
             type.Click += (_, _) =>
             {
-                var typed = new TextBox { Name = "TypedShortcut", PlaceholderText = "Ctrl+Shift+M or F13", Text = chords.ElementAtOrDefault(index) };
+                var typed = new TextBox { Name = "TypedShortcut", PlaceholderText = T("Ctrl+Shift+M or F13", "Strg+Umschalt+M oder F13"), Text = Keys(chords.ElementAtOrDefault(index) ?? "") };
                 var wrong = new TextBlock { Foreground = Ui.Error, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
                 void Done()
                 {
-                    var value = (typed.Text ?? "").Trim();
+                    var value = FromKeys((typed.Text ?? "").Trim());
                     if (recording != index || value.Length == 0)
                         return;
                     if (Problem(value) is { } problem)
@@ -159,7 +160,7 @@ internal abstract partial class FormPanel
                         Show();
                     }
                 };
-                var use = Ui.Button("Use", "primary");
+                var use = Ui.Button(T("Use", "Übernehmen"), "primary");
                 use.Name = "UseTyped";
                 use.Click += (_, _) => Done();
                 var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto") };
@@ -187,7 +188,7 @@ internal abstract partial class FormPanel
 
         Button Record(string label, int index)
         {
-            var record = Ui.Link(label, "Record_" + index, "Then press the keys");
+            var record = Ui.Link(label, "Record_" + index, T("Then press the keys", "Danach drückst du die Tasten"));
             record.Click += (_, _) =>
             {
                 recording = index;
@@ -213,15 +214,15 @@ internal abstract partial class FormPanel
                     Background = Ui.Field, BorderBrush = Ui.FieldLine, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(8, 6), Child = KeyCaps(chords[i]), Name = "Shortcut_" + i,
                 });
-                var again = Record("Record", i);
+                var again = Record(T("Record", "Aufnehmen"), i);
                 Grid.SetColumn(again, 1);
                 row.Children.Add(again);
-                var remove = Ui.Button("", "ghost", "Remove");
+                var remove = Ui.Button("", "ghost", T("Remove", "Entfernen"));
                 remove.Name = "RemoveShortcut_" + i;
                 remove.Content = IconView("x", 14);
                 remove.Padding = new Thickness(7);
                 remove.VerticalAlignment = VerticalAlignment.Center;
-                Avalonia.Automation.AutomationProperties.SetName(remove, "Remove " + chords[i]);
+                Avalonia.Automation.AutomationProperties.SetName(remove, T("Remove ", "Entfernen: ") + chords[i]);
                 remove.Click += (_, _) =>
                 {
                     chords.RemoveAt(index);
@@ -235,9 +236,9 @@ internal abstract partial class FormPanel
             if (recording == chords.Count)
                 rows.Children.Add(Recorder(chords.Count));
             else if (chords.Count == 0)
-                rows.Children.Add(Record("Record a shortcut", 0));
+                rows.Children.Add(Record(T("Record a shortcut", "Tastenkürzel aufnehmen"), 0));
             else if (several && recording < 0)
-                rows.Children.Add(Record("Add another, pressed after it", chords.Count));
+                rows.Children.Add(Record(T("Add another, pressed after it", "Noch eines, das danach gedrückt wird"), chords.Count));
         }
         Show();
         return rows;
@@ -248,18 +249,18 @@ internal abstract partial class FormPanel
     {
         try
         {
-            return Dockhand.Actions.Desktop.WindowsInput.ParseChord(chord).Count == 0 ? "Type a shortcut such as Ctrl+Shift+M." : null;
+            return Dockhand.Actions.Desktop.WindowsInput.ParseChord(chord).Count == 0 ? T("Type a shortcut such as Ctrl+Shift+M.", "Tipp ein Tastenkürzel ein, etwa Strg+Umschalt+M.") : null;
         }
         catch (FormatException)
         {
-            return "Dockhand doesn't know this key. Write it like Ctrl+Shift+M or F13.";
+            return T("Dockhand doesn't know this key. Write it like Ctrl+Shift+M or F13.", "Dockhand kennt diese Taste nicht. Schreib es wie Strg+Umschalt+M oder F13.");
         }
     }
 
     private protected static WrapPanel KeyCaps(string chord)
     {
         var caps = new WrapPanel();
-        foreach (var key in chord.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var key in Keys(chord).Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             caps.Children.Add(new Border
             {
                 Background = Ui.KeyCap, CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 3), Margin = new Thickness(0, 0, 5, 0),
@@ -272,9 +273,9 @@ internal abstract partial class FormPanel
     private Grid PathInput(SettingField field, string current, Action<string?> apply)
     {
         var folder = field.Format == SettingFormat.Folder;
-        var box = new TextBox { Text = current, Name = "Field_" + field.Key, PlaceholderText = field.Example ?? (folder ? "No folder" : null) };
+        var box = new TextBox { Text = current, Name = "Field_" + field.Key, PlaceholderText = field.Example ?? (folder ? T("No folder", "Kein Ordner") : null) };
         box.TextChanged += (_, _) => apply(box.Text);
-        var choose = Ui.Button(folder ? "Choose folder\u2026" : "Choose\u2026", "ghost");
+        var choose = Ui.Button(folder ? T("Choose folder\u2026", "Ordner wählen…") : T("Choose\u2026", "Wählen…"), "ghost");
         choose.Name = "Choose_" + field.Key;
         choose.Foreground = Ui.AmberInk;
         choose.Click += async (_, _) =>

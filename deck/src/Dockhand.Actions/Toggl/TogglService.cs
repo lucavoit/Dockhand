@@ -1,4 +1,5 @@
 using Dockhand.Core.Services;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Toggl;
 
@@ -49,9 +50,9 @@ public sealed class TogglService(TogglApi api) : DeckService
         if (!api.HasToken)
         {
             // Not a crash: stay up, show the reason on the keys, and work once the token is set.
-            Unhealthy("No Toggl token. Run: Dockhand secret set toggl");
+            Unhealthy(T("No Toggl token. Run: Dockhand secret set toggl", "Kein Toggl-Token. Führ aus: Dockhand secret set toggl"));
             LastError = StatusMessage;
-            Every(TimeSpan.FromMinutes(1), _ => { if (api.HasToken) Fail(new Exception("Token added")); return Task.CompletedTask; });
+            Every(TimeSpan.FromMinutes(1), _ => { if (api.HasToken) Fail(new Exception(T("Token added", "Token hinzugefügt"))); return Task.CompletedTask; });
             return;
         }
         try

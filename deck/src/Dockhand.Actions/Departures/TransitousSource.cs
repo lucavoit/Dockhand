@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Departures;
 
@@ -80,14 +81,14 @@ public sealed class TransitousSource(HttpClient http) : IDepartureSource
         {
             // Ids can change with a new timetable: look the stop up again by its name and place.
             var now = (await FindStopsAsync(stop.Name, ct)).Select(f => f.Stop).Where(s => Kilometers(s, stop) < 1).MinBy(s => Kilometers(s, stop))
-                ?? throw new DepartureException($"{stop.Name} isn't known any more. Pick it again.");
+                ?? throw new DepartureException(T($"{stop.Name} isn't known any more. Pick it again.", $"{stop.Name} ist nicht mehr bekannt. Wähl die Haltestelle neu."));
             try
             {
                 json = await GetAsync(Query(now), ct);
             }
             catch (UnknownStopException)
             {
-                throw new DepartureException($"{stop.Name} isn't known any more. Pick it again.");
+                throw new DepartureException(T($"{stop.Name} isn't known any more. Pick it again.", $"{stop.Name} ist nicht mehr bekannt. Wähl die Haltestelle neu."));
             }
             _moved[stop] = now;
         }
@@ -141,14 +142,14 @@ public sealed class TransitousSource(HttpClient http) : IDepartureSource
             if (response.StatusCode == HttpStatusCode.NotFound && path.Contains("stopId=", StringComparison.Ordinal))
                 throw new UnknownStopException();
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw new DepartureException("Transitous asks to wait");
+                throw new DepartureException(T("Transitous asks to wait", "Transitous bittet um Geduld"));
             if (!response.IsSuccessStatusCode)
-                throw new DepartureException($"Transitous error {(int)response.StatusCode}");
+                throw new DepartureException(T($"Transitous error {(int)response.StatusCode}", $"Transitous-Fehler {(int)response.StatusCode}"));
             return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
-            throw new DepartureException("Transitous can't be reached");
+            throw new DepartureException(T("Transitous can't be reached", "Transitous ist nicht erreichbar"));
         }
     }
 }

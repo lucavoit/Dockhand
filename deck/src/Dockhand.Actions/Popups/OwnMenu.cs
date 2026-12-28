@@ -3,6 +3,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Microsoft.Extensions.DependencyInjection;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Popups;
 
@@ -16,7 +17,7 @@ public class OwnMenu(ActionRegistry registry, IServiceProvider services, Profile
 
     protected Profile? Now => Profile ?? profiles?.Current;
 
-    protected override string EmptyText => "This menu has no entries yet";
+    protected override string EmptyText => T("This menu has no entries yet", "Dieses Menü hat noch keine Einträge");
 
     protected virtual IReadOnlyList<Slot> Offered => Entries;
 
@@ -74,7 +75,7 @@ public class OwnMenu(ActionRegistry registry, IServiceProvider services, Profile
 /// <summary>The keys of a page, so that the menu follows it.</summary>
 public sealed class PageKeysMenu(ActionRegistry registry, IServiceProvider services, ProfileStore? profiles = null) : OwnMenu(registry, services, profiles)
 {
-    protected override string EmptyText => string.IsNullOrEmpty(Source) ? "Pick a page in this menu's settings" : $"The page \u201C{Source}\u201D has no keys";
+    protected override string EmptyText => string.IsNullOrEmpty(Source) ? T("Pick a page in this menu's settings", "Wähl in den Einstellungen dieses Menüs eine Seite") : T($"The page \u201C{Source}\u201D has no keys", $"Die Seite „{Source}“ hat keine Tasten");
 
     protected override IReadOnlyList<Slot> Offered => Source is { Length: > 0 } page && Now?.Pages.GetValueOrDefault(page) is { } shown
         ? [.. shown.Keys.OfType<Slot>().Where(k => k.Action.Length > 0 || k.Menu is not null)

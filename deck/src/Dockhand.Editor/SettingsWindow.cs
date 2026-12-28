@@ -15,6 +15,7 @@ using DeckControl = Dockhand.Device.Control;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Remote;
 using Dockhand.Core.Runtime;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -28,7 +29,7 @@ internal sealed class SettingsWindow : Window
 
     public SettingsWindow(EditorSession session)
     {
-        Title = "Dockhand settings";
+        Title = T("Dockhand settings", "Dockhand-Einstellungen");
         Width = 760;
         Height = 560;
         MinWidth = 600;
@@ -41,8 +42,8 @@ internal sealed class SettingsWindow : Window
         var nav = new StackPanel { Spacing = 4, Margin = new Thickness(12, 18) };
         foreach (var (tab, name) in new[]
         {
-            (SettingsTab.General, "General"), (SettingsTab.Popup, "On-screen deck"), (SettingsTab.Inputs, "Other inputs"), (SettingsTab.Remote, "Phone remote"),
-            (SettingsTab.Apps, "Integrations"), (SettingsTab.Backup, "Backups"), (SettingsTab.Usage, "Usage"),
+            (SettingsTab.General, T("General", "Allgemein")), (SettingsTab.Popup, T("On-screen deck", "Deck am Bildschirm")), (SettingsTab.Inputs, T("Other inputs", "Andere Eingaben")), (SettingsTab.Remote, T("Phone remote", "Handy-Fernbedienung")),
+            (SettingsTab.Apps, T("Integrations", "Integrationen")), (SettingsTab.Backup, T("Backups", "Sicherungen")), (SettingsTab.Usage, T("Usage", "Nutzung")),
         })
         {
             var button = Ui.Button(name, "tab");
@@ -109,10 +110,10 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
 
     private void BuildGeneral(Profile profile)
     {
-        SectionCard<AppSettings>("Look", null, profile.App, (p, v) => p.App = v, v => v.IsDefault);
+        SectionCard<AppSettings>(T("Look", "Aussehen"), null, profile.App, (p, v) => p.App = v, v => v.IsDefault);
         if (!AutostartSwitch.Supported)
             return;
-        var card = Section("Start");
+        var card = Section(T("Start", "Start"));
         var note = new TextBlock { Foreground = Ui.AmberInk, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
         var toggle = new ToggleSwitch { IsChecked = AutostartSwitch.IsOn() };
         toggle.IsCheckedChanged += (_, _) =>
@@ -127,19 +128,19 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             }
             // The system refused: show what is true, not what was asked for.
             note.Text = wanted
-                ? "Couldn't turn this on. Your system doesn't let Dockhand start with it."
-                : "Couldn't turn this off. Your system doesn't let Dockhand change it.";
+                ? T("Couldn't turn this on. Your system doesn't let Dockhand start with it.", "Einschalten hat nicht geklappt. Dein System lässt Dockhand nicht mitstarten.")
+                : T("Couldn't turn this off. Your system doesn't let Dockhand change it.", "Ausschalten hat nicht geklappt. Dein System lässt Dockhand das nicht ändern.");
             note.IsVisible = true;
             _building = true;
             toggle.IsChecked = !wanted;
             _building = false;
         };
-        card.Children.Add(Field("Start Dockhand when I sign in", toggle, "So the deck lights up as soon as you are at your desk."));
+        card.Children.Add(Field(T("Start Dockhand when I sign in", "Dockhand beim Anmelden starten"), toggle, T("So the deck lights up as soon as you are at your desk.", "Damit das Deck leuchtet, sobald du am Schreibtisch bist.")));
         card.Children.Add(note);
     }
 
     private void BuildPopup(Profile profile) =>
-        SectionCard<PopupSettings>("On-screen deck", "Your keys in a small window on the screen, for when the deck is out of reach. Click them, or use 1\u20139 or the arrow keys and Enter. Tab shows the next page, Esc closes it.",
+        SectionCard<PopupSettings>(T("On-screen deck", "Deck am Bildschirm"), T("Your keys in a small window on the screen, for when the deck is out of reach. Click them, or use 1\u20139 or the arrow keys and Enter. Tab shows the next page, Esc closes it.", "Deine Tasten in einem kleinen Fenster am Bildschirm, wenn das Deck nicht in Reichweite ist. Klick sie an, oder nimm 1–9 oder die Pfeiltasten und Enter. Tab zeigt die nächste Seite, Esc schließt es."),
             profile.Popup, (p, v) => p.Popup = v, v => v.IsDefault);
 
     // ---- other inputs ----
@@ -156,14 +157,14 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
     {
         var list = new List<(string, string, int, string)>();
         for (var i = 0; i < _session.Keys; i++)
-            list.Add(($"Key {i + 1}", "key", i, InputBinding.Press));
+            list.Add((T($"Key {i + 1}", $"Taste {i + 1}"), "key", i, InputBinding.Press));
         for (var i = 0; i < _session.Buttons; i++)
-            list.Add(($"Button {i + 1}", "button", i, InputBinding.Press));
+            list.Add((T($"Button {i + 1}", $"Knopf {i + 1}"), "button", i, InputBinding.Press));
         for (var i = 0; i < 3; i++)
         {
-            list.Add(($"{Heading(Dockhand.Device.Control.Knob(i))}, pressed", "knob", i, InputBinding.Press));
-            list.Add(($"{Heading(Dockhand.Device.Control.Knob(i))}, turned left", "knob", i, InputBinding.TurnLeft));
-            list.Add(($"{Heading(Dockhand.Device.Control.Knob(i))}, turned right", "knob", i, InputBinding.TurnRight));
+            list.Add((T($"{Heading(Dockhand.Device.Control.Knob(i))}, pressed", $"{Heading(Dockhand.Device.Control.Knob(i))}, gedrückt"), "knob", i, InputBinding.Press));
+            list.Add((T($"{Heading(Dockhand.Device.Control.Knob(i))}, turned left", $"{Heading(Dockhand.Device.Control.Knob(i))}, nach links gedreht"), "knob", i, InputBinding.TurnLeft));
+            list.Add((T($"{Heading(Dockhand.Device.Control.Knob(i))}, turned right", $"{Heading(Dockhand.Device.Control.Knob(i))}, nach rechts gedreht"), "knob", i, InputBinding.TurnRight));
         }
         return list;
     }
@@ -177,9 +178,9 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             _inputsLoaded = true;
             _listening = -1;
         }
-        var card = Section("Other inputs",
-            "Let a macro pad, a second keyboard or a USB knob press the keys of your deck. Set it up to send shortcuts that nothing else uses, such as Ctrl+Alt+Shift+F12 or F13. "
-            + "Then click Add, press the key on the pad, and pick what it stands for.");
+        var card = Section(T("Other inputs", "Andere Eingaben"),
+            T("Let a macro pad, a second keyboard or a USB knob press the keys of your deck. Set it up to send shortcuts that nothing else uses, such as Ctrl+Alt+Shift+F12 or F13. ", "Lass ein Makro-Pad, eine zweite Tastatur oder einen USB-Regler die Tasten deines Decks drücken. Stell das Gerät so ein, dass es Tastenkürzel sendet, die sonst nichts verwendet, etwa Strg+Alt+Umschalt+F12 oder F13. ")
+            + T("Then click Add, press the key on the pad, and pick what it stands for.", "Klick dann auf „Hinzufügen“, drück die Taste auf dem Pad und wähl, wofür sie steht."));
         var targets = Targets();
         for (var at = 0; at < _inputs.Count; at++)
         {
@@ -189,7 +190,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("170,*,Auto,Auto"), Margin = new Thickness(0, 2) };
             var chord = new TextBlock
             {
-                Text = _listening == row ? "Press the key on the pad\u2026" : string.IsNullOrWhiteSpace(input.Chord) ? "No shortcut yet" : input.Chord,
+                Text = _listening == row ? T("Press the key on the pad\u2026", "Drück die Taste auf dem Pad…") : string.IsNullOrWhiteSpace(input.Chord) ? T("No shortcut yet", "Noch kein Tastenkürzel") : Keys(input.Chord),
                 Foreground = string.IsNullOrWhiteSpace(input.Chord) || _listening == row ? Ui.AmberInk : Ui.Text, VerticalAlignment = VerticalAlignment.Center,
                 Name = "Chord_" + row,
             };
@@ -203,7 +204,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
                 (input.Control, input.Index, input.Kind) = (t.Control, t.Index, t.Kind);
                 SaveInputs();
             };
-            var learn = Ui.Button(_listening == row ? "Cancel" : "Change", "ghost", _listening == row ? "Keeps the shortcut it had" : "Then press the key on the pad or knob");
+            var learn = Ui.Button(_listening == row ? T("Cancel", "Abbrechen") : T("Change", "Ändern"), "ghost", _listening == row ? T("Keeps the shortcut it had", "Behält das bisherige Tastenkürzel") : T("Then press the key on the pad or knob", "Danach drückst du die Taste auf dem Pad oder Regler"));
             learn.Name = "Learn_" + row;
             learn.Click += (_, _) =>
             {
@@ -221,7 +222,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
                 }
                 Dispatcher.UIThread.Post(() => Show(SettingsTab.Inputs));
             };
-            var remove = Ui.Button("Remove", "ghost");
+            var remove = Ui.Button(T("Remove", "Entfernen"), "ghost");
             remove.Name = "Remove_" + row;
             remove.Click += (_, _) =>
             {
@@ -237,8 +238,8 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             card.Children.Add(grid);
         }
         if (_inputs.Count == 0)
-            card.Children.Add(new TextBlock { Text = "Nothing added yet.", Foreground = Ui.Dim });
-        var add = Ui.Button("Add", "primary", "Then press the key on your pad");
+            card.Children.Add(new TextBlock { Text = T("Nothing added yet.", "Noch nichts hinzugefügt."), Foreground = Ui.Dim });
+        var add = Ui.Button(T("Add", "Hinzufügen"), "primary", T("Then press the key on your pad", "Danach drückst du die Taste auf deinem Pad"));
         add.Name = "AddInput";
         add.HorizontalAlignment = HorizontalAlignment.Left;
         add.Click += (_, _) =>
@@ -282,7 +283,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
     private void BuildRemote(Profile profile)
     {
         var shown = profile.Remote is { Enabled: true };
-        var remoteCard = SectionCard<RemoteSettings>("Phone remote", "Use the deck from a phone or another PC's browser on your home network.",
+        var remoteCard = SectionCard<RemoteSettings>(T("Phone remote", "Handy-Fernbedienung"), T("Use the deck from a phone or another PC's browser on your home network.", "Bedien das Deck vom Handy oder vom Browser eines anderen PCs in deinem Heimnetz."),
             profile.Remote, (p, v) => p.Remote = v, v => v.IsDefault,
             edited: () =>
             {
@@ -294,24 +295,24 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
         {
             var link = $"http://{RemoteServer.LanAddress() ?? "localhost"}:{remote.Port}/#{RemoteServer.LoadOrCreateToken(_session.Paths.DataDirectory)}";
             var box = new TextBox { Text = link, IsReadOnly = true, FontSize = 12 };
-            var copy = Ui.Button("Copy link", "ghost", "Send it to your phone; anyone with this link on your network can press your keys");
+            var copy = Ui.Button(T("Copy link", "Link kopieren"), "ghost", T("Send it to your phone; anyone with this link on your network can press your keys", "Schick ihn an dein Handy; wer diesen Link in deinem Netz hat, kann deine Tasten drücken"));
             copy.Click += async (_, _) =>
             {
                 if (TopLevel.GetTopLevel(_panel)?.Clipboard is { } clipboard)
                     await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, link);
             };
-            remoteCard.Children.Add(Field("Link", box, "Open it on your phone. Whoever has this link can press your keys, so keep it to yourself."));
+            remoteCard.Children.Add(Field(T("Link", "Link"), box, T("Open it on your phone. Whoever has this link can press your keys, so keep it to yourself.", "Öffne ihn am Handy. Wer diesen Link hat, kann deine Tasten drücken, also behalte ihn für dich.")));
             remoteCard.Children.Add(copy);
         }
     }
 
     private void BuildBackup(Profile profile)
     {
-        var backupCard = SectionCard<BackupSettings>("Backups", "Dockhand saves a copy of your setup after every change. Passwords are never included.",
+        var backupCard = SectionCard<BackupSettings>(T("Backups", "Sicherungen"), T("Dockhand saves a copy of your setup after every change. Passwords are never included.", "Dockhand sichert deine Einrichtung nach jeder Änderung. Passwörter sind nie dabei."),
             profile.Backup, (p, v) => p.Backup = v, v => v.IsDefault);
         var transfer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var export = Ui.Button("Export…", "ghost", "Save the profile and its images as one .dockhand file");
-        var import = Ui.Button("Import…", "ghost", "Replace the profile with a .dockhand file; the current one is kept as a .bak");
+        var export = Ui.Button(T("Export…", "Exportieren…"), "ghost", T("Save the profile and its images as one .dockhand file", "Speichert das Profil und seine Bilder als eine .dockhand-Datei"));
+        var import = Ui.Button(T("Import…", "Importieren…"), "ghost", T("Replace the profile with a .dockhand file; the current one is kept as a .bak", "Ersetzt das Profil durch eine .dockhand-Datei; das jetzige bleibt als .bak erhalten"));
         export.Click += async (_, _) => await ExportAsync();
         import.Click += async (_, _) => await ImportAsync();
         transfer.Children.Add(export);
@@ -333,7 +334,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             Add(card, field);
         if (fields.Any(f => f.Advanced))
         {
-            var more = Folded("settings-" + typeof(T).Name, "More options");
+            var more = Folded("settings-" + typeof(T).Name, Texts.T("More options", "Weitere Optionen"));
             foreach (var field in fields.Where(f => f.Advanced))
                 Add(more, field);
         }
@@ -343,15 +344,15 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
     private void BuildUsage(Profile profile)
     {
         var stats = _session.Stats;
-        var card = Section("Usage", stats is null
-            ? "Dockhand counts presses on this PC to show which keys you never use. Nothing counted yet."
-            : $"Presses counted since {stats.Since:d MMM yyyy}.");
+        var card = Section(T("Usage", "Nutzung"), stats is null
+            ? T("Dockhand counts presses on this PC to show which keys you never use. Nothing counted yet.", "Dockhand zählt auf diesem PC mit, wie oft du drückst, um zu zeigen, welche Tasten du nie verwendest. Noch nichts gezählt.")
+            : T($"Presses counted since {stats.Since:d MMM yyyy}.", $"Gezählt seit {stats.Since.ToString("d. MMM yyyy", Culture)}."));
         if (stats is null)
             return;
         var top = stats.Keys.Values.Where(e => e.Count > 0).Sum(e => e.Count);
-        card.Children.Add(new TextBlock { Text = $"{top} presses in total", Foreground = Ui.Dim });
+        card.Children.Add(new TextBlock { Text = T($"{top} presses in total", $"{top}-mal gedrückt insgesamt"), Foreground = Ui.Dim });
         var unused = PressStats.Unused(profile, stats).ToList();
-        card.Children.Add(Ui.Label(unused.Count == 0 ? "Every key has been used" : $"Never pressed ({unused.Count})"));
+        card.Children.Add(Ui.Label(unused.Count == 0 ? T("Every key has been used", "Jede Taste wurde verwendet") : T($"Never pressed ({unused.Count})", $"Nie gedrückt ({unused.Count})")));
         foreach (var (page, control, action, title) in unused.Take(12))
         {
             var name = _session.Catalog.Registry.Get(action)?.DisplayName ?? action;
@@ -361,7 +362,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             });
         }
         if (unused.Count > 12)
-            card.Children.Add(new TextBlock { Text = $"and {unused.Count - 12} more (Dockhand stats lists them all)", Foreground = Ui.Faint, FontSize = 12 });
+            card.Children.Add(new TextBlock { Text = T($"and {unused.Count - 12} more (Dockhand stats lists them all)", $"und {unused.Count - 12} weitere („Dockhand stats“ listet alle auf)"), Foreground = Ui.Faint, FontSize = 12 });
     }
 
     private async Task ExportAsync()
@@ -371,10 +372,10 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
         _session.SaveIfDirty();
         var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export profile",
+            Title = T("Export profile", "Profil exportieren"),
             SuggestedFileName = $"dockhand-{DateTime.Now:yyyy-MM-dd}{ProfileArchive.Extension}",
             DefaultExtension = ProfileArchive.Extension,
-            FileTypeChoices = [new FilePickerFileType("Dockhand profile") { Patterns = ["*" + ProfileArchive.Extension] }],
+            FileTypeChoices = [new FilePickerFileType(T("Dockhand profile", "Dockhand-Profil")) { Patterns = ["*" + ProfileArchive.Extension] }],
         });
         if (file?.TryGetLocalPath() is { } path)
             ProfileArchive.Export(File.ReadAllText(_session.Document.Path), path);
@@ -386,8 +387,8 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             return;
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import profile",
-            FileTypeFilter = [new FilePickerFileType("Dockhand profile") { Patterns = ["*" + ProfileArchive.Extension] }],
+            Title = T("Import profile", "Profil importieren"),
+            FileTypeFilter = [new FilePickerFileType(T("Dockhand profile", "Dockhand-Profil")) { Patterns = ["*" + ProfileArchive.Extension] }],
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
             _session.Import(path);

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Runtime;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -40,10 +41,13 @@ public sealed class ProfileDocument
         if (!File.Exists(Path))
         {
             _lastWrite = DateTime.MinValue;
+            Use(null);
             return Parse("{}");
         }
         _lastWrite = File.GetLastWriteTimeUtc(Path);
-        return Parse(File.ReadAllText(Path));
+        var json = File.ReadAllText(Path);
+        Use(ProfileJson.LanguageOf(json));
+        return Parse(json);
     }
 
     private static Profile Parse(string json)
@@ -151,7 +155,7 @@ public sealed class ProfileDocument
 
     private void Place(string page, Control control, Slot? slot)
     {
-        var p = Profile.Pages.GetValueOrDefault(page) ?? throw new KeyNotFoundException($"No page '{page}'");
+        var p = Profile.Pages.GetValueOrDefault(page) ?? throw new KeyNotFoundException(T($"No page '{page}'", $"Keine Seite „{page}“"));
         var list = control.Type switch
         {
             ControlType.Key => p.Keys,
@@ -183,9 +187,9 @@ public sealed class ProfileDocument
 
     public string AddPage(string? name = null)
     {
-        name = string.IsNullOrWhiteSpace(name) ? UniqueName("page") : name.Trim();
+        name = string.IsNullOrWhiteSpace(name) ? UniqueName(T("page", "Seite")) : name.Trim();
         if (Profile.Pages.ContainsKey(name))
-            throw new InvalidOperationException($"A page named '{name}' already exists.");
+            throw new InvalidOperationException(T($"A page named '{name}' already exists.", $"Eine Seite namens „{name}“ gibt es schon."));
         Profile.Pages[name] = new Page();
         Changed();
         return name;
@@ -240,7 +244,7 @@ public sealed class ProfileDocument
         if (string.Equals(from, to, StringComparison.Ordinal))
             return;
         if (to.Length == 0 || (Profile.Pages.ContainsKey(to) && !string.Equals(from, to, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException($"Cannot rename to '{to}'.");
+            throw new InvalidOperationException(T($"Cannot rename to '{to}'.", $"Umbenennen auf „{to}“ geht nicht."));
         // Keep page order: rebuild the dictionary.
         var pages = new Dictionary<string, Page>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, page) in Profile.Pages)
@@ -282,7 +286,7 @@ public sealed class ProfileDocument
     public void DeletePage(string name)
     {
         if (Profile.Pages.Count <= 1)
-            throw new InvalidOperationException("The last page cannot be deleted.");
+            throw new InvalidOperationException(T("The last page cannot be deleted.", "Die letzte Seite kann nicht gelöscht werden."));
         Profile.Pages.Remove(name);
         if (string.Equals(Profile.StartPage, name, StringComparison.OrdinalIgnoreCase))
             Profile.StartPage = null;
@@ -329,9 +333,9 @@ public sealed class ProfileDocument
         if (string.Equals(from, to, StringComparison.Ordinal))
             return;
         if (to.Length == 0)
-            throw new InvalidOperationException("A menu needs a name.");
+            throw new InvalidOperationException(T("A menu needs a name.", "Ein Menü braucht einen Namen."));
         if (Profile.Menus.ContainsKey(to) && !string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"There is a menu named '{to}' already.");
+            throw new InvalidOperationException(T($"There is a menu named '{to}' already.", $"Ein Menü namens „{to}“ gibt es schon."));
         // Keep the order: rebuild the dictionary.
         Profile.Menus = Profile.Menus.ToDictionary(m => string.Equals(m.Key, from, StringComparison.OrdinalIgnoreCase) ? to : m.Key, m => m.Value, StringComparer.OrdinalIgnoreCase);
         foreach (var (page, control) in OpenersOf(from))
@@ -351,7 +355,7 @@ public sealed class ProfileDocument
     public void DeleteMenu(string name)
     {
         if (Profile.IsReadyMade(name))
-            throw new InvalidOperationException($"The menu '{name}' is always there.");
+            throw new InvalidOperationException(T($"The menu '{name}' is always there.", $"Das Menü „{name}“ ist immer da."));
         var openers = OpenersOf(name);
         Profile.Menus = Profile.Menus.Where(m => !string.Equals(m.Key, name, StringComparison.OrdinalIgnoreCase)).ToDictionary(StringComparer.OrdinalIgnoreCase);
         foreach (var (page, control) in openers)

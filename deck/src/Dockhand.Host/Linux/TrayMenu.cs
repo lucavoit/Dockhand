@@ -5,6 +5,7 @@ using Dockhand.Core.Popups;
 using Dockhand.Core.Remote;
 using Dockhand.Core.Runtime;
 using Microsoft.Extensions.Hosting;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Host.Linux;
 
@@ -19,7 +20,7 @@ internal sealed class TrayMenu(DeckRuntime runtime, DeckPaths paths, ProfileStor
 {
     private const int PageBase = 100;
 
-    public string Tooltip => $"{(runtime.Model?.Name ?? (runtime.DeckProblem is null ? "no deck (virtual only)" : "deck found, but not allowed yet"))} · {runtime.CurrentPage}{(runtime.IsAsleep ? " · screen off" : "")}";
+    public string Tooltip => $"{(runtime.Model?.Name ?? (runtime.DeckProblem is null ? T("no deck (virtual only)", "kein Deck (nur virtuell)") : T("deck found, but not allowed yet", "Deck gefunden, aber noch nicht erlaubt")))} · {runtime.CurrentPage}{(runtime.IsAsleep ? T(" · screen off", " · Bildschirm aus") : "")}";
 
     public IReadOnlyList<TrayEntry> Entries()
     {
@@ -28,20 +29,20 @@ internal sealed class TrayMenu(DeckRuntime runtime, DeckPaths paths, ProfileStor
         var pages = runtime.Pages.Select((name, i) => new TrayEntry(PageBase + i, name, () => runtime.GoToPage(name), Checked: name == runtime.CurrentPage)).ToList();
         return
         [
-            new(1, runtime.Model is { } m ? $"{m.Name} connected" : runtime.DeckProblem is null ? "No deck connected" : "Deck found, but Linux doesn't allow it yet"),
-            .. runtime.Model is null && runtime.DeckProblem is not null ? [new TrayEntry(2, "Show how to allow it", ShowProblem)] : Array.Empty<TrayEntry>(),
+            new(1, runtime.Model is { } m ? T($"{m.Name} connected", $"{m.Name} verbunden") : runtime.DeckProblem is null ? T("No deck connected", "Kein Deck verbunden") : T("Deck found, but Linux doesn't allow it yet", "Deck gefunden, aber Linux erlaubt es noch nicht")),
+            .. runtime.Model is null && runtime.DeckProblem is not null ? [new TrayEntry(2, T("Show how to allow it", "Zeigen, wie man es erlaubt"), ShowProblem)] : Array.Empty<TrayEntry>(),
             new(3, null),
-            new(4, "Open editor", OpenEditor),
-            .. overlay is NoDeckOverlay ? Array.Empty<TrayEntry>() : [new TrayEntry(5, string.IsNullOrWhiteSpace(shortcut) ? "On-screen deck" : $"On-screen deck ({shortcut})", overlay.Toggle)],
-            link is null ? new(6, "Phone remote (off: turn on in the editor)") : new(6, "Phone remote: open link", () => Open(link)),
-            new(7, "Page", Children: pages),
-            new(8, "Screen off", () => { if (runtime.IsAsleep) runtime.Wake(); else runtime.Sleep(); }, Checked: runtime.IsAsleep),
-            new(9, "Reconnect deck", runtime.ReconnectDeck),
+            new(4, T("Open editor", "Editor öffnen"), OpenEditor),
+            .. overlay is NoDeckOverlay ? Array.Empty<TrayEntry>() : [new TrayEntry(5, string.IsNullOrWhiteSpace(shortcut) ? T("On-screen deck", "Deck am Bildschirm") : T($"On-screen deck ({shortcut})", $"Deck am Bildschirm ({Keys(shortcut)})"), overlay.Toggle)],
+            link is null ? new(6, T("Phone remote (off: turn on in the editor)", "Handy-Fernbedienung (aus: im Editor einschalten)")) : new(6, T("Phone remote: open link", "Handy-Fernbedienung: Link öffnen"), () => Open(link)),
+            new(7, T("Page", "Seite"), Children: pages),
+            new(8, T("Screen off", "Bildschirm aus"), () => { if (runtime.IsAsleep) runtime.Wake(); else runtime.Sleep(); }, Checked: runtime.IsAsleep),
+            new(9, T("Reconnect deck", "Deck neu verbinden"), runtime.ReconnectDeck),
             new(10, null),
-            new(11, "Open profile folder", () => OpenFolder(paths.ConfigDirectory)),
-            new(12, "Open logs", () => OpenFolder(paths.LogsDirectory)),
+            new(11, T("Open profile folder", "Profilordner öffnen"), () => OpenFolder(paths.ConfigDirectory)),
+            new(12, T("Open logs", "Protokolle öffnen"), () => OpenFolder(paths.LogsDirectory)),
             new(13, null),
-            new(14, "Quit Dockhand", lifetime.StopApplication),
+            new(14, T("Quit Dockhand", "Dockhand beenden"), lifetime.StopApplication),
             new(15, $"Dockhand {AppVersion.Text}"), // greyed out: it only says which version this is
         ];
     }
@@ -60,7 +61,7 @@ internal sealed class TrayMenu(DeckRuntime runtime, DeckPaths paths, ProfileStor
     {
         Directory.CreateDirectory(paths.DataDirectory);
         var file = Path.Combine(paths.DataDirectory, "allow-the-deck.txt");
-        File.WriteAllText(file, $"{runtime.DeckProblem}\n\nThe rule it adds:\n\n{Dockhand.Device.LinuxAccess.Rules}");
+        File.WriteAllText(file, T($"{runtime.DeckProblem}\n\nThe rule it adds:\n\n{Dockhand.Device.LinuxAccess.Rules}", $"{runtime.DeckProblem}\n\nDiese Regel fügt es hinzu:\n\n{Dockhand.Device.LinuxAccess.Rules}"));
         Open(file);
     }
 

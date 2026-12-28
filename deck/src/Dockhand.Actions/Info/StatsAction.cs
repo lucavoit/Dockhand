@@ -5,6 +5,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Info;
 
@@ -103,7 +104,7 @@ public sealed class StatsAction : DeckAction<StatsSettings>
             "ram" => (s.Ram, s.RamUsedGb is { } gb ? $"{gb:0.0} GB" : ""),
             "gpu" => (s.Gpu, ""),
             "temperature" => (s.TemperatureC, ""),
-            "disk" => (SystemStats.DiskUsed(Settings.Drive), SystemStats.DiskFreeGb(Settings.Drive) is { } free ? $"{free:0} GB free" : ""),
+            "disk" => (SystemStats.DiskUsed(Settings.Drive), SystemStats.DiskFreeGb(Settings.Drive) is { } free ? T($"{free:0} GB free", $"{free:0} GB frei") : ""),
             "download" => (s.DownBytesPerSecond, ""),
             "upload" => (s.UpBytesPerSecond, ""),
             _ => (s.Cpu, ""),
@@ -120,10 +121,10 @@ public sealed class StatsAction : DeckAction<StatsSettings>
     {
         "ram" => "RAM",
         "gpu" => "GPU",
-        "temperature" => "Temp",
-        "disk" => $"Disk {Settings.Drive.TrimEnd(':', '\\')}",
-        "download" => "Down",
-        "upload" => "Up",
+        "temperature" => T("Temp", "Temp"),
+        "disk" => T($"Disk {Settings.Drive.TrimEnd(':', '\\')}", $"Platte {Settings.Drive.TrimEnd(':', '\\')}"),
+        "download" => T("Down", "Down"),
+        "upload" => T("Up", "Up"),
         _ => "CPU",
     };
 

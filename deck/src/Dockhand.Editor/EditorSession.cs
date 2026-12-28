@@ -5,6 +5,7 @@ using Dockhand.Core.Rendering;
 using Dockhand.Core.Remote;
 using Dockhand.Core.Runtime;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -406,9 +407,9 @@ public sealed partial class EditorSession : IDisposable
     }
 
     /// <summary>Makes an empty menu and shows it. With <paramref name="opener"/>, that control opens it.</summary>
-    public string AddMenu(Control? opener = null, string stem = "Menu", DeckMenu? menu = null)
+    public string AddMenu(Control? opener = null, string? stem = null, DeckMenu? menu = null)
     {
-        var name = Document.Profile.NewMenuName(stem);
+        var name = Document.Profile.NewMenuName(stem ?? T("Menu", "Menü"));
         var step = $"menu{++Revision}"; // one undo step
         Document.SetMenu(name, menu ?? new DeckMenu(), step);
         if (opener is { } control)

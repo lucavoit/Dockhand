@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using Dockhand.Core.Linux;
 using Tmds.DBus.Protocol;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Security;
 
@@ -69,7 +70,7 @@ public sealed class LinuxSecretStore : ISecretStore
         {
             if (_bus is null)
             {
-                var bus = await _connect() ?? throw new InvalidOperationException("There is no desktop session, so no password store.");
+                var bus = await _connect() ?? throw new InvalidOperationException(Texts.T("There is no desktop session, so no password store.", "Es gibt keine Desktop-Sitzung, also auch keinen Passwortspeicher."));
                 _session = await bus.CallAsync(Service, Root, Main, "OpenSession", "sv", (ref MessageWriter w) =>
                 {
                     w.WriteString("plain");
@@ -89,7 +90,7 @@ public sealed class LinuxSecretStore : ISecretStore
             // The store was closed or restarted; the next call starts over.
             _bus?.Dispose();
             _bus = null;
-            throw new InvalidOperationException($"The desktop's password store doesn't answer ({ex.Message}).", ex);
+            throw new InvalidOperationException(Texts.T($"The desktop's password store doesn't answer ({ex.Message}).", $"Der Passwortspeicher des Desktops antwortet nicht ({ex.Message})."), ex);
         }
         finally
         {
@@ -177,7 +178,7 @@ public sealed class LinuxSecretStore : ISecretStore
     {
         // Keys ask for their secret again and again; the user said no once and means it for a while.
         if (_refused is { } at && Environment.TickCount64 - at < Peace.TotalMilliseconds)
-            throw new InvalidOperationException("The password store is locked.");
+            throw new InvalidOperationException(T("The password store is locked.", "Der Passwortspeicher ist gesperrt."));
         var prompt = await bus.CallAsync(Service, Root, Main, "Unlock", "ao", (ref MessageWriter w) => w.WriteArray(what.Select(p => new ObjectPath(p)).ToArray()), static (m, _) =>
         {
             var reader = m.GetBodyReader();
@@ -203,6 +204,6 @@ public sealed class LinuxSecretStore : ISecretStore
         if (answered && !done.Task.Result.No)
             return done.Task.Result.Result;
         _refused = Environment.TickCount64;
-        throw new InvalidOperationException("The password store stayed locked.");
+        throw new InvalidOperationException(T("The password store stayed locked.", "Der Passwortspeicher blieb gesperrt."));
     }
 }

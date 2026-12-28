@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using Dockhand.Core.Configuration;
 using Control = Avalonia.Controls.Control;
 using DeckControl = Dockhand.Device.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -23,11 +24,11 @@ internal sealed class Wizard : Panel
 {
     internal enum Step { Welcome, Dock, Layout, Key, Screen, Pad, Done }
 
-    private static readonly string[] Names = ["Welcome", "Your dock", "Starter layout", "Place a key", "Without a dock", "Extra pad", "All set"];
-    private static readonly (string Action, string Icon, string Name, string? Settings)[] Tiles =
+    private static string[] Names => [T("Welcome", "Willkommen"), T("Your dock", "Dein Dock"), T("Starter layout", "Startbelegung"), T("Place a key", "Taste belegen"), T("Without a dock", "Ohne Dock"), T("Extra pad", "Zusätzliches Pad"), T("All set", "Fertig")];
+    private static (string Action, string Icon, string Name, string? Settings)[] Tiles =>
     [
-        ("audio.mute", "volume-x", "Mute", null), ("system.screenshot", "scissors", "Screenshot", null),
-        ("system.launch", "calculator", "Calculator", """{ "path": "calc.exe", "label": "Calculator", "icon": "calculator" }"""),
+        ("audio.mute", "volume-x", T("Mute", "Ton aus"), null), ("system.screenshot", "scissors", T("Screenshot", "Screenshot"), null),
+        ("system.launch", "calculator", T("Calculator", "Rechner"), T("""{ "path": "calc.exe", "label": "Calculator", "icon": "calculator" }""", """{ "path": "calc.exe", "label": "Rechner", "icon": "calculator" }""")),
     ];
     private static readonly int[] PadSides = [3, 4, 5];
 
@@ -36,8 +37,8 @@ internal sealed class Wizard : Panel
     private readonly Action _start;
     private readonly StackPanel _rail = new() { Spacing = 4 };
     private readonly ContentControl _body = new() { VerticalContentAlignment = VerticalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly Button _back = Ui.Button("Back", "ghost");
-    private readonly Button _next = Ui.Button("Next", "primary");
+    private readonly Button _back = Ui.Button(T("Back", "Zurück"), "ghost");
+    private readonly Button _next = Ui.Button(T("Next", "Weiter"), "primary");
     private readonly Canvas _dragLayer = new() { IsHitTestVisible = false };
 
     // What was chosen so far. Going back and choosing again replaces it.
@@ -73,7 +74,7 @@ internal sealed class Wizard : Panel
         _back.Click += (_, _) => Go(At - 1);
         _next.Click += (_, _) => Forward();
 
-        var skip = Ui.Button("Skip the wizard", "ghost", "Close this. The ? at the top right opens it again.");
+        var skip = Ui.Button(T("Skip the wizard", "Assistent überspringen"), "ghost", T("Close this. The ? at the top right opens it again.", "Schließt das hier. Das ? rechts oben öffnet es wieder."));
         skip.Name = "WizardSkip";
         skip.Padding = new Thickness(6, 5);
         skip.Click += (_, _) => Closed?.Invoke();
@@ -223,10 +224,10 @@ internal sealed class Wizard : Panel
         _next.IsEnabled = true;
         _next.Content = At switch
         {
-            Step.Welcome => "Start",
-            Step.Dock when !HasDock => "Continue without a dock",
-            Step.Done => "Open the editor",
-            _ => "Next",
+            Step.Welcome => T("Start", "Los geht’s"),
+            Step.Dock when !HasDock => T("Continue without a dock", "Ohne Dock weiter"),
+            Step.Done => T("Open the editor", "Editor öffnen"),
+            _ => T("Next", "Weiter"),
         };
         _body.Content = At switch
         {
@@ -262,13 +263,13 @@ internal sealed class Wizard : Panel
             },
         };
         if (current)
-            AutomationProperties.SetName(row, $"Step {index + 1} of {Names.Length}: {Names[index]}");
+            AutomationProperties.SetName(row, T($"Step {index + 1} of {Names.Length}: {Names[index]}", $"Schritt {index + 1} von {Names.Length}: {Names[index]}"));
         return row;
     }
 
-    private Control Welcome() => Page("Let's get you set up",
-        "A few short steps, about a minute. You can skip at any time and change everything later in the editor.",
-        List("Check that your dock is found", "Pick a starter layout", "Learn the one gesture you need: drag a tile onto a key", "See how to use Dockhand without the dock"));
+    private Control Welcome() => Page(T("Let's get you set up", "Richten wir alles ein"),
+        T("A few short steps, about a minute. You can skip at any time and change everything later in the editor.", "Ein paar kurze Schritte, etwa eine Minute. Du kannst jederzeit überspringen und später alles im Editor ändern."),
+        List(T("Check that your dock is found", "Prüfen, ob dein Dock gefunden wird"), T("Pick a starter layout", "Eine Startbelegung wählen"), T("Learn the one gesture you need: drag a tile onto a key", "Den einen Handgriff lernen, den du brauchst: eine Kachel auf eine Taste ziehen"), T("See how to use Dockhand without the dock", "Sehen, wie du Dockhand ohne das Dock verwendest")));
 
     private Control Dock_()
     {
@@ -277,56 +278,56 @@ internal sealed class Wizard : Panel
         var right = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
         if (_session.Device is { } device)
         {
-            right.Children.Add(Pill("Found and working", Ui.Ok, Ui.OkSoft));
+            right.Children.Add(Pill(T("Found and working", "Gefunden und bereit"), Ui.Ok, Ui.OkSoft));
             var name = device.Split(" (");
             right.Children.Add(new TextBlock { Text = name[0], FontSize = 17, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
             if (name.Length > 1)
                 right.Children.Add(Note(name[1].TrimEnd(')')));
-            right.Children.Add(Action("Light up all keys", "WizardTest", async () =>
-                Say(await _session.LightTestAsync() ? "Every key should show its number now." : "The dock didn't answer. Unplug it and plug it in again.", Ui.Ok)));
+            right.Children.Add(Action(T("Light up all keys", "Alle Tasten leuchten lassen"), "WizardTest", async () =>
+                Say(await _session.LightTestAsync() ? T("Every key should show its number now.", "Jede Taste sollte jetzt ihre Nummer zeigen.") : T("The dock didn't answer. Unplug it and plug it in again.", "Das Dock hat nicht geantwortet. Steck es ab und wieder an."), Ui.Ok)));
             right.Children.Add(_message);
-            return Page("Your dock", "Dockhand found it, and it answers.", Two(Deck(), right));
+            return Page(T("Your dock", "Dein Dock"), T("Dockhand found it, and it answers.", "Dockhand hat es gefunden, und es antwortet."), Two(Deck(), right));
         }
-        right.Children.Add(Pill(_session.Live ? "No dock connected" : "Dockhand isn't running", Ui.AmberInk, Ui.AmberSoft));
+        right.Children.Add(Pill(_session.Live ? T("No dock connected", "Kein Dock verbunden") : T("Dockhand isn't running", "Dockhand läuft nicht"), Ui.AmberInk, Ui.AmberSoft));
         if (_session.Live)
         {
-            right.Children.Add(Note("Plug it in with its USB cable. If it is plugged in, quit the Stream Dock software: only one program can use the dock at a time."));
-            right.Children.Add(Action("Check again", "WizardCheck", async () =>
+            right.Children.Add(Note(T("Plug it in with its USB cable. If it is plugged in, quit the Stream Dock software: only one program can use the dock at a time.", "Steck es mit dem USB-Kabel an. Wenn es angesteckt ist, beende die Stream-Dock-Software: Nur ein Programm kann das Dock gleichzeitig verwenden.")));
+            right.Children.Add(Action(T("Check again", "Noch einmal prüfen"), "WizardCheck", async () =>
             {
                 await _session.FindDeckAsync();
                 if (!HasDock)
-                    Say("Still no dock. You can carry on without it.", Ui.AmberInk);
+                    Say(T("Still no dock. You can carry on without it.", "Noch immer kein Dock. Du kannst ohne weitermachen."), Ui.AmberInk);
             }));
         }
         else
         {
-            right.Children.Add(Note("The part that talks to the dock runs in the background. Start it, then this page looks for your dock."));
-            right.Children.Add(Action("Start Dockhand", "WizardStart", () =>
+            right.Children.Add(Note(T("The part that talks to the dock runs in the background. Start it, then this page looks for your dock.", "Der Teil, der mit dem Dock spricht, läuft im Hintergrund. Starte ihn, dann sucht diese Seite dein Dock.")));
+            right.Children.Add(Action(T("Start Dockhand", "Dockhand starten"), "WizardStart", () =>
             {
                 _start();
-                Say("Starting…", Ui.Dim);
+                Say(T("Starting…", "Startet…"), Ui.Dim);
                 return Task.CompletedTask;
             }));
         }
         right.Children.Add(_message);
-        return Page("No dock found", "That's fine. Dockhand works without one, and uses the dock as soon as you plug it in.", Two(Deck(), right));
+        return Page(T("No dock found", "Kein Dock gefunden"), T("That's fine. Dockhand works without one, and uses the dock as soon as you plug it in.", "Kein Problem. Dockhand geht auch ohne und verwendet das Dock, sobald du es ansteckst."), Two(Deck(), right));
     }
 
     private Control Layout_()
     {
         var cards = new List<Control>();
         if (!_firstRun)
-            cards.Add(Card("keep", "Keep mine", "Nothing changes.", new Viewbox { Child = DeckOf(OwnImage), MaxHeight = 96 }, _layout is null, () => _layout = null));
+            cards.Add(Card("keep", T("Keep mine", "Meine behalten"), T("Nothing changes.", "Nichts ändert sich."), new Viewbox { Child = DeckOf(OwnImage), MaxHeight = 96 }, _layout is null, () => _layout = null));
         foreach (var layout in StarterLayout.All)
         {
             var page = layout.Page;
             var picture = new Viewbox { Child = DeckOf(i => i < page.Keys.Count ? _session.Catalog.Preview(page.Keys[i], _session.DeckStyle, place: i) : null), MaxHeight = 96 };
             cards.Add(Card(layout.Id, layout.Name, layout.Text, picture, _layout == layout.Id, () => _layout = layout.Id));
         }
-        return Page("Pick a starter layout",
-            !_firstRun ? "A starter layout becomes a new page. Your own pages stay as they are."
-                : HasDock ? "It goes onto your dock when you press Next. You can change every key afterwards."
-                : "It is on your dock as soon as you plug it in. You can change every key afterwards.", SideBySide(cards));
+        return Page(T("Pick a starter layout", "Wähl eine Startbelegung"),
+            !_firstRun ? T("A starter layout becomes a new page. Your own pages stay as they are.", "Eine Startbelegung wird zu einer neuen Seite. Deine eigenen Seiten bleiben, wie sie sind.")
+                : HasDock ? T("It goes onto your dock when you press Next. You can change every key afterwards.", "Sie kommt auf dein Dock, wenn du „Weiter“ drückst. Danach kannst du jede Taste ändern.")
+                : T("It is on your dock as soon as you plug it in. You can change every key afterwards.", "Sie ist auf deinem Dock, sobald du es ansteckst. Danach kannst du jede Taste ändern."), SideBySide(cards));
     }
 
     private Control Key_()
@@ -335,10 +336,10 @@ internal sealed class Wizard : Panel
         _keyIndex ??= _session.FirstEmptyKey;
         _message = Message();
         if (_keyIndex is not { } index)
-            return Page("Place your first key", "Every key on this page is taken, so there is nothing to practise on here.",
+            return Page(T("Place your first key", "Belege deine erste Taste"), T("Every key on this page is taken, so there is nothing to practise on here.", "Auf dieser Seite ist jede Taste belegt, hier gibt es also nichts zu üben."),
                 Two(Deck(), new TextBlock
                 {
-                    Text = "In the editor, drag a tile from the shelf at the bottom onto any key. Drop it on the top half for the display, the bottom half for the press, or the middle for both.",
+                    Text = T("In the editor, drag a tile from the shelf at the bottom onto any key. Drop it on the top half for the display, the bottom half for the press, or the middle for both.", "Zieh im Editor eine Kachel aus der Leiste unten auf eine Taste. Lass sie auf der oberen Hälfte los für die Anzeige, auf der unteren fürs Drücken, oder in der Mitte für beides."),
                     TextWrapping = TextWrapping.Wrap, Foreground = Ui.Dim, VerticalAlignment = VerticalAlignment.Center,
                 }));
 
@@ -351,7 +352,7 @@ internal sealed class Wizard : Panel
             shelf.Children.Add(button);
         }
         if (_placed is not null)
-            Say("Nice. That is all there is to it.", Ui.Ok);
+            Say(T("Nice. That is all there is to it.", "Schön. Mehr ist es nicht."), Ui.Ok);
         _next.IsEnabled = _placed is not null;
         var right = new StackPanel
         {
@@ -360,10 +361,10 @@ internal sealed class Wizard : Panel
             {
                 new Border { Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(12), Child = shelf, HorizontalAlignment = HorizontalAlignment.Left },
                 _message,
-                Note("In the editor, click a key to change what it shows or does. The shelf there has many more tiles."),
+                Note(T("In the editor, click a key to change what it shows or does. The shelf there has many more tiles.", "Klick im Editor auf eine Taste, um zu ändern, was sie zeigt oder tut. In der Leiste dort sind noch viel mehr Kacheln.")),
             },
         };
-        return Page("Place your first key", "This is the one gesture to learn. Take a tile from the shelf and drop it on the glowing key.", Two(Deck(index), right));
+        return Page(T("Place your first key", "Belege deine erste Taste"), T("This is the one gesture to learn. Take a tile from the shelf and drop it on the glowing key.", "Das ist der eine Handgriff, den du brauchst. Nimm eine Kachel aus der Leiste und lass sie auf der leuchtenden Taste los."), Two(Deck(index), right));
     }
 
     private Button? _firstTile;
@@ -391,39 +392,39 @@ internal sealed class Wizard : Panel
             Spacing = 8,
             Children =
             {
-                Strong("The tray icon"),
-                Note("It sits near the clock, perhaps behind the ^ arrow. While no dock is plugged in, a click opens the on-screen deck. With a dock, right-click it."),
+                Strong(T("The tray icon", "Das Symbol im Infobereich")),
+                Note(T("It sits near the clock, perhaps behind the ^ arrow. While no dock is plugged in, a click opens the on-screen deck. With a dock, right-click it.", "Es sitzt bei der Uhr, vielleicht hinter dem Pfeil ^. Ohne angestecktes Dock öffnet ein Klick das Deck am Bildschirm. Mit Dock nimm den Rechtsklick.")),
                 TrayPicture(),
             },
         };
         var chord = (_session.Document.Profile.Popup ?? new PopupSettings()).Hotkey;
         var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        foreach (var part in (chord ?? "").Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var part in Keys(chord ?? "").Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             keys.Children.Add(KeyCap(part));
         var shortcut = new StackPanel
         {
             Spacing = 8,
             Children =
             {
-                Strong("The shortcut"),
-                chord is { Length: > 0 } ? keys : Note("You have none right now. Settings, On-screen deck sets one."),
-                Note("Opens the same keys on your screen, from anywhere. Use the mouse, the arrow keys or 1 to 9."),
+                Strong(T("The shortcut", "Das Tastenkürzel")),
+                chord is { Length: > 0 } ? keys : Note(T("You have none right now. Settings, On-screen deck sets one.", "Du hast gerade keines. Unter „Einstellungen“, „Deck am Bildschirm“ legst du eines fest.")),
+                Note(T("Opens the same keys on your screen, from anywhere. Use the mouse, the arrow keys or 1 to 9.", "Öffnet dieselben Tasten am Bildschirm, von überall. Nimm die Maus, die Pfeiltasten oder 1 bis 9.")),
                 new Border { Child = Deck(), MaxWidth = 210, HorizontalAlignment = HorizontalAlignment.Left },
             },
         };
-        return Page("Using Dockhand without the dock", HasDock ? "Away from your desk, or the dock unplugged? Two ways to the same keys." : "Two ways to your keys while no dock is plugged in.", Two(tray, shortcut));
+        return Page(T("Using Dockhand without the dock", "Dockhand ohne das Dock"), HasDock ? T("Away from your desk, or the dock unplugged? Two ways to the same keys.", "Nicht am Schreibtisch, oder das Dock ist abgesteckt? Zwei Wege zu denselben Tasten.") : T("Two ways to your keys while no dock is plugged in.", "Zwei Wege zu deinen Tasten, solange kein Dock angesteckt ist."), Two(tray, shortcut));
     }
 
     private Control Pad_()
     {
-        const string title = "Do you use an extra pad?";
-        const string text = "A macro pad or a second keyboard whose keys send shortcuts. Dockhand gives it a page of its own.";
+        var title = T("Do you use an extra pad?", "Verwendest du ein zusätzliches Pad?");
+        var text = T("A macro pad or a second keyboard whose keys send shortcuts. Dockhand gives it a page of its own.", "Ein Makro-Pad oder eine zweite Tastatur, deren Tasten Tastenkürzel senden. Dockhand gibt ihm eine eigene Seite.");
         if (_wantsPad is null or false)
         {
             return Page(title, text, SideBySide(
             [
-                Card("yes", "Yes, set one up", "Takes about 20 seconds.", null, false, () => _wantsPad = true),
-                Card("no", "No, not now", "Add one later with + Pad at the top.", null, _wantsPad == false, () => _wantsPad = false),
+                Card("yes", T("Yes, set one up", "Ja, einrichten"), T("Takes about 20 seconds.", "Dauert etwa 20 Sekunden."), null, false, () => _wantsPad = true),
+                Card("no", T("No, not now", "Nein, jetzt nicht"), T("Add one later with + Pad at the top.", "Später geht es oben mit „+ Pad“."), null, _wantsPad == false, () => _wantsPad = false),
             ]));
         }
         var sides = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -442,9 +443,9 @@ internal sealed class Wizard : Panel
         _padMessage = new TextBlock
         {
             Name = "WizardHeard", TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
-            Text = _padChord is null ? "Press the first key on your pad…" : $"Heard {_padChord}. That is pad key 1.", Foreground = _padChord is null ? Ui.Dim : Ui.Text,
+            Text = _padChord is null ? T("Press the first key on your pad…", "Drück die erste Taste auf deinem Pad…") : T($"Heard {_padChord}. That is pad key 1.", $"{Keys(_padChord)} gehört. Das ist Taste 1 des Pads."), Foreground = _padChord is null ? Ui.Dim : Ui.Text,
         };
-        var none = Ui.Link("I don't have one after all", "WizardNoPad");
+        var none = Ui.Link(T("I don't have one after all", "Ich habe doch keines"), "WizardNoPad");
         none.Click += (_, _) =>
         {
             (_wantsPad, _padChord) = (false, null);
@@ -455,12 +456,12 @@ internal sealed class Wizard : Panel
             Spacing = 12, VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Note("Size of the pad"), sides,
+                Note(T("Size of the pad", "Größe des Pads")), sides,
                 new Border
                 {
                     BorderBrush = _padChord is null ? Ui.Line : Ui.Ok, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 16), Child = _padMessage,
                 },
-                Note("You set the other keys, another size and knobs in the editor, on the pad's own page."),
+                Note(T("You set the other keys, another size and knobs in the editor, on the pad's own page.", "Die anderen Tasten, eine andere Größe und Regler stellst du im Editor ein, auf der eigenen Seite des Pads.")),
                 none,
             },
         };
@@ -488,12 +489,12 @@ internal sealed class Wizard : Panel
         {
             if (key is Key.Tab or Key.Enter or Key.Space)
                 return false; // moving through this page with the keyboard
-            SayPad($"That sent {chord}, which your keyboard needs too. Set the pad's key to something like Ctrl+Alt+Shift+F12, then press it again.");
+            SayPad(T($"That sent {chord}, which your keyboard needs too. Set the pad's key to something like Ctrl+Alt+Shift+F12, then press it again.", $"Das hat {Keys(chord)} gesendet, und das braucht deine Tastatur auch. Stell die Taste des Pads auf etwas wie Strg+Alt+Umschalt+F12 und drück sie noch einmal."));
             return true;
         }
         if (Taken(chord))
         {
-            SayPad($"{chord} is in use in Dockhand already. Set the pad's key to another shortcut, then press it again.");
+            SayPad(T($"{chord} is in use in Dockhand already. Set the pad's key to another shortcut, then press it again.", $"{Keys(chord)} wird in Dockhand schon verwendet. Stell die Taste des Pads auf ein anderes Tastenkürzel und drück sie noch einmal."));
             return true;
         }
         _padChord = chord;
@@ -514,20 +515,20 @@ internal sealed class Wizard : Panel
     {
         var done = new List<string>
         {
-            HasDock ? $"Your dock works: {_session.Device!.Split(" (")[0]}" : "Dockhand works without a dock, and uses it once you plug it in",
-            _layoutPage is not null ? $"Starter layout: {StarterLayout.All.First(l => l.Id == _appliedLayout).Name}" : "Your own layout, as it was",
+            HasDock ? T($"Your dock works: {_session.Device!.Split(" (")[0]}", $"Dein Dock funktioniert: {_session.Device!.Split(" (")[0]}") : T("Dockhand works without a dock, and uses it once you plug it in", "Dockhand geht ohne Dock und verwendet es, sobald du es ansteckst"),
+            _layoutPage is not null ? T($"Starter layout: {StarterLayout.All.First(l => l.Id == _appliedLayout).Name}", $"Startbelegung: {StarterLayout.All.First(l => l.Id == _appliedLayout).Name}") : T("Your own layout, as it was", "Deine eigene Belegung, wie sie war"),
         };
         if (_placed is not null)
-            done.Add($"Your first key: {_placed}");
+            done.Add(T($"Your first key: {_placed}", $"Deine erste Taste: {_placed}"));
         if ((_session.Document.Profile.Popup ?? new PopupSettings()).Hotkey is { Length: > 0 } hotkey)
-            done.Add($"On-screen deck: {hotkey}, or the tray icon");
+            done.Add(T($"On-screen deck: {hotkey}, or the tray icon", $"Deck am Bildschirm: {Keys(hotkey)} oder das Symbol im Infobereich"));
         if (_padPage is not null)
-            done.Add(_padChord is null ? $"Extra pad: {_padSide} × {_padSide}. Its keys still need their shortcuts: use Record on its page"
-                : $"Extra pad: {_padSide} × {_padSide}, first key learned");
+            done.Add(_padChord is null ? T($"Extra pad: {_padSide} × {_padSide}. Its keys still need their shortcuts: use Record on its page", $"Zusätzliches Pad: {_padSide} × {_padSide}. Seine Tasten brauchen noch ihre Tastenkürzel: Nimm „Aufnehmen“ auf seiner Seite")
+                : T($"Extra pad: {_padSide} × {_padSide}, first key learned", $"Zusätzliches Pad: {_padSide} × {_padSide}, erste Taste gelernt"));
         var list = List([.. done]);
         list.Children.Add(new Border { Height = 8 });
-        list.Children.Add(Note("The ? at the top right opens this again."));
-        return Page("You're all set", "Here is what is ready.", list);
+        list.Children.Add(Note(T("The ? at the top right opens this again.", "Das ? rechts oben öffnet das hier wieder.")));
+        return Page(T("You're all set", "Alles bereit"), T("Here is what is ready.", "Das ist eingerichtet."), list);
     }
 
     // ---- parts ----
@@ -635,7 +636,7 @@ internal sealed class Wizard : Panel
         card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         card.VerticalAlignment = VerticalAlignment.Top;
         card.Classes.Set("active", selected);
-        AutomationProperties.SetName(card, selected ? $"{title}, chosen" : title);
+        AutomationProperties.SetName(card, selected ? T($"{title}, chosen", $"{title}, gewählt") : title);
         card.Click += (_, _) =>
         {
             choose();
@@ -648,7 +649,7 @@ internal sealed class Wizard : Panel
     /// <summary>A tile that is dragged onto the glowing key. A click, or Enter, puts it there as well.</summary>
     private Button Tile(string icon, string name, Action place)
     {
-        var tile = Ui.Button("", "ghost", "Drag it onto the glowing key");
+        var tile = Ui.Button("", "ghost", T("Drag it onto the glowing key", "Zieh es auf die leuchtende Taste"));
         tile.Width = 78;
         tile.Padding = new Thickness(4, 10);
         tile.Background = Ui.Raised;

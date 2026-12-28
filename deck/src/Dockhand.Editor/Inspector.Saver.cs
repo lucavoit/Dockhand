@@ -7,20 +7,21 @@ using Avalonia.Media.Imaging;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Runtime;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
 /// <summary>The sidebar of the screensaver page: the selected key, the background, and when it shows.</summary>
 internal sealed partial class Inspector
 {
-    private static readonly IReadOnlyList<SettingField> TileFields = SettingsSchema.ForSettings(typeof(SaverTile));
+    private static IReadOnlyList<SettingField> TileFields => SettingsSchema.ForSettings(typeof(SaverTile));
 
     private void BuildSaver()
     {
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(2, 0, -6, 0) };
-        head.Children.Add(new TextBlock { Text = "Screensaver", FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = T("Screensaver", "Bildschirmschoner"), FontSize = 22, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, VerticalAlignment = VerticalAlignment.Center });
         var shows = _session.SaverShows;
-        var show = Ui.Button(shows ? "Stop" : "Show it on the deck", "ghost", !_session.Live ? "Start Dockhand to try this" : shows ? "Brings the keys back" : "Any press ends it");
+        var show = Ui.Button(shows ? T("Stop", "Stopp") : T("Show it on the deck", "Auf dem Deck zeigen"), "ghost", !_session.Live ? T("Start Dockhand to try this", "Starte Dockhand, um das auszuprobieren") : shows ? T("Brings the keys back", "Holt die Tasten zurück") : T("Any press ends it", "Jeder Druck beendet ihn"));
         show.Name = "ShowSaver";
         show.IsEnabled = _session.Live;
         show.Click += async (_, _) => await _session.ShowSaverAsync(!shows);
@@ -30,7 +31,7 @@ internal sealed partial class Inspector
 
         var control = _session.Selected;
         var tile = _session.TileOf(control);
-        var (name, about) = tile is null ? ("Only the background", "Drag a tile here, or click one below, to show something on top.") : Shelf.SaverText(tile.Show);
+        var (name, about) = tile is null ? (T("Only the background", "Nur der Hintergrund"), T("Drag a tile here, or click one below, to show something on top.", "Zieh eine Kachel hierher oder klick unten auf eine, um etwas darauf zu zeigen.")) : Shelf.SaverText(tile.Show);
         var card = Section(null);
         card.Children.Add(OneCard(new Border
         {
@@ -42,7 +43,7 @@ internal sealed partial class Inspector
             var editor = new SettingsEditor(TileFields, JsonSerializer.SerializeToElement(tile, ProfileJson.Options));
             foreach (var field in TileFields.Where(f => SaverTile.Uses(tile.Show, f.Key)))
                 card.Children.Add(FieldEditor(editor, field, v => _session.SetTileSettings(control, v)));
-            var remove = Ui.Button("Remove", "ghost", "Shows only the background. Undo brings it back.");
+            var remove = Ui.Button(T("Remove", "Entfernen"), "ghost", T("Shows only the background. Undo brings it back.", "Zeigt nur den Hintergrund. Rückgängig holt es zurück."));
             remove.Name = "RemoveTile";
             remove.HorizontalAlignment = HorizontalAlignment.Left;
             remove.Margin = new Thickness(-12, 0, 0, -6);
@@ -57,7 +58,7 @@ internal sealed partial class Inspector
             foreach (var key in keys)
                 to.Children.Add(FieldEditor(screen, _session.Catalog.ScreenFields.First(f => f.Key == key), v => _session.SetScreen(v)));
         }
-        AddFields(Section("Background of all keys"), "screensaverImage", "screensaverFit", "screensaverScale", "screensaverBackground");
-        AddFields(Section("When it shows"), "screensaverWhenLocked", "screensaverAfterMinutes", "sleepAfterMinutes");
+        AddFields(Section(T("Background of all keys", "Hintergrund aller Tasten")), "screensaverImage", "screensaverFit", "screensaverScale", "screensaverBackground");
+        AddFields(Section(T("When it shows", "Wann er erscheint")), "screensaverWhenLocked", "screensaverAfterMinutes", "sleepAfterMinutes");
     }
 }

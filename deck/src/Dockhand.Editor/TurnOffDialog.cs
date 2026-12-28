@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -14,7 +15,7 @@ internal sealed class TurnOffDialog : Window
 
     public TurnOffDialog(string name, IReadOnlyList<(string Page, string Control)> uses)
     {
-        Title = $"Turn {name} off?";
+        Title = T($"Turn {name} off?", $"{name} ausschalten?");
         Width = 460;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -34,7 +35,7 @@ internal sealed class TurnOffDialog : Window
             places.Children.Add(row);
         }
         if (pages.Count > MaxPages)
-            places.Children.Add(new TextBlock { Text = $"and {pages.Count - MaxPages} more pages", Foreground = Ui.Dim, FontSize = 13 });
+            places.Children.Add(new TextBlock { Text = T($"and {pages.Count - MaxPages} more pages", $"und {pages.Count - MaxPages} weitere Seiten"), Foreground = Ui.Dim, FontSize = 13 });
 
         Button Choice(string id, string kind, string text, string about, TurnOffChoice choice)
         {
@@ -56,7 +57,7 @@ internal sealed class TurnOffDialog : Window
             button.Click += (_, _) => Close(choice);
             return button;
         }
-        var cancel = Ui.Button("Cancel", "ghost");
+        var cancel = Ui.Button(T("Cancel", "Abbrechen"), "ghost");
         cancel.Name = "CancelOff";
         cancel.IsCancel = true;
         cancel.HorizontalAlignment = HorizontalAlignment.Right;
@@ -66,11 +67,11 @@ internal sealed class TurnOffDialog : Window
             Margin = new Thickness(22, 20), Spacing = 14,
             Children =
             {
-                new TextBlock { Text = $"Turn {name} off?", FontSize = 20, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, Foreground = Ui.Text },
-                new TextBlock { Text = uses.Count == 1 ? "It is used in one place:" : $"It is used in {uses.Count} places:", Foreground = Ui.Dim, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = T($"Turn {name} off?", $"{name} ausschalten?"), FontSize = 20, FontWeight = FontWeight.SemiBold, FontFamily = Ui.DisplayFont, Foreground = Ui.Text },
+                new TextBlock { Text = uses.Count == 1 ? T("It is used in one place:", "Es wird an einer Stelle verwendet:") : T($"It is used in {uses.Count} places:", $"Es wird an {uses.Count} Stellen verwendet:"), Foreground = Ui.Dim, TextWrapping = TextWrapping.Wrap },
                 new ScrollViewer { MaxHeight = 170, Content = places },
-                Choice("KeepDimmed", "primary", "Keep them, dimmed", $"They do nothing until you turn {name} on again.", TurnOffChoice.Keep),
-                Choice("RemoveUses", "quiet", "Remove them", "Takes it off your keys, buttons and knobs. Undo brings everything back.", TurnOffChoice.Remove),
+                Choice("KeepDimmed", "primary", T("Keep them, dimmed", "Behalten, abgedunkelt"), T($"They do nothing until you turn {name} on again.", $"Sie tun nichts, bis du {name} wieder einschaltest."), TurnOffChoice.Keep),
+                Choice("RemoveUses", "quiet", T("Remove them", "Entfernen"), T("Takes it off your keys, buttons and knobs. Undo brings everything back.", "Nimmt es von deinen Tasten, Knöpfen und Reglern. Rückgängig holt alles zurück."), TurnOffChoice.Remove),
                 cancel,
             },
         };

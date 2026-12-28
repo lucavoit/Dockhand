@@ -1,9 +1,11 @@
+using Dockhand.Core;
 using System.ComponentModel;
 using System.Globalization;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Water;
 
@@ -35,20 +37,20 @@ internal static class WaterText
 {
     public static readonly SKColor Blue = KeyCanvas.Color("#22b8cf");
 
-    public static string Liters(double ml) => (ml / 1000).ToString("0.##", CultureInfo.InvariantCulture) + " L";
+    public static string Liters(double ml) => (ml / 1000).ToString("0.##", Texts.Culture) + " L";
 
     /// <summary>Whole minutes, never 0: then it would be due.</summary>
     public static int Minutes(TimeSpan next) => Math.Max(1, (int)Math.Ceiling(next.TotalMinutes));
 
     public static string Why(WaterStatus s) => s.Reminder switch
     {
-        Reminder.Due => "drink now",
-        Reminder.Reached => "goal reached",
-        Reminder.Early => $"from {s.Settings.Hours.From:0}:00",
-        Reminder.Over => "done for today",
-        Reminder.Paused => "Toggl isn't running",
-        Reminder.Off => "reminders off",
-        _ => $"next in {In(s.Next)}",
+        Reminder.Due => T("drink now", "jetzt trinken"),
+        Reminder.Reached => T("goal reached", "Ziel erreicht"),
+        Reminder.Early => T($"from {s.Settings.Hours.From:0}:00", $"ab {s.Settings.Hours.From:0}:00"),
+        Reminder.Over => T("done for today", "für heute fertig"),
+        Reminder.Paused => T("Toggl isn't running", "Toggl läuft nicht"),
+        Reminder.Off => T("reminders off", "Erinnerung aus"),
+        _ => T($"next in {In(s.Next)}", $"wieder in {In(s.Next)}"),
     };
 
     public static string In(TimeSpan next) => Minutes(next) is var m && m < 60 ? $"{m} min" : $"{m / 60} h {m % 60:00}";
@@ -63,7 +65,7 @@ public sealed class WaterAction(WaterService water) : DeckAction<WaterKeySetting
     /// <summary>Yesterday's amount is wrong today, so it never comes from the frame cache.</summary>
     public override bool IsAnimated => true;
 
-    public override ActionFace? Face => new(Settings.Label is { Length: > 0 } l ? l : Settings.Press switch { "undo" => "Undo drink", "snooze" => "Drink later", _ => "Drink water" },
+    public override ActionFace? Face => new(Settings.Label is { Length: > 0 } l ? l : Settings.Press switch { "undo" => T("Undo drink", "Glas zurücknehmen"), "snooze" => T("Drink later", "Später trinken"), _ => T("Drink water", "Wasser trinken") },
         Accent, ActionFaces.IconOf("glass-water", Accent));
 
     public override Task OnAppearAsync()
@@ -117,27 +119,27 @@ public sealed class WaterAction(WaterService water) : DeckAction<WaterKeySetting
         switch (Settings.Show)
         {
             case "next":
-                Head(canvas, label ?? "Next drink");
+                Head(canvas, label ?? T("Next drink", "Nächstes Glas"));
                 DrawNext(canvas, s);
                 break;
             case "day":
-                Head(canvas, label ?? "Today");
+                Head(canvas, label ?? T("Today", "Heute"));
                 DrawDay(canvas, s, ink);
-                Foot(canvas, known ? $"{WaterText.Liters(s.Today)} of {WaterText.Liters(s.Goal)}" : "0 L");
+                Foot(canvas, known ? T($"{WaterText.Liters(s.Today)} of {WaterText.Liters(s.Goal)}", $"{WaterText.Liters(s.Today)} von {WaterText.Liters(s.Goal)}") : "0 L");
                 break;
             case "week":
-                Head(canvas, label ?? "7 days");
+                Head(canvas, label ?? T("7 days", "7 Tage"));
                 DrawWeek(canvas, s, ink);
-                Foot(canvas, known ? $"goal {WaterText.Liters(s.Goal)}" : "goal");
+                Foot(canvas, known ? T($"goal {WaterText.Liters(s.Goal)}", $"Ziel {WaterText.Liters(s.Goal)}") : T("goal", "Ziel"));
                 break;
             case "streak":
-                Head(canvas, label ?? "Streak");
+                Head(canvas, label ?? T("Streak", "Serie"));
                 canvas.Icon("flame", KeyCanvas.Center, 54, 34, Accent);
                 canvas.Text(s.Streak.ToString(CultureInfo.InvariantCulture), KeyCanvas.Center, 105, 38, Theme.Text, FontWeight.Bold);
-                Foot(canvas, s.Streak == 1 ? "day at goal" : "days at goal");
+                Foot(canvas, s.Streak == 1 ? T("day at goal", "Tag am Ziel") : T("days at goal", "Tage am Ziel"));
                 break;
             default:
-                Head(canvas, label ?? (known ? $"of {WaterText.Liters(s.Goal)}" : "Today"));
+                Head(canvas, label ?? (known ? T($"of {WaterText.Liters(s.Goal)}", $"von {WaterText.Liters(s.Goal)}") : T("Today", "Heute")));
                 DrawGlass(canvas, s.Level, ink);
                 canvas.Text(WaterText.Liters(s.Today), KeyCanvas.Center, 128, 20, Theme.Text, FontWeight.Bold);
                 break;
@@ -161,7 +163,7 @@ public sealed class WaterAction(WaterService water) : DeckAction<WaterKeySetting
                 break;
             case Reminder.Due:
                 canvas.Icon("glass-water", KeyCanvas.Center, 62, 40, Accent);
-                canvas.Text("Drink", KeyCanvas.Center, 116, 26, Theme.Text, FontWeight.Bold);
+                canvas.Text(T("Drink", "Trink"), KeyCanvas.Center, 116, 26, Theme.Text, FontWeight.Bold);
                 break;
             default:
                 canvas.Icon(s.Reminder switch { Reminder.Reached => "check", Reminder.Off => "bell-off", _ => "clock" }, KeyCanvas.Center, 64, 40, s.Reminder == Reminder.Reached ? Theme.Ok : Theme.Dim);
@@ -231,9 +233,9 @@ public sealed class WaterRemindersAction(WaterService water) : DeckAction<WaterR
 {
     public override bool IsAnimated => true;
 
-    private string Label => Settings.Label is { Length: > 0 } l ? l : Title ?? "Reminders";
+    private string Label => Settings.Label is { Length: > 0 } l ? l : Title ?? T("Reminders", "Erinnerungen");
 
-    public override ActionFace? Face => new(Settings.Label is { Length: > 0 } l ? l : "Water reminders", WaterText.Blue, ActionFaces.IconOf("bell", WaterText.Blue));
+    public override ActionFace? Face => new(Settings.Label is { Length: > 0 } l ? l : T("Water reminders", "Trinkerinnerungen"), WaterText.Blue, ActionFaces.IconOf("bell", WaterText.Blue));
 
     public override ActionNow? StateNow => water.RemindersOn ? new(WaterText.Blue, "bell") : new(Theme.Error, "bell-off");
 
@@ -265,6 +267,6 @@ public sealed class WaterRemindersAction(WaterService water) : DeckAction<WaterR
             canvas.Surface(on ? WaterText.Blue : Theme.Error);
         canvas.Text(canvas.Fit(Label, 112, 16, FontWeight.SemiBold), KeyCanvas.Center, 28, 16, Theme.Dim, FontWeight.SemiBold);
         canvas.Icon(on ? "bell" : "bell-off", KeyCanvas.Center, 64, 42, on ? WaterText.Blue : Theme.Error);
-        canvas.Text(on ? "On" : "Off", KeyCanvas.Center, 118, 26, Theme.Text, FontWeight.Bold);
+        canvas.Text(on ? T("On", "Ein") : T("Off", "Aus"), KeyCanvas.Center, 118, 26, Theme.Text, FontWeight.Bold);
     }
 }

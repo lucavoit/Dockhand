@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Dockhand.Core.Actions;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -55,12 +56,12 @@ internal abstract partial class FormPanel
             try
             {
                 await Task.Delay(SearchDelay, mine.Token);
-                Say("Searching\u2026");
+                Say(T("Searching\u2026", "Sucht…"));
                 var answer = await search.FindAsync(text, key => editor.Get(key)?.ToString(), mine.Token);
                 if (mine.IsCancellationRequested)
                     return;
                 found = answer;
-                Say(found.Count == 0 ? "Nothing found." : null);
+                Say(found.Count == 0 ? T("Nothing found.", "Nichts gefunden.") : null);
                 results.Children.Clear();
                 foreach (var result in found)
                 {
@@ -127,7 +128,7 @@ internal abstract partial class FormPanel
         }
         StackPanel AccountView(ISettingAccount needed)
         {
-            var change = Ui.Button("Change key", "ghost");
+            var change = Ui.Button(T("Change key", "Schlüssel ändern"), "ghost");
             change.Name = "ChangeKey";
             StackPanel form = null!;
             form = TokenForm(needed, Say, () =>

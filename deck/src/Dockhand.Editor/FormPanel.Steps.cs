@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Control = Avalonia.Controls.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -19,16 +20,16 @@ internal abstract partial class FormPanel
     private static WrapPanel ColorInput(SettingField field, string current, Action<string?> apply)
     {
         var row = new WrapPanel { ItemSpacing = 5, LineSpacing = 5 };
-        var any = Ui.Button("", "bare", "Pick any color");
+        var any = Ui.Button("", "bare", T("Pick any color", "Beliebige Farbe wählen"));
         any.Name = "PickColor_" + field.Key;
         any.Padding = new Thickness(0);
         var presets = new List<(string Hex, Border Dot)>();
-        var clear = Ui.Button("", "ghost", "Back to the usual color");
+        var clear = Ui.Button("", "ghost", T("Back to the usual color", "Zurück zur üblichen Farbe"));
         clear.Name = "ClearColor_" + field.Key;
         clear.Content = IconView("x", 13);
         clear.Padding = new Thickness(5);
         clear.VerticalAlignment = VerticalAlignment.Center;
-        Avalonia.Automation.AutomationProperties.SetName(clear, field.Label + ": back to the usual one");
+        Avalonia.Automation.AutomationProperties.SetName(clear, field.Label + T(": back to the usual one", ": zurück zur üblichen"));
         void Show()
         {
             var set = Color.TryParse(current, out var color);
@@ -37,7 +38,7 @@ internal abstract partial class FormPanel
                 Width = 30, Height = 30, CornerRadius = new CornerRadius(8), BorderBrush = Ui.FieldLineHover, BorderThickness = new Thickness(1),
                 Background = set ? new SolidColorBrush(color) : Ui.Raised, Child = set ? null : IconView("palette", 15, Ui.Dim),
             };
-            Avalonia.Automation.AutomationProperties.SetName(any, set ? $"{field.Label}: {current}" : $"{field.Label}: the usual one");
+            Avalonia.Automation.AutomationProperties.SetName(any, set ? $"{field.Label}: {current}" : T($"{field.Label}: the usual one", $"{field.Label}: die übliche"));
             foreach (var (hex, dot) in presets)
                 dot.BorderBrush = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase) ? Ui.Text : Ui.Line;
             clear.IsVisible = set;
@@ -82,7 +83,7 @@ internal abstract partial class FormPanel
         var box = new TextBox { Name = "Field_" + field.Key, Text = current, PlaceholderText = field.Example };
         box.TextChanged += (_, _) => apply(box.Text);
         Avalonia.Automation.AutomationProperties.SetName(box, field.Label);
-        var choose = Ui.Button("Choose\u2026", "ghost", "One of the programs that are open now");
+        var choose = Ui.Button(T("Choose\u2026", "Wählen…"), "ghost", T("One of the programs that are open now", "Eines der Programme, die gerade offen sind"));
         choose.Name = "Choose_" + field.Key;
         choose.Foreground = Ui.AmberInk;
         var list = new MenuFlyout { Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedRight };
@@ -96,7 +97,7 @@ internal abstract partial class FormPanel
                 list.Items.Add(item);
             }
             if (list.Items.Count == 0)
-                list.Items.Add(new MenuItem { Header = "No programs are open", IsEnabled = false });
+                list.Items.Add(new MenuItem { Header = T("No programs are open", "Keine Programme offen"), IsEnabled = false });
         };
         choose.Flyout = list;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,Auto"), Name = "Program_" + field.Key };
@@ -113,8 +114,8 @@ internal abstract partial class FormPanel
         var name = new TextBox { Name = "Field_" + field.Key, Text = current, PlaceholderText = field.Example };
         Avalonia.Automation.AutomationProperties.SetName(name, field.Label);
         var password = new TextBox { Name = "Password_" + field.Key, PasswordChar = '\u2022' };
-        Avalonia.Automation.AutomationProperties.SetName(password, "Password");
-        var save = Ui.Button("Save", "primary");
+        Avalonia.Automation.AutomationProperties.SetName(password, T("Password", "Passwort"));
+        var save = Ui.Button(T("Save", "Speichern"), "primary");
         save.Name = "SavePassword";
         var status = new TextBlock { Name = "PasswordStatus", FontSize = 12, TextWrapping = TextWrapping.Wrap };
         string Name() => (name.Text ?? "").Trim();
@@ -129,16 +130,16 @@ internal abstract partial class FormPanel
             }
             catch (Exception ex)
             {
-                Say($"Couldn't look it up: {ex.Message}", Ui.Error);
+                Say(T($"Couldn't look it up: {ex.Message}", $"Nachsehen hat nicht geklappt: {ex.Message}"), Ui.Error);
                 return;
             }
-            password.PlaceholderText = saved ? "Type a new one to replace it" : "The password";
+            password.PlaceholderText = saved ? T("Type a new one to replace it", "Tipp ein neues ein, um es zu ersetzen") : T("The password", "Das Passwort");
             if (IsOwn())
-                Say("Dockhand uses this name itself. Pick another one.", Ui.Error);
+                Say(T("Dockhand uses this name itself. Pick another one.", "Diesen Namen verwendet Dockhand selbst. Nimm einen anderen."), Ui.Error);
             else if (saved)
-                Say("\u2713 Saved on this PC by Windows, not in your Dockhand profile.", Ui.Ok);
+                Say(T("\u2713 Saved on this PC by Windows, not in your Dockhand profile.", "✓ Von Windows auf diesem PC gespeichert, nicht in deinem Dockhand-Profil."), Ui.Ok);
             else
-                Say(Name().Length == 0 ? "Give it a name and save the password. Windows keeps it on this PC, never in your Dockhand profile." : "Not saved on this PC yet. Until then, a press does nothing.", Ui.AmberInk);
+                Say(Name().Length == 0 ? T("Give it a name and save the password. Windows keeps it on this PC, never in your Dockhand profile.", "Gib ihm einen Namen und speichere das Passwort. Windows bewahrt es auf diesem PC auf, nie in deinem Dockhand-Profil.") : T("Not saved on this PC yet. Until then, a press does nothing.", "Noch nicht auf diesem PC gespeichert. Bis dahin tut ein Druck nichts."), Ui.AmberInk);
         }
         void Save()
         {
@@ -146,7 +147,7 @@ internal abstract partial class FormPanel
                 return;
             if (Name().Length == 0 || string.IsNullOrEmpty(password.Text))
             {
-                Say(Name().Length == 0 ? "Give it a name first." : "Type the password first.", Ui.AmberInk);
+                Say(Name().Length == 0 ? T("Give it a name first.", "Gib ihm zuerst einen Namen.") : T("Type the password first.", "Tipp zuerst das Passwort ein."), Ui.AmberInk);
                 (Name().Length == 0 ? name : password).Focus();
                 return;
             }
@@ -158,7 +159,7 @@ internal abstract partial class FormPanel
             }
             catch (Exception ex)
             {
-                Say($"Couldn't save it: {ex.Message}", Ui.Error);
+                Say(T($"Couldn't save it: {ex.Message}", $"Speichern hat nicht geklappt: {ex.Message}"), Ui.Error);
             }
         }
         name.TextChanged += (_, _) =>
@@ -182,7 +183,7 @@ internal abstract partial class FormPanel
         return new StackPanel { Name = "Secret_" + field.Key, Spacing = 7, Children = { name, line, status } };
     }
 
-    private static readonly (int Ms, string Name)[] Waits = [(0, "Goes on at once"), (100, "Waits 0.1 seconds"), (250, "Waits a quarter of a second"), (500, "Waits half a second"), (1000, "Waits 1 second"), (2000, "Waits 2 seconds"), (5000, "Waits 5 seconds")];
+    private static (int Ms, string Name)[] Waits => [(0, T("Goes on at once", "Geht sofort weiter")), (100, T("Waits 0.1 seconds", "Wartet 0,1 Sekunden")), (250, T("Waits a quarter of a second", "Wartet eine Viertelsekunde")), (500, T("Waits half a second", "Wartet eine halbe Sekunde")), (1000, T("Waits 1 second", "Wartet 1 Sekunde")), (2000, T("Waits 2 seconds", "Wartet 2 Sekunden")), (5000, T("Waits 5 seconds", "Wartet 5 Sekunden"))];
 
     /// <summary>
     /// Actions that run one after the other, or a single one: picked from a list, sorted with arrows, and each with
@@ -234,7 +235,7 @@ internal abstract partial class FormPanel
             {
                 var (index, step) = (i, steps[i]);
                 var slot = new Slot { Action = IdOf(step), Settings = step["settings"] is JsonObject set ? JsonSerializer.SerializeToElement(set) : null };
-                var head = Ui.Button("", "ghost", "Change its settings");
+                var head = Ui.Button("", "ghost", T("Change its settings", "Einstellungen ändern"));
                 head.Name = $"Step_{field.Key}_{index}";
                 head.HorizontalAlignment = HorizontalAlignment.Stretch;
                 head.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -259,10 +260,10 @@ internal abstract partial class FormPanel
                 }
                 if (several && steps.Count > 1)
                 {
-                    Put(Small("chevron-up", $"StepUp_{index}", "Move up", index > 0, () => Swap(index - 1)), 1);
-                    Put(Small("chevron-down", $"StepDown_{index}", "Move down", index < steps.Count - 1, () => Swap(index + 1)), 2);
+                    Put(Small("chevron-up", $"StepUp_{index}", T("Move up", "Nach oben"), index > 0, () => Swap(index - 1)), 1);
+                    Put(Small("chevron-down", $"StepDown_{index}", T("Move down", "Nach unten"), index < steps.Count - 1, () => Swap(index + 1)), 2);
                 }
-                Put(Small("x", $"StepRemove_{field.Key}_{index}", "Remove", true, () =>
+                Put(Small("x", $"StepRemove_{field.Key}_{index}", T("Remove", "Entfernen"), true, () =>
                 {
                     open = -1;
                     Change(l => l.RemoveAt(index));
@@ -292,7 +293,7 @@ internal abstract partial class FormPanel
             if (several && index < count - 1)
             {
                 var now = (int?)Read()[index]["delayMs"] ?? 0;
-                var waits = Waits.Any(w => w.Ms == now) ? Waits.ToList() : [.. Waits, (now, $"Waits {now / 1000.0:0.##} seconds")];
+                var waits = Waits.Any(w => w.Ms == now) ? Waits.ToList() : [.. Waits, (now, T($"Waits {now / 1000.0:0.##} seconds", $"Wartet {now / 1000.0:0.##} Sekunden"))];
                 var wait = new ComboBox { Name = "StepWait", HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = waits.Select(w => w.Name).ToList(), SelectedIndex = waits.FindIndex(w => w.Ms == now) };
                 wait.SelectionChanged += (_, _) =>
                 {
@@ -302,11 +303,11 @@ internal abstract partial class FormPanel
                     steps[index]["delayMs"] = waits[wait.SelectedIndex].Ms;
                     Write(steps);
                 };
-                form.Children.Add(Field("Before the next action", wait, null));
+                form.Children.Add(Field(T("Before the next action", "Vor der nächsten Aktion"), wait, null));
             }
             AddRare(form, "step-more", [.. fields.Where(f => !f.IsLook && f.Advanced)], Editor);
             if (form.Children.Count == 0)
-                form.Children.Add(new TextBlock { Text = "Nothing to set up here.", Foreground = Ui.Dim, FontSize = 12 });
+                form.Children.Add(new TextBlock { Text = T("Nothing to set up here.", "Hier gibt es nichts einzustellen."), Foreground = Ui.Dim, FontSize = 12 });
             return new Border { Child = form, Padding = new Thickness(10, 12), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(10), Background = Ui.Surface, BorderBrush = Ui.Line, BorderThickness = new Thickness(1) };
         }
 
@@ -316,7 +317,7 @@ internal abstract partial class FormPanel
             var add = new ComboBox
             {
                 Name = "AddStep_" + field.Key, HorizontalAlignment = HorizontalAlignment.Stretch,
-                PlaceholderText = several ? "Add an action\u2026" : "Choose an action\u2026", ItemsSource = actions.Select(a => a.DisplayName).ToList(),
+                PlaceholderText = several ? T("Add an action\u2026", "Aktion hinzufügen…") : T("Choose an action\u2026", "Aktion wählen…"), ItemsSource = actions.Select(a => a.DisplayName).ToList(),
             };
             add.SelectionChanged += (_, _) =>
             {

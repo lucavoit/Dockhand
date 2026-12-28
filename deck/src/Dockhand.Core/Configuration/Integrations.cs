@@ -10,6 +10,8 @@ namespace Dockhand.Core.Configuration;
 /// </summary>
 public sealed record Integration(string Id, string Name, string About, string Icon, SKColor Color)
 {
+    public string Name { get => Texts.Of(field); init; } = Name;
+    public string About { get => Texts.Of(field); init; } = About;
     public IReadOnlyList<string> Actions { get; init; } = [];
     public IReadOnlyList<string> Menus { get; init; } = [];
     public IReadOnlyList<string> Cards { get; init; } = [];

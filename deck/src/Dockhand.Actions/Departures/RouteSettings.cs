@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using Dockhand.Core.Actions;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Departures;
 
@@ -73,7 +74,7 @@ public class RouteSettings
 
     [Advanced]
     [Choices("trains and buses", "only trains", "only buses and trams")]
-    public string Show { get; set; } = "trains and buses";
+    public string Show { get; set; } = T("trains and buses", "Züge und Busse");
 
     [DisplayName("Only these lines")]
     [Description("For example S1 or 100, one per line. Empty = all.")]
@@ -118,9 +119,9 @@ internal static class DepartureText
     public static string Clock(DateTimeOffset t) => t.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>"12 min", "1 h 20", or the day for tomorrow.</summary>
-    public static string In(TimeSpan t) => t.TotalMinutes < 1 ? "now" : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min" : $"{(int)t.TotalHours} h {t.Minutes:00}";
+    public static string In(TimeSpan t) => t.TotalMinutes < 1 ? T("now", "jetzt") : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min" : $"{(int)t.TotalHours} h {t.Minutes:00}";
 
-    public static string Delay(Departure d) => d.Cancelled ? "cancelled" : !d.Live ? "timetable" : d.DelayMinutes switch { 0 => "on time", > 0 and var m => $"+{m} min", var m => $"\u2212{-m} min" };
+    public static string Delay(Departure d) => d.Cancelled ? T("cancelled", "fällt aus") : !d.Live ? T("timetable", "laut Plan") : d.DelayMinutes switch { 0 => T("on time", "pünktlich"), > 0 and var m => $"+{m} min", var m => $"\u2212{-m} min" };
 
     /// <summary>Old answers must not pass for live ones.</summary>
     public static bool IsOld(DepartureBoard board, DateTimeOffset now) => board.Error is not null && board.At is { } at && now - at > TimeSpan.FromMinutes(5);

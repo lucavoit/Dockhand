@@ -13,6 +13,7 @@ using LiveKey = Dockhand.Core.Rendering.LiveKey;
 using LiveLook = Dockhand.Core.Rendering.LiveLook;
 using LiveStateAttribute = Dockhand.Core.Rendering.LiveStateAttribute;
 using DeckControl = Dockhand.Device.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -25,7 +26,7 @@ internal sealed partial class Inspector
         if (states.Count == 0)
             return;
         var on = _session.Visuals.LiveStates;
-        var card = Folded("live", "Live states", on ? "How this key looks in each state. What you leave empty looks as usual." : "Live states are off. You turn them on under Deck.");
+        var card = Folded("live", T("Live states", "Live-Zustände"), on ? T("How this key looks in each state. What you leave empty looks as usual.", "Wie diese Taste in jedem Zustand aussieht. Was du leer lässt, sieht aus wie immer.") : T("Live states are off. You turn them on under Deck.", "Live-Zustände sind aus. Du schaltest sie unter „Deck“ ein."));
         if (!on)
             return;
         // A color set for the whole key counts for its states too, so it isn't a preset.
@@ -43,7 +44,7 @@ internal sealed partial class Inspector
             static JsonElement? Json(object? value) => value is null ? null : JsonSerializer.SerializeToElement(value);
             var fields = SettingsSchema.ForSettings(typeof(LiveLook)).Select(f => f.Key switch
             {
-                "color" => f with { Default = ownColor || state.Color.Length == 0 ? null : Json(state.Color), Description = state.Color.Length == 0 ? "Without one, the project's color." : null },
+                "color" => f with { Default = ownColor || state.Color.Length == 0 ? null : Json(state.Color), Description = state.Color.Length == 0 ? T("Without one, the project's color.", "Ohne eigene gilt die Farbe des Projekts.") : null },
                 "look" => f with { Default = Json(state.Look), Choices = state.Progress ? LiveLook.Measured : LiveLook.Simple },
                 _ => f with { Default = Json(state.Pulse) },
             }).ToList();
@@ -77,16 +78,16 @@ internal sealed partial class Inspector
         var visuals = _session.Visuals;
         AddForm(Section(null), new VisualSettings { LiveStates = visuals.LiveStates }, v => _session.SetVisuals(x => x.LiveStates = v.LiveStates));
         var album = visuals.Album ?? new AlbumSettings();
-        AddForm(Section("Album colors"), album, v => _session.SetVisuals(x => x.Album = v), f => f.Key == "keys" || album.Keys != AlbumSettings.None, reloadOn: "keys");
+        AddForm(Section(T("Album colors", "Albumfarben")), album, v => _session.SetVisuals(x => x.Album = v), f => f.Key == "keys" || album.Keys != AlbumSettings.None, reloadOn: "keys");
     }
 
-    private static string MotionName(string key, string value) => SettingsSchema.ForSettings(typeof(MotionSettings)).First(f => f.Key == key).NameOf(value).ToLowerInvariant();
+    private static string MotionName(string key, string value) => SettingsSchema.ForSettings(typeof(MotionSettings)).First(f => f.Key == key).NameOf(value) is var name && German ? name : name.ToLowerInvariant();
 
     private void BuildMotionScreen()
     {
         var motion = Section(null);
         AddForm(motion, _session.Visuals.Motion ?? new MotionSettings(), v => _session.SetVisuals(x => x.Motion = v));
-        var check = Ui.Button("Check my deck's speed", "ghost", _session.Live ? "All keys move for three seconds" : "Start Dockhand to try this");
+        var check = Ui.Button(T("Check my deck's speed", "Tempo meines Decks prüfen"), "ghost", _session.Live ? T("All keys move for three seconds", "Alle Tasten bewegen sich drei Sekunden lang") : T("Start Dockhand to try this", "Starte Dockhand, um das auszuprobieren"));
         check.Name = "CheckSpeed";
         check.IsEnabled = _session.Live;
         check.HorizontalAlignment = HorizontalAlignment.Left;
@@ -96,11 +97,11 @@ internal sealed partial class Inspector
         {
             check.IsEnabled = false;
             result.IsVisible = true;
-            result.Text = "Watch the keys: the bar should move without jumps\u2026";
+            result.Text = T("Watch the keys: the bar should move without jumps\u2026", "Schau auf die Tasten: Der Balken sollte sich ohne Sprünge bewegen…");
             var speed = await _session.MeasureSpeedAsync();
-            result.Text = speed is null ? "No deck answered. Is it plugged in?"
-                : $"Your deck took {speed.PicturesPerSecond:0} pictures a second on all {speed.Keys} keys. "
-                    + (speed.IsFull ? "That is enough for every animation." : "Animations take as long as planned, with fewer steps.");
+            result.Text = speed is null ? T("No deck answered. Is it plugged in?", "Kein Deck hat geantwortet. Ist es angesteckt?")
+                : T($"Your deck took {speed.PicturesPerSecond:0} pictures a second on all {speed.Keys} keys. ", $"Dein Deck hat {speed.PicturesPerSecond:0} Bilder pro Sekunde auf allen {speed.Keys} Tasten geschafft. ")
+                    + (speed.IsFull ? T("That is enough for every animation.", "Das reicht für jede Animation.") : T("Animations take as long as planned, with fewer steps.", "Animationen dauern so lange wie geplant, mit weniger Schritten."));
             check.IsEnabled = _session.Live;
         };
         motion.Children.Add(check);

@@ -3,6 +3,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Connect;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Popups;
 
@@ -23,10 +24,10 @@ public sealed class AppListMenu(ConnectHub hub) : ChoiceMenu
 
     protected override string Heading => Target is { } t ? $"{AppName}: {t.List}" : Title;
 
-    protected override string EmptyText => Target is not { } t ? "Pick an app and its list in this menu's settings"
-        : hub.List(t.App, t.List) is { Count: 0 } ? "The list is empty"
-        : !hub.IsOnline(t.App) && hub.LaunchOf(t.App) is null ? $"{AppName} is not running"
-        : hub.List(t.App, t.List) is null ? $"{AppName} has no list '{t.List}'" : "Loading…";
+    protected override string EmptyText => Target is not { } t ? T("Pick an app and its list in this menu's settings", "Wähl in den Einstellungen dieses Menüs eine App und ihre Liste")
+        : hub.List(t.App, t.List) is { Count: 0 } ? T("The list is empty", "Die Liste ist leer")
+        : !hub.IsOnline(t.App) && hub.LaunchOf(t.App) is null ? T($"{AppName} is not running", $"{AppName} läuft nicht")
+        : hub.List(t.App, t.List) is null ? T($"{AppName} has no list '{t.List}'", $"{AppName} hat keine Liste „{t.List}“") : T("Loading…", "Lädt…");
 
     protected override IReadOnlyList<MenuChoice> Choices
     {
@@ -50,7 +51,7 @@ public sealed class AppListMenu(ConnectHub hub) : ChoiceMenu
         return async () =>
         {
             if (!await hub.EnsureOnlineAsync(t.App, TimeSpan.FromSeconds(10)))
-                throw new InvalidOperationException($"{AppName} is not running");
+                throw new InvalidOperationException(T($"{AppName} is not running", $"{AppName} läuft nicht"));
             hub.Pick(t.App, t.List, item, menu);
         };
     }

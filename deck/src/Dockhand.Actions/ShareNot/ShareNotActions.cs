@@ -4,6 +4,7 @@ using Dockhand.Actions.Desktop;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.ShareNot;
 
@@ -14,23 +15,23 @@ public static class CaptureTools
 
     public sealed record Tool(string Id, string Name, string Icon, string? Command, bool ForVideo);
 
-    public static readonly IReadOnlyList<Tool> All =
+    public static IReadOnlyList<Tool> All =>
     [
-        new("edit", "Edit", "pencil", "ImageEditor", true),
-        new("copy", "Copy", "copy", null, true),
-        new("pin", "Pin on top", "pin", "PinToScreen", false),
-        new("readText", "Read its text", "scan-text", "OCR", false),
-        new("folder", "Show in folder", "folder-open", null, true),
+        new("edit", T("Edit", "Bearbeiten"), "pencil", "ImageEditor", true),
+        new("copy", T("Copy", "Kopieren"), "copy", null, true),
+        new("pin", T("Pin on top", "Oben anheften"), "pin", "PinToScreen", false),
+        new("readText", T("Read its text", "Text auslesen"), "scan-text", "OCR", false),
+        new("folder", T("Show in folder", "Im Ordner zeigen"), "folder-open", null, true),
     ];
 
     public static Tool Get(string id) => All.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase)) ?? All[0];
 
     public static void Use(ShareNotClient client, Tool tool)
     {
-        var path = client.LatestPath() ?? throw new InvalidOperationException("ShareNot has no capture yet");
+        var path = client.LatestPath() ?? throw new InvalidOperationException(T("ShareNot has no capture yet", "ShareNot hat noch keine Aufnahme"));
         var video = ShareNotClient.IsVideo(path);
         if (video && !tool.ForVideo)
-            throw new InvalidOperationException("That needs a picture, and the latest capture is a video");
+            throw new InvalidOperationException(T("That needs a picture, and the latest capture is a video", "Das braucht ein Bild, und die neueste Aufnahme ist ein Video"));
         switch (tool.Id)
         {
             case "copy":
@@ -90,7 +91,7 @@ public sealed class LatestCaptureAction(ShareNotClient client) : DeckAction<Late
     public override void RenderPlaceholder(KeyCanvas canvas)
     {
         canvas.Surface(CaptureTools.Green);
-        canvas.IconAndLabel((x, y, size) => canvas.Icon("image", x, y, size, CaptureTools.Green), Title ?? "Latest capture", Theme.Text);
+        canvas.IconAndLabel((x, y, size) => canvas.Icon("image", x, y, size, CaptureTools.Green), Title ?? T("Latest capture", "Neueste Aufnahme"), Theme.Text);
     }
 
     public override void Render(KeyCanvas canvas)
@@ -138,7 +139,7 @@ public sealed class UseCaptureAction(ShareNotClient client) : LabelledAction<Use
 /// <summary>sharenot.text: drag over anything on the screen to read its text.</summary>
 public sealed class ReadTextAction(ShareNotClient client) : LabelledAction<LabelSettings>
 {
-    protected override string DefaultLabel => "Read text";
+    protected override string DefaultLabel => T("Read text", "Text lesen");
     protected override string DefaultIcon => "scan-text";
     protected override SKColor DefaultAccent => KeyCanvas.Color("#38bdf8");
 
@@ -163,7 +164,7 @@ public sealed class WorkflowSettings : LabelSettings
 /// <summary>sharenot.workflow: runs a workflow made in ShareNot.</summary>
 public sealed class WorkflowAction(ShareNotClient client) : LabelledAction<WorkflowSettings>
 {
-    protected override string DefaultLabel => Settings.Workflow is { Length: > 0 } name ? name : "Workflow";
+    protected override string DefaultLabel => Settings.Workflow is { Length: > 0 } name ? name : T("Workflow", "Workflow");
     protected override string DefaultIcon => "workflow";
     protected override SKColor DefaultAccent => CaptureTools.Green;
 

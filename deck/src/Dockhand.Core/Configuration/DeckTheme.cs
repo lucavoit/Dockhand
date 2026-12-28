@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Dockhand.Core.Rendering;
 using Dockhand.Core.Rendering.Scenes;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Configuration;
 
@@ -173,6 +174,9 @@ public static class Themes
 
     private static DeckTheme Scene(string name, ThemeColors colors) => new() { Look = KeyStyle.Modern, Day = colors, Scene = name };
 
+    /// <summary>The name to show. The themes that come with Dockhand keep their English name in the profile.</summary>
+    public static string Title(string name) => IsBuiltIn(name) || Same(name, Mine) ? Texts.Of(name) : name;
+
     public static bool IsBuiltIn(string? name) => BuiltIn.Concat(Holidays).Any(b => Same(b.Name, name));
 
     internal static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
@@ -258,7 +262,7 @@ public static class Themes
         var text = new string([.. (name ?? "").Where(c => !char.IsControl(c))]).Trim();
         if (text.Length > MaxName)
             text = text[..(char.IsHighSurrogate(text[MaxName - 1]) ? MaxName - 1 : MaxName)].TrimEnd();
-        return text.Length == 0 ? "My theme" : text;
+        return text.Length == 0 ? T("My theme", "Mein Design") : text;
     }
 
     /// <summary>Turns the looks of a profile older than themes into the theme "My deck". The deck looks the same afterwards.</summary>

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Dockhand.Actions.Desktop;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Deck;
 
@@ -29,10 +30,10 @@ public sealed class PageAction(IDeckPages? pages = null) : LabelledAction<PageSe
 
     protected override string DefaultLabel => Settings.Page switch
     {
-        "next" => "Next page",
-        "previous" => "Prev page",
-        "back" => "Back",
-        "home" => "Home",
+        "next" => T("Next page", "Nächste Seite"),
+        "previous" => T("Prev page", "Seite zurück"),
+        "back" => T("Back", "Zurück"),
+        "home" => T("Home", "Start"),
         var page => page,
     };
 
@@ -100,7 +101,7 @@ public sealed class MultiStep
 /// <summary>deck.multi: runs several actions in order, with optional delays.</summary>
 public sealed class MultiAction : LabelledAction<MultiSettings>
 {
-    protected override string DefaultLabel => "Multi";
+    protected override string DefaultLabel => T("Multi", "Mehrere");
     protected override string? Glyph => "layers";
     protected override SkiaSharp.SKColor DefaultAccent => KeyCanvas.Color("#fb7185");
 
@@ -125,9 +126,9 @@ public sealed class ToggleSettings : LabelSettings
     [Format(SettingFormat.Steps)]
     public MultiStep Off { get; set; } = new();
     [DisplayName("Text while on")]
-    public string OnLabel { get; set; } = "On";
+    public string OnLabel { get; set; } = T("On", "Ein");
     [DisplayName("Text while off")]
-    public string OffLabel { get; set; } = "Off";
+    public string OffLabel { get; set; } = T("Off", "Aus");
 
     [DisplayName("Icon while on")]
     [Description("With icons, the key shows them instead of an On/Off badge.")]
@@ -166,7 +167,7 @@ public sealed class ToggleAction : DeckAction<ToggleSettings>
                 Settings.Label ?? Title ?? (_on ? Settings.OnLabel : Settings.OffLabel), Theme.Text, maxLines: 1, top: 20);
             return;
         }
-        canvas.TextBlock(Settings.Label ?? Title ?? "Toggle", 58, 22, Theme.Text, 2, 25, FontWeight.Bold);
+        canvas.TextBlock(Settings.Label ?? Title ?? T("Toggle", "Umschalter"), 58, 22, Theme.Text, 2, 25, FontWeight.Bold);
         var state = _on ? Settings.OnLabel : Settings.OffLabel;
         var offFill = canvas.Preset == KeyStyle.Modern ? Theme.Track : SkiaSharp.SKColors.White.WithAlpha(canvas.Preset == KeyStyle.Glass ? (byte)40 : (byte)200);
         canvas.Badge(state, 104, _on ? accent : offFill, _on ? KeyCanvas.Color("#111318") : Theme.Dim);

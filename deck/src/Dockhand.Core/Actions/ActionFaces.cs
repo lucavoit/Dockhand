@@ -3,6 +3,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using Microsoft.Extensions.DependencyInjection;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Actions;
 
@@ -45,7 +46,7 @@ public static class ActionFaces
             var menu = profile?.FindMenu(name);
             var registration = services.GetServices<PopupMenuRegistration>().FirstOrDefault(k => string.Equals(k.Id, menu?.Show, StringComparison.OrdinalIgnoreCase));
             var color = registration?.AccentOf(menu) ?? Theme.Accent;
-            (face, kind) = (new ActionFace(name, color, IconOf(menu?.Icon is { Length: > 0 } own ? own : registration?.Icon ?? "list", color)), "Opens a menu");
+            (face, kind) = (new ActionFace(name, color, IconOf(menu?.Icon is { Length: > 0 } own ? own : registration?.Icon ?? "list", color)), T("Opens a menu", "Öffnet ein Menü"));
         }
         else
             (face, kind) = Of(press.Action, null, press.Settings, registry, services);
@@ -69,7 +70,7 @@ public static class ActionFaces
             return Of(new ExtraPress { Action = entry.Action, Settings = entry.Settings, Menu = entry.Menu, Label = entry.Title, Icon = entry.Icon, Color = color }, profile, registry, services);
         }
         var tint = string.IsNullOrEmpty(color) ? Theme.Accent : KeyCanvas.Color(color);
-        return (new ActionFace(string.IsNullOrWhiteSpace(entry.Title) ? "More" : entry.Title, tint, IconOf(string.IsNullOrEmpty(entry.Icon) ? "ellipsis" : entry.Icon, tint)), "Fan");
+        return (new ActionFace(string.IsNullOrWhiteSpace(entry.Title) ? T("More", "Mehr") : entry.Title, tint, IconOf(string.IsNullOrEmpty(entry.Icon) ? "ellipsis" : entry.Icon, tint)), T("Fan", "Fächer"));
     }
 
     /// <summary>Draws a built-in icon in this color, or an image file as it is.</summary>

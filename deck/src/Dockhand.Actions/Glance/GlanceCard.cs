@@ -6,7 +6,11 @@ using SkiaSharp;
 namespace Dockhand.Actions.Glance;
 
 /// <summary>A kind of card, by the id used as "show" in the menu's cards.</summary>
-public sealed record GlanceCardKind(string Id, string Name, string Description, string Icon, SKColor Color, Type Type, Type SettingsType);
+public sealed record GlanceCardKind(string Id, string Name, string Description, string Icon, SKColor Color, Type Type, Type SettingsType)
+{
+    public string Name { get => Dockhand.Core.Texts.Of(field); init; } = Name;
+    public string Description { get => Dockhand.Core.Texts.Of(field); init; } = Description;
+}
 
 /// <summary>
 /// One row of a card. In the overview it takes one line, on the card's own page two:

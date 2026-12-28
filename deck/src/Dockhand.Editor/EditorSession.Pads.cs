@@ -1,5 +1,6 @@
 using Dockhand.Core.Configuration;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -33,7 +34,7 @@ public sealed partial class EditorSession
     }
 
     /// <summary>A pad's knobs are only numbered: which one is big or on the left is up to the pad.</summary>
-    public static string PadName(Control control) => $"{(control.Type == ControlType.Knob ? "Knob" : "Key")} {control.Index + 1}";
+    public static string PadName(Control control) => $"{(control.Type == ControlType.Knob ? T("Knob", "Regler") : T("Key", "Taste"))} {control.Index + 1}";
 
     /// <summary>All keys and knobs of the pad in view with what each can send, in the order they are recorded.</summary>
     public IReadOnlyList<(Control Control, string Kind)> PadInputs => PadShape is not { } shape ? [] :
@@ -102,13 +103,13 @@ public sealed partial class EditorSession
         var parts = chord.Split('+');
         // Windows takes the shortcut away from every other app, so a plain letter would be gone from the keyboard.
         if (!parts.SkipLast(1).Any(p => p is "Ctrl" or "Alt" or "Win") && !(parts[^1][0] == 'F' && int.TryParse(parts[^1][1..], out var f) && f >= 13))
-            return $"That sent {chord}, which your keyboard needs too. Set this key of the pad to something like Ctrl+Alt+Shift+F12, then press it again.";
+            return T($"That sent {chord}, which your keyboard needs too. Set this key of the pad to something like Ctrl+Alt+Shift+F12, then press it again.", $"Das hat {Keys(chord)} gesendet, und das braucht deine Tastatur auch. Stell diese Taste des Pads auf etwas wie Strg+Alt+Umschalt+F12 und drück sie noch einmal.");
         bool Same(string? other) => string.Equals(other?.Replace(" ", ""), chord, StringComparison.OrdinalIgnoreCase);
         foreach (var (control, kind) in PadInputs)
             if (Same(ChordOf(control, kind)))
-                return $"{chord} already belongs to {PadName(control).ToLowerInvariant()} of this pad. Press the one that is lit, or set it to another shortcut.";
+                return T($"{chord} already belongs to {PadName(control).ToLowerInvariant()} of this pad. Press the one that is lit, or set it to another shortcut.", $"{Keys(chord)} gehört schon zu {PadName(control)} dieses Pads. Drück die Taste, die leuchtet, oder stell sie auf ein anderes Tastenkürzel.");
         return Same((Document.Profile.Popup ?? new PopupSettings()).Hotkey) || Document.Profile.AllInputs().Any(i => Same(i.Chord)) || Document.Profile.Menus.Values.Any(m => (m.OpenWith ?? []).Any(t => Same(t.Input)))
-            ? $"{chord} is in use in Dockhand already. Set this key of the pad to another shortcut, then press it again." : null;
+            ? T($"{chord} is in use in Dockhand already. Set this key of the pad to another shortcut, then press it again.", $"{Keys(chord)} wird in Dockhand schon verwendet. Stell diese Taste des Pads auf ein anderes Tastenkürzel und drück sie noch einmal.") : null;
     }
 
     /// <summary>Sets the shortcut the pad sends for a control: <paramref name="kind"/> is press, turnLeft or turnRight.</summary>

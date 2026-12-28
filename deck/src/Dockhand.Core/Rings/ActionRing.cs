@@ -5,6 +5,7 @@ using Dockhand.Core.Rendering;
 using Dockhand.Device;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Rings;
 
@@ -100,7 +101,7 @@ public sealed class ActionRing : IDisposable
         if (choices.Count <= MaxSlices)
             return [.. choices.Select(Trimmed)];
         var rest = choices.Skip(MaxSlices - 1).SelectMany(c => c.Fan.Count > 0 ? c.Fan : [c]).Take(MaxFan).ToList();
-        return [.. choices.Take(MaxSlices - 1).Select(Trimmed), new MenuChoice("More", Theme.Dim, () => "", ActionFaces.IconOf("ellipsis", Theme.Dim)) { Fan = rest }];
+        return [.. choices.Take(MaxSlices - 1).Select(Trimmed), new MenuChoice(T("More", "Mehr"), Theme.Dim, () => "", ActionFaces.IconOf("ellipsis", Theme.Dim)) { Fan = rest }];
     }
 
     /// <summary>What a choice shows on the ring.</summary>

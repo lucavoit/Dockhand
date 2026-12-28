@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Info;
 
@@ -93,7 +94,7 @@ public sealed class TimerAction : DeckAction<TimerSettings>
         return Task.CompletedTask;
     }
 
-    public override string? OwnExtraPress => "Reset";
+    public override string? OwnExtraPress => T("Reset", "Zurücksetzen");
 
     public override Task OnOwnExtraPressAsync()
     {
@@ -136,10 +137,10 @@ public sealed class TimerAction : DeckAction<TimerSettings>
         }
 
         var text = shown.TotalHours >= 1 ? $"{(int)shown.TotalHours}:{shown:mm\\:ss}" : $"{shown:mm\\:ss}";
-        var label = Settings.Label ?? Title ?? (IsCountdown ? "Timer" : "Stopwatch");
+        var label = Settings.Label ?? Title ?? (IsCountdown ? T("Timer", "Timer") : T("Stopwatch", "Stoppuhr"));
         canvas.Text(label, KeyCanvas.Center, 44, 18, Theme.Dim, FontWeight.SemiBold);
         canvas.Text(text, KeyCanvas.Center, 88, (text.Length > 5 ? 34 : 42) * (live.Look == LiveLook.Edge ? 0.84f : 1), Theme.Text, FontWeight.Bold);
-        var status = _finished ? "Done" : _running.IsRunning ? "Running" : shown > TimeSpan.Zero && !(IsCountdown && shown == Length) ? "Paused" : "Press to start";
+        var status = _finished ? T("Done", "Fertig") : _running.IsRunning ? T("Running", "Läuft") : shown > TimeSpan.Zero && !(IsCountdown && shown == Length) ? T("Paused", "Pausiert") : T("Press to start", "Drücken startet");
         canvas.Text(status, KeyCanvas.Center, 118, 15, _finished ? Theme.Error : Theme.Dim, FontWeight.SemiBold);
     }
 

@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Dockhand.Core.Connect;
 using Dockhand.Core.Linux;
 using Tmds.DBus.Protocol;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Host.Linux;
 
@@ -35,9 +36,9 @@ internal static class LinuxConnectPrompt
             w.WriteString("Dockhand");
             w.WriteUInt32(0);
             w.WriteString("io.github.lucavoit.Dockhand");
-            w.WriteString("Allow an app to use your deck?");
+            w.WriteString(T("Allow an app to use your deck?", "Darf eine App dein Deck verwenden?"));
             w.WriteString(can.Contains("body-markup") ? Escape(text) : text);
-            w.WriteArray(new[] { Allow, "Allow", "dockhand-deny", "Don't allow" });
+            w.WriteArray(new[] { Allow, T("Allow", "Erlauben"), "dockhand-deny", T("Don't allow", "Nicht erlauben") });
             w.WriteDictionary(new Dictionary<string, VariantValue> { ["urgency"] = Critical, ["desktop-entry"] = "io.github.lucavoit.Dockhand" });
             w.WriteInt32(0); // never by itself
         }, static (m, _) => m.GetBodyReader().ReadUInt32()).WaitAsync(ct);
@@ -67,12 +68,12 @@ internal static class LinuxConnectPrompt
     /// <summary>Shorter than the Windows dialog, because desktops cut long notifications: what it may start and call comes first.</summary>
     internal static string Text(ConnectApprovalRequest r)
     {
-        var lines = new List<string> { $"\"{r.Name}\" ({r.App}) wants to {(r.Replacing ? "connect again with new details" : "add keys to your deck")}." };
+        var lines = new List<string> { T($"\"{r.Name}\" ({r.App}) wants to {(r.Replacing ? "connect again with new details" : "add keys to your deck")}.", $"„{r.Name}“ ({r.App}) will {(r.Replacing ? "sich mit neuen Angaben wieder verbinden" : "Tasten zu deinem Deck hinzufügen")}.") };
         if (r.Launch is not null)
-            lines.Add($"Dockhand may start: {r.Launch}");
+            lines.Add(T($"Dockhand may start: {r.Launch}", $"Dockhand darf starten: {r.Launch}"));
         if (r.Callback is not null)
-            lines.Add($"Presses are sent to: {r.Callback}");
-        lines.Add("It cannot see your profile or other apps' keys.");
+            lines.Add(T($"Presses are sent to: {r.Callback}", $"Tastendrücke gehen an: {r.Callback}"));
+        lines.Add(T("It cannot see your profile or other apps' keys.", "Dein Profil und die Tasten anderer Apps sieht sie nicht."));
         return string.Join('\n', lines.Select(l => new string([.. l.Where(c => !char.IsControl(c))])));
     }
 

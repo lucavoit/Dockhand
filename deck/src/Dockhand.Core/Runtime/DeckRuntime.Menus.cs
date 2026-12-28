@@ -3,6 +3,7 @@ using Dockhand.Core.Rendering;
 using Dockhand.Core.Rings;
 using Dockhand.Device;
 using Microsoft.Extensions.DependencyInjection;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Runtime;
 
@@ -32,7 +33,7 @@ public sealed partial class DeckRuntime
         if (menu is not null)
         {
             if (_popups?.Open(menu, shown) != true)
-                throw new InvalidOperationException($"The menu \u201C{menu}\u201D can't be opened");
+                throw new InvalidOperationException(T($"The menu \u201C{menu}\u201D can't be opened", $"Das Menü „{menu}“ lässt sich nicht öffnen"));
             return;
         }
         if (entry.Action.Length == 0)
@@ -40,6 +41,6 @@ public sealed partial class DeckRuntime
         var failed = false;
         await PressAsync(entry.Action, entry.Settings, ok => failed |= !ok);
         if (failed)
-            _popups?.Tell($"{name} failed");
+            _popups?.Tell(T($"{name} failed", $"{name} hat nicht geklappt"));
     }
 }

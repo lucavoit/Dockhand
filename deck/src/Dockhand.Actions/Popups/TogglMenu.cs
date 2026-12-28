@@ -3,6 +3,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Popups;
 
@@ -12,10 +13,10 @@ public sealed class TogglMenu(TogglService toggl) : ChoiceMenu
     private List<MenuChoice> _choices = [];
     private List<TogglProject> _projects = []; // "Stop timer" may follow as one more choice
 
-    protected override string Heading => toggl.Running is null ? "Start a project" : "Switch project";
+    protected override string Heading => toggl.Running is null ? T("Start a project", "Projekt starten") : T("Switch project", "Projekt wechseln");
 
     protected override string EmptyText =>
-        toggl.LastError ?? (Picks.Count > 0 && toggl.Projects.Count > 0 ? "The picked projects are hidden, archived or deleted" : "Loading projects…");
+        toggl.LastError ?? (Picks.Count > 0 && toggl.Projects.Count > 0 ? T("The picked projects are hidden, archived or deleted", "Die gewählten Projekte sind ausgeblendet, archiviert oder gelöscht") : T("Loading projects…", "Lädt Projekte…"));
 
     protected override IReadOnlyList<MenuChoice> Choices
     {
@@ -27,7 +28,7 @@ public sealed class TogglMenu(TogglService toggl) : ChoiceMenu
             _choices = [.. projects.Select(p => new MenuChoice(Picks.FirstOrDefault(i => i.Id == p.Id.ToString())?.Label is { Length: > 0 } own ? own : p.Name, SKColor.TryParse(p.Color ?? "", out var c) ? c : Theme.Dim, () => Note(p)))];
             Index = Math.Max(0, _projects.FindIndex(p => p.Id == toggl.Running?.ProjectId));
             if (toggl.Running is not null)
-                _choices.Add(new MenuChoice("Stop timer", Theme.Error, () => "", Mark: "■"));
+                _choices.Add(new MenuChoice(T("Stop timer", "Timer stoppen"), Theme.Error, () => "", Mark: "■"));
             return _choices;
         }
     }
@@ -55,8 +56,8 @@ public sealed class TogglMenu(TogglService toggl) : ChoiceMenu
     private string Note(TogglProject project)
     {
         if (project.Id == toggl.Running?.ProjectId)
-            return "running";
+            return T("running", "läuft");
         var today = toggl.Today(project.Id, DateTimeOffset.UtcNow);
-        return today < TimeSpan.FromMinutes(1) ? "" : $"{(int)today.TotalHours}:{today.Minutes:00} today";
+        return today < TimeSpan.FromMinutes(1) ? "" : T($"{(int)today.TotalHours}:{today.Minutes:00} today", $"{(int)today.TotalHours}:{today.Minutes:00} heute");
     }
 }

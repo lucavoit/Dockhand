@@ -6,6 +6,7 @@ using Avalonia.Media.Imaging;
 using Dockhand.Actions.Glance;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -16,10 +17,10 @@ internal sealed partial class Inspector
     {
         var kinds = _session.Catalog.CardKinds;
         var offered = kinds.Where(k => !_session.Integrations.IsCardOff(k.Id)).ToList();
-        var card = Section("Cards", "This menu only shows things. A kind of card can be there more than once, e.g. for two routes.");
+        var card = Section(T("Cards", "Karten"), T("This menu only shows things. A kind of card can be there more than once, e.g. for two routes.", "Dieses Menü zeigt nur etwas an. Eine Kartenart kann mehrmals vorkommen, etwa für zwei Strecken."));
         var rows = new StackPanel { Spacing = 4, Name = "GlanceCards" };
-        var hint = SortHint("Drag the grips to sort. Click a card to name it and set it up, or its eye to hide it.");
-        var add = new ComboBox { Name = "AddCard", PlaceholderText = "Add a card\u2026", HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = offered.Select(k => k.Name).ToList() };
+        var hint = SortHint(T("Drag the grips to sort. Click a card to name it and set it up, or its eye to hide it.", "Zieh an den Griffen, um zu sortieren. Klick auf eine Karte, um sie zu benennen und einzurichten, oder auf ihr Auge, um sie auszublenden."));
+        var add = new ComboBox { Name = "AddCard", PlaceholderText = T("Add a card\u2026", "Karte hinzufügen…"), HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = offered.Select(k => k.Name).ToList() };
         ToolTip.SetTip(add, string.Join('\n', offered.Select(k => $"{k.Name}: {k.Description}")));
 
         List<MenuCard> Cards() => [.. _session.MenuOf(name)?.Cards ?? GlanceMenu.Starters];
@@ -44,7 +45,7 @@ internal sealed partial class Inspector
                 var (index, item) = (i, cards[i]);
                 var kind = kinds.FirstOrDefault(k => k.Id == item.Show);
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
-                var head = Ui.Button("", "ghost", "Change this card's name and settings");
+                var head = Ui.Button("", "ghost", T("Change this card's name and settings", "Name und Einstellungen dieser Karte ändern"));
                 head.Name = $"Card_{index}";
                 head.HorizontalAlignment = HorizontalAlignment.Stretch;
                 head.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -55,7 +56,7 @@ internal sealed partial class Inspector
                     _openEntry = _openEntry?.Index == index ? null : new EntryPlace(index);
                     Show();
                 };
-                var hide = Ui.Button("", "ghost", item.Hidden ? "Show in the menu" : "Hide from the menu");
+                var hide = Ui.Button("", "ghost", item.Hidden ? T("Show in the menu", "Im Menü zeigen") : T("Hide from the menu", "Im Menü ausblenden"));
                 hide.Name = $"HideCard_{index}";
                 hide.Content = IconView(item.Hidden ? "eye-off" : "eye", 16);
                 hide.Padding = new Thickness(8, 6);
@@ -67,7 +68,7 @@ internal sealed partial class Inspector
                     Save(now);
                     Show();
                 };
-                var remove = Ui.Button("\u2715", "ghost", "Remove");
+                var remove = Ui.Button("\u2715", "ghost", T("Remove", "Entfernen"));
                 remove.Name = $"RemoveCard_{index}";
                 remove.Padding = new Thickness(9, 4);
                 remove.VerticalAlignment = VerticalAlignment.Center;
@@ -111,7 +112,7 @@ internal sealed partial class Inspector
                 if (!_building && value != Cards().ElementAtOrDefault(index)?.Name)
                     Set(c => c with { Name = value });
             };
-            form.Children.Add(Field("Name", label, null));
+            form.Children.Add(Field(T("Name", "Name"), label, null));
             var fields = SettingsSchema.ForSettings(kind.SettingsType);
             var editor = new SettingsEditor(fields, item.Settings);
             foreach (var field in fields.OrderBy(f => f.Advanced ? 1 : 0))
@@ -152,9 +153,9 @@ internal sealed partial class Inspector
         var type = kind?.Name ?? card.Show;
         text.Children.Add(new TextBlock { Text = card.Name ?? type, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 190 });
         if (off is not null)
-            text.Children.Add(new TextBlock { Text = $"Left out, {off} is off", Foreground = Ui.Faint, FontSize = 11.5 });
+            text.Children.Add(new TextBlock { Text = T($"Left out, {off} is off", $"Ausgelassen, {off} ist aus"), Foreground = Ui.Faint, FontSize = 11.5 });
         else if (kind is null || card.Name is not null && card.Name != type)
-            text.Children.Add(new TextBlock { Text = kind is null ? "Not available now" : type, Foreground = Ui.Faint, FontSize = 11.5 });
+            text.Children.Add(new TextBlock { Text = kind is null ? T("Not available now", "Gerade nicht verfügbar") : type, Foreground = Ui.Faint, FontSize = 11.5 });
         row.Children.Add(text);
         return row;
     }

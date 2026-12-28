@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.ShareNot;
 
@@ -15,13 +16,13 @@ internal static class FileClipboard
     public static void Copy(string path)
     {
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("The clipboard needs Windows");
+            throw new PlatformNotSupportedException(T("The clipboard needs Windows", "Die Zwischenablage braucht Windows"));
         // An animated GIF would lose its movement as an image.
         var image = ShareNotClient.IsVideo(path) || path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? null : ToDib(path);
         for (var attempt = 0; !OpenClipboard(0); attempt++)
         {
             if (attempt == 10)
-                throw new InvalidOperationException("Another program is using the clipboard");
+                throw new InvalidOperationException(T("Another program is using the clipboard", "Ein anderes Programm verwendet gerade die Zwischenablage"));
             Thread.Sleep(30);
         }
         try
@@ -78,7 +79,7 @@ internal static class FileClipboard
         var memory = GlobalAlloc(Movable, (nuint)data.Length);
         var target = memory == 0 ? 0 : GlobalLock(memory);
         if (target == 0)
-            throw new OutOfMemoryException("The capture is too big for the clipboard");
+            throw new OutOfMemoryException(T("The capture is too big for the clipboard", "Die Aufnahme ist zu groß für die Zwischenablage"));
         Marshal.Copy(data, 0, target, data.Length);
         GlobalUnlock(memory);
         if (SetClipboardData(format, memory) == 0) // on success the memory belongs to Windows

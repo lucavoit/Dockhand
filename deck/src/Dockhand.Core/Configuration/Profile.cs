@@ -5,6 +5,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using Dockhand.Core.Runtime;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Configuration;
 
@@ -122,7 +123,7 @@ public sealed class Profile
         name is null ? null : Menus.GetValueOrDefault(name) ?? Menus.FirstOrDefault(m => string.Equals(m.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
 
     /// <summary>The menus every profile has: kind and first name. They can be renamed, but not deleted.</summary>
-    private static readonly (string Show, string Name)[] ReadyMade = [("toggl", "Toggl"), ("media", "Songs"), ("capture", "Capture"), ("latestCapture", "Latest capture"), ("pages", "Pages"), (DeckMenu.Glance, "Glance")];
+    private static (string Show, string Name)[] ReadyMade => [("toggl", "Toggl"), ("media", T("Songs", "Songs")), ("capture", T("Capture", "Aufnehmen")), ("latestCapture", T("Latest capture", "Neueste Aufnahme")), ("pages", T("Pages", "Seiten")), (DeckMenu.Glance, "Glance")];
 
     private string? FirstOfKind(string show) =>
         Menus.FirstOrDefault(m => string.Equals(m.Value?.Show, show, StringComparison.OrdinalIgnoreCase)).Key;
@@ -559,6 +560,14 @@ public static class ProfileJson
             profile.Pages[at] = page;
         }
         profile.Pads = null;
+    }
+
+    /// <summary>The language a profile.json asks for, before it is read as a whole: the ready-made menus it lacks get their names in it.</summary>
+    public static string? LanguageOf(string json)
+    {
+        using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        return doc.RootElement is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("app", out var app) && app.ValueKind == JsonValueKind.Object
+            && app.TryGetProperty("language", out var language) && language.ValueKind == JsonValueKind.String ? language.GetString() : null;
     }
 
     public static Profile Parse(string json)

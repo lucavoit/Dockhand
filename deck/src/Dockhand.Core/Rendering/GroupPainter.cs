@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Rendering;
 
@@ -185,12 +186,12 @@ public static class GroupPainter
             One(c, t.ToString("mm"), 0, pad, 84, FontWeight.Bold, Theme.Text);
         else
         {
-            var (day, month) = (t.ToString("ddd"), t.ToString("d MMM"));
+            var (day, month) = (t.ToString("ddd", Texts.ClockCulture), t.ToString(T("d MMM", "d. MMM"), Texts.ClockCulture));
             string[]? lines = n switch
             {
                 3 => [day, t.ToString("%d")],
                 4 => cell == 2 ? [day] : [month],
-                _ => (cell - 2) switch { 0 => [day], 1 => [t.ToString("%d")], 2 => [t.ToString("MMM")], _ => [t.ToString("yyyy")] },
+                _ => (cell - 2) switch { 0 => [day], 1 => [t.ToString("%d")], 2 => [t.ToString("MMM", Texts.ClockCulture)], _ => [t.ToString("yyyy")] },
             };
             Lines(c, lines, pad, 30, FontWeight.SemiBold, Sky);
         }
@@ -203,7 +204,7 @@ public static class GroupPainter
         if (cell >= f.Metrics.Count)
         {
             if (f.Metrics.Count == 0 && cell == 0)
-                One(c, "No data", 0, pad, 20, FontWeight.SemiBold, Theme.Dim);
+                One(c, T("No data", "Keine Daten"), 0, pad, 20, FontWeight.SemiBold, Theme.Dim);
             return;
         }
         var m = f.Metrics[cell];
@@ -255,7 +256,7 @@ public static class GroupPainter
             else if (track is null)
             {
                 if (cell == 1)
-                    Lines(c, ["Nothing", "playing"], pad, 22, FontWeight.SemiBold, Theme.Dim);
+                    Lines(c, [T("Nothing", "Nichts"), "playing"], pad, 22, FontWeight.SemiBold, Theme.Dim);
             }
             else if (n == 2 || cell == 1)
             {
@@ -284,7 +285,7 @@ public static class GroupPainter
         if (track is null)
         {
             if (column == 0)
-                Lines(c, ["Nothing playing"], pad, 18, FontWeight.SemiBold, Theme.Text, bottom: true);
+                Lines(c, [T("Nothing playing", "Nichts läuft")], pad, 18, FontWeight.SemiBold, Theme.Text, bottom: true);
             return;
         }
         var cols = g.Columns;
@@ -320,9 +321,9 @@ public static class GroupPainter
         if (f.App is not { } app)
         {
             if (cell == 0)
-                Lines(c, ["Connected", "app"], pad, 20, FontWeight.SemiBold, Theme.Dim);
+                Lines(c, [T("Connected", "Verbunden"), "app"], pad, 20, FontWeight.SemiBold, Theme.Dim);
             else if (cell == 1)
-                Lines(c, ["Its action", "on key 1"], pad, 16, FontWeight.Regular, Theme.Dim);
+                Lines(c, [T("Its action", "Ihre Aktion"), T("on key 1", "auf Taste 1")], pad, 16, FontWeight.Regular, Theme.Dim);
             return;
         }
         var accent = AppAccent(app);

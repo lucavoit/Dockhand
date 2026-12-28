@@ -3,6 +3,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Popups;
 
@@ -18,7 +19,7 @@ public sealed class CaptureMenu(ShareNotClient client) : ChoiceMenu
     private List<MenuChoice>? _choices;
     private readonly List<Action> _work = [];
 
-    protected override string EmptyText => "Every entry of this menu is hidden";
+    protected override string EmptyText => T("Every entry of this menu is hidden", "Alle Einträge dieses Menüs sind ausgeblendet");
 
     protected override IReadOnlyList<MenuChoice> Choices => _choices ??= Fill();
 
@@ -35,17 +36,17 @@ public sealed class CaptureMenu(ShareNotClient client) : ChoiceMenu
         }
         // Always first, whatever the profile says: it is what the menu is opened for then.
         if (installed && client.State == RecordState.Recording)
-            Add(new("stop", "Stop recording", "square", RecordingKeyState.Accent), null, "", () => client.Run("StopScreenRecording"));
+            Add(new("stop", T("Stop recording", "Aufnahme stoppen"), "square", RecordingKeyState.Accent), null, "", () => client.Run("StopScreenRecording"));
         foreach (var (entry, label) in MenuPick.Arrange(Picks, new CaptureEntries(client).All(null), e => e.Id))
         {
             (string Note, Action Work)? choice = entry.Id switch
             {
-                "screenshot" => ("pick an area", () => ScreenshotAction.Take(client, "screenshot", "snip", tool)),
+                "screenshot" => (T("pick an area", "Bereich wählen"), () => ScreenshotAction.Take(client, "screenshot", "snip", tool)),
                 "window" => ("screenshot", () => ScreenshotAction.Take(client, "screenshot", "window", tool)),
                 "screen" => ("screenshot", () => ScreenshotAction.Take(client, "screenshot", "screen", tool)),
                 _ when !installed => null,
                 "gif" or "mp4" when client.State != RecordState.Idle => null,
-                "gif" or "mp4" => ("pick an area", () => client.Record(ScreenshotAction.Command(entry.Id, "snip"))),
+                "gif" or "mp4" => (T("pick an area", "Bereich wählen"), () => client.Record(ScreenshotAction.Command(entry.Id, "snip"))),
                 "last" => ("screenshot", () => ScreenshotAction.Take(client, "screenshot", "last", tool)),
                 "readText" => ("", () => client.Run("OCR")),
                 _ => ("", () => client.Run("workflow", entry.Id[CaptureEntries.Workflow.Length..])),
@@ -75,13 +76,13 @@ public sealed class CaptureEntries(ShareNotClient client) : IMenuEntries
 
     public IReadOnlyList<MenuEntry> All(Profile? profile) =>
     [
-        new("screenshot", "Screenshot", "crop", CaptureTools.Green),
+        new("screenshot", T("Screenshot", "Screenshot"), "crop", CaptureTools.Green),
         new("gif", "GIF", "film", Red),
         new("mp4", "MP4", "video", Red),
-        new("window", "Window", "app-window", CaptureTools.Green),
-        new("screen", "Whole screen", "monitor", CaptureTools.Green),
-        new("last", "Same area again", "history", CaptureTools.Green),
-        new("readText", "Read text", "scan-text", KeyCanvas.Color("#38bdf8")),
+        new("window", T("Window", "Fenster"), "app-window", CaptureTools.Green),
+        new("screen", T("Whole screen", "Ganzer Bildschirm"), "monitor", CaptureTools.Green),
+        new("last", T("Same area again", "Noch einmal derselbe Bereich"), "history", CaptureTools.Green),
+        new("readText", T("Read text", "Text lesen"), "scan-text", KeyCanvas.Color("#38bdf8")),
         .. client.Workflows().Select(w => new MenuEntry(Workflow + w, w, "workflow", CaptureTools.Green)),
     ];
 }
@@ -98,7 +99,7 @@ public sealed class LatestCaptureMenu(ShareNotClient client) : ChoiceMenu
     private List<CaptureTools.Tool> _tools = [];
     private bool _hidden;
 
-    protected override string EmptyText => _hidden ? "Every entry for this capture is hidden" : client.IsInstalled ? "ShareNot has no capture yet" : "ShareNot was not found on this PC";
+    protected override string EmptyText => _hidden ? T("Every entry for this capture is hidden", "Alle Einträge für diese Aufnahme sind ausgeblendet") : client.IsInstalled ? T("ShareNot has no capture yet", "ShareNot hat noch keine Aufnahme") : T("ShareNot was not found on this PC", "ShareNot wurde auf diesem PC nicht gefunden");
 
     protected override IReadOnlyList<MenuChoice> Choices => _choices ??= Fill();
 
@@ -110,7 +111,7 @@ public sealed class LatestCaptureMenu(ShareNotClient client) : ChoiceMenu
         var picked = MenuPick.Arrange(Picks, CaptureTools.All, t => t.Id).Where(t => t.Entry.ForVideo || !video).ToList();
         _tools = [.. picked.Select(t => t.Entry)];
         _hidden = picked.Count == 0;
-        return [.. picked.Select(t => new MenuChoice(t.Label ?? (video && t.Entry.Id == "edit" ? "Trim" : t.Entry.Name), CaptureTools.Green, () => "",
+        return [.. picked.Select(t => new MenuChoice(t.Label ?? (video && t.Entry.Id == "edit" ? T("Trim", "Zuschneiden") : t.Entry.Name), CaptureTools.Green, () => "",
             (canvas, x, y, size) => canvas.Icon(t.Entry.Icon, x, y, size, CaptureTools.Green)))];
     }
 

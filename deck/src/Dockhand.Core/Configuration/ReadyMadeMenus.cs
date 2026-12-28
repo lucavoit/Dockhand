@@ -1,4 +1,5 @@
 using System.Text.Json;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Configuration;
 
@@ -11,21 +12,21 @@ public static class ReadyMadeMenus
 
     internal static IEnumerable<(string Name, DeckMenu Menu)> All()
     {
-        yield return ("Everywhere", new DeckMenu
+        yield return (T("Everywhere", "Überall"), new DeckMenu
         {
             Preset = Everywhere, Look = DeckMenu.Ring, Color = "#f59e0b",
             OpenWith = [new MenuTrigger { Input = "MiddleClick", How = MenuTrigger.Hold }, new MenuTrigger { Input = "Ctrl+Alt+Space", How = MenuTrigger.Press }],
             Entries =
             [
-                Make("Screenshot", "camera", "system.screenshot"),
-                Make("Mic", null, "audio.mute", new { device = "microphone" }),
+                Make(T("Screenshot", "Screenshot"), "camera", "system.screenshot"),
+                Make(T("Mic", "Mikro"), null, "audio.mute", new { device = "microphone" }),
                 Make("Toggl", "timer", "toggl.timer"),
-                Make("Sound", null, "audio.mute", new { device = "speakers" }),
-                Fan("Snap", "layout-grid",
-                    Keys("Left half", "panel-left", "Win+Left"), Keys("Right half", "panel-right", "Win+Right"), Keys("Full", "maximize", "Win+Up")),
+                Make(T("Sound", "Ton"), null, "audio.mute", new { device = "speakers" }),
+                Fan(T("Snap", "Andocken"), "layout-grid",
+                    Keys(T("Left half", "Links"), "panel-left", "Win+Left"), Keys(T("Right half", "Rechts"), "panel-right", "Win+Right"), Keys(T("Full", "Voll"), "maximize", "Win+Up")),
                 // Windows ignores a synthetic Win+L, so this asks it directly.
-                Make("Lock", "lock", "system.launch", new { path = "rundll32.exe", arguments = new[] { "user32.dll,LockWorkStation" } }),
-                Keys("Desktop", "monitor", "Win+D"),
+                Make(T("Lock", "Sperren"), "lock", "system.launch", new { path = "rundll32.exe", arguments = new[] { "user32.dll,LockWorkStation" } }),
+                Keys(T("Desktop", "Desktop"), "monitor", "Win+D"),
                 Make("Deck", "layout-dashboard", "deck.screen"),
             ],
         });
@@ -34,13 +35,13 @@ public static class ReadyMadeMenus
             Preset = Code, Look = DeckMenu.Ring, Color = "#38bdf8", Apps = ["Code", "Cursor"],
             Entries =
             [
-                Keys("Run", "play", "Ctrl+F5"),
-                Keys("Save all", "save", "Ctrl+K", "S"),
-                Keys("Find", "search", "Ctrl+Shift+F"),
+                Keys(T("Run", "Starten"), "play", "Ctrl+F5"),
+                Keys(T("Save all", "Sichern"), "save", "Ctrl+K", "S"),
+                Keys(T("Find", "Suchen"), "search", "Ctrl+Shift+F"),
                 Keys("Terminal", "terminal", "Ctrl+`"),
                 Fan("Git", "git-branch", Palette("Commit", "git-commit-horizontal"), Palette("Push", "arrow-up"), Palette("Pull", "arrow-down"), Palette("Stash", "archive")),
-                Keys("Comment", "hash", "Ctrl+/"),
-                Keys("Format", "wand-sparkles", "Shift+Alt+F"),
+                Keys(T("Comment", "Kommentar"), "hash", "Ctrl+/"),
+                Keys(T("Format", "Format"), "wand-sparkles", "Shift+Alt+F"),
                 Keys("Debug", "bug", "F5"),
             ],
         });
@@ -49,25 +50,25 @@ public static class ReadyMadeMenus
             Preset = Browser, Look = DeckMenu.Ring, Color = "#fb7185", Apps = ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi"],
             Entries =
             [
-                Keys("New tab", "plus", "Ctrl+T"),
-                Keys("Reopen", "undo-2", "Ctrl+Shift+T"),
-                Keys("Reload", "rotate-cw", "Ctrl+R"),
-                Keys("Dev tools", "code", "F12"),
-                Keys("Copy URL", "link", "Ctrl+L", "Ctrl+C"),
-                Keys("Private", "eye-off", "Ctrl+Shift+N"),
-                Keys("Back", "arrow-left", "Alt+Left"),
-                Keys("Bookmark", "star", "Ctrl+D"),
+                Keys(T("New tab", "Neuer Tab"), "plus", "Ctrl+T"),
+                Keys(T("Reopen", "Tab zurück"), "undo-2", "Ctrl+Shift+T"),
+                Keys(T("Reload", "Neu laden"), "rotate-cw", "Ctrl+R"),
+                Keys(T("Dev tools", "Entwickler"), "code", "F12"),
+                Keys(T("Copy URL", "Adresse"), "link", "Ctrl+L", "Ctrl+C"),
+                Keys(T("Private", "Privat"), "eye-off", "Ctrl+Shift+N"),
+                Keys(T("Back", "Zurück"), "arrow-left", "Alt+Left"),
+                Keys(T("Bookmark", "Favorit"), "star", "Ctrl+D"),
             ],
         });
-        yield return ("Music", new DeckMenu
+        yield return (T("Music", "Musik"), new DeckMenu
         {
             Preset = Music, Look = DeckMenu.Ring, Color = "#34d399", Apps = ["Spotify", "Spotifast"],
             Entries =
             [
-                Media("Play", null, "playPause"),
-                Media("Next", "skip-forward", "next"),
-                Fan("Volume", "volume-2", Media("Down", "volume-1", "volumeDown"), Media("Mute", "volume-x", "mute"), Media("Up", "volume-2", "volumeUp")),
-                Media("Previous", "skip-back", "previous"),
+                Media(T("Play", "Play"), null, "playPause"),
+                Media(T("Next", "Weiter"), "skip-forward", "next"),
+                Fan(T("Volume", "Lautstärke"), "volume-2", Media(T("Down", "Leiser"), "volume-1", "volumeDown"), Media(T("Mute", "Stumm"), "volume-x", "mute"), Media(T("Up", "Lauter"), "volume-2", "volumeUp")),
+                Media(T("Previous", "Zurück"), "skip-back", "previous"),
             ],
         });
     }

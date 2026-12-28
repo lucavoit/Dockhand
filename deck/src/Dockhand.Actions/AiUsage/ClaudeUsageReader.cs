@@ -1,4 +1,5 @@
 using System.Text.Json;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.AiUsage;
 
@@ -46,7 +47,7 @@ public sealed class ClaudeUsageReader
     {
         var dirs = ExistingDirectories.ToList();
         if (dirs.Count == 0)
-            throw new InvalidOperationException("No Claude Code data found");
+            throw new InvalidOperationException(T("No Claude Code data found", "Keine Daten von Claude Code gefunden"));
 
         var now = _now();
         var entries = LoadEntries(dirs, now);

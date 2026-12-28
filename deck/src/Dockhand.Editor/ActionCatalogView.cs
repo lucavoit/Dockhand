@@ -15,6 +15,7 @@ using Dockhand.Device;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -94,45 +95,45 @@ public sealed class ActionCatalogView : IDisposable
         Registry.Offered.Where(r => r.Placement == ActionPlacement.Press && r.Id is not ("deck.toggle" or "info.timer"));
 
     /// <summary>The icon and colour of keys that only open a menu.</summary>
-    public IReadOnlyList<SettingField> MenuFields { get; } = [.. SettingsSchema.ForSettings(typeof(DeckMenu)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
+    public IReadOnlyList<SettingField> MenuFields => [.. SettingsSchema.ForSettings(typeof(DeckMenu)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
 
     /// <summary>A menu's style: as a key's, but its icons have a fixed size.</summary>
-    public IReadOnlyList<SettingField> MenuStyleFields { get; } = [.. SettingsSchema.ForSettings(typeof(KeyStyle)).Where(f => f.Key != "iconSize")
+    public IReadOnlyList<SettingField> MenuStyleFields => [.. SettingsSchema.ForSettings(typeof(KeyStyle)).Where(f => f.Key != "iconSize")
         .Select(f => f.Key switch
         {
-            "textSize" => f with { Label = "Size", Description = "The size of the whole menu in percent. 100 is normal." },
-            "preset" => f with { Label = "Style" }, // "Look" is the part of the page it stands in
-            "background" => f with { Description = "The background of the menu." },
+            "textSize" => f with { Label = T("Size", "Größe"), Description = T("The size of the whole menu in percent. 100 is normal.", "Die Größe des ganzen Menüs in Prozent. 100 ist normal.") },
+            "preset" => f with { Label = T("Style", "Stil") }, // "Look" is the part of the page it stands in
+            "background" => f with { Description = T("The background of the menu.", "Der Hintergrund des Menüs.") },
             _ => f,
         })];
 
     /// <summary>The icon and color of a page.</summary>
-    public IReadOnlyList<SettingField> PageFields { get; } = [.. SettingsSchema.ForSettings(typeof(Page)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
+    public IReadOnlyList<SettingField> PageFields => [.. SettingsSchema.ForSettings(typeof(Page)).Where(f => f.Kind is SettingKind.Icon or SettingKind.Color)];
 
     /// <summary>A menu entry's name, colour and icon, and the name of its action.</summary>
     public (ActionFace Face, string Kind) FaceOf(Slot entry, string? accent = null, Profile? profile = null)
     {
         var (face, kind) = ActionFaces.Of(entry, accent, profile, Registry, _provider);
-        return (face, entry.Fan is not { } fan ? kind : fan.Count == 1 ? "Opens 1 more" : $"Opens {fan.Count} more");
+        return (face, entry.Fan is not { } fan ? kind : fan.Count == 1 ? T("Opens 1 more", "Öffnet 1 weiteren") : T($"Opens {fan.Count} more", $"Öffnet {fan.Count} weitere"));
     }
 
     /// <summary>A double or long press as it shows when it runs, and the name of its action.</summary>
     public (ActionFace Face, string Kind) FaceOf(ExtraPress press, Profile? profile) => ActionFaces.Of(press, profile, Registry, _provider);
 
     /// <summary>The name, color and icon a double or long press can have of its own.</summary>
-    public IReadOnlyList<SettingField> ExtraFields { get; } = [.. SettingsSchema.ForSettings(typeof(ExtraPress)).Where(f => f.IsLook)
-        .Select(f => f.Key == "label" ? f with { Label = "Name" } : f)];
+    public IReadOnlyList<SettingField> ExtraFields => [.. SettingsSchema.ForSettings(typeof(ExtraPress)).Where(f => f.IsLook)
+        .Select(f => f.Key == "label" ? f with { Label = T("Name", "Name") } : f)];
 
     private readonly Dictionary<string, string?> _ownExtras = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What an action does by itself on a double and a long press, e.g. "Reset"; null for most.</summary>
     public string? OwnExtraPress(string actionId)
     {
-        if (_ownExtras.TryGetValue(actionId, out var known))
+        if (_ownExtras.TryGetValue(actionId + German, out var known))
             return known;
         if (Registry.Find(actionId) is not { } type)
             return null;
-        return _ownExtras[actionId] = type.GetProperty(nameof(DeckAction.OwnExtraPress))?.DeclaringType == typeof(DeckAction)
+        return _ownExtras[actionId + German] = type.GetProperty(nameof(DeckAction.OwnExtraPress))?.DeclaringType == typeof(DeckAction)
             ? null : ((DeckAction)ActivatorUtilities.CreateInstance(_provider, type)).OwnExtraPress;
     }
 
@@ -221,9 +222,9 @@ public sealed class ActionCatalogView : IDisposable
         return new EntryPlace(fan.Index().Where(e => OwnMenu.IsShownInFan(e.Item) && !IsOff(e.Item)).ElementAt(choice.Entry).Index, index);
     }
 
-    public IReadOnlyList<SettingField> StyleFields { get; } = SettingsSchema.ForSettings(typeof(KeyStyle));
+    public IReadOnlyList<SettingField> StyleFields => SettingsSchema.ForSettings(typeof(KeyStyle));
 
-    public IReadOnlyList<SettingField> ScreenFields { get; } = SettingsSchema.ForSettings(typeof(Dockhand.Core.Configuration.ScreenSettings));
+    public IReadOnlyList<SettingField> ScreenFields => SettingsSchema.ForSettings(typeof(Dockhand.Core.Configuration.ScreenSettings));
 
     public IReadOnlyList<SettingField> Fields(string actionId) =>
         Registry.Get(actionId) is { Fields: { } fields } ? fields
@@ -345,7 +346,7 @@ public sealed class ActionCatalogView : IDisposable
                 var stand = new OffAction(ActionFaces.Of(shownId, slot.Title, shownSettings, Registry, _provider).Face, Registry.Integrations.BuiltInOf(shownId));
                 return make(c => { stand.Render(c); Marks(c); }, style);
             }
-            var type = Registry.Find(shownId) ?? throw new InvalidOperationException($"Unknown action '{shownId}'");
+            var type = Registry.Find(shownId) ?? throw new InvalidOperationException(Dockhand.Core.Texts.T($"Unknown action '{shownId}'", $"Unbekannte Aktion „{shownId}“"));
             var action = (DeckAction)ActivatorUtilities.CreateInstance(_provider, type);
             action.Title = slot.Title;
             action.BindSettings(shownSettings);
@@ -387,7 +388,7 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
         ? JsonNode.Parse(s.GetRawText())!.AsObject()
         : [];
 
-    public IReadOnlyList<SettingField> Fields { get; } = fields;
+    public IReadOnlyList<SettingField> Fields => fields;
 
     /// <summary>A value changed; fields that depend on another one look again whether they show.</summary>
     public event Action? Changed;
@@ -421,13 +422,13 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
         {
             case SettingKind.Integer:
                 if (text.Trim().Length == 0) { node = null; break; }
-                if (!long.TryParse(text.Trim(), out var l)) return "Enter a whole number.";
+                if (!long.TryParse(text.Trim(), out var l)) return T("Enter a whole number.", "Gib eine ganze Zahl ein.");
                 node = JsonValue.Create(l);
                 break;
             case SettingKind.Number:
                 if (text.Trim().Length == 0) { node = null; break; }
                 if (!double.TryParse(text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dbl)
-                    && !double.TryParse(text.Trim(), out dbl)) return "Enter a number.";
+                    && !double.TryParse(text.Trim(), out dbl)) return T("Enter a number.", "Gib eine Zahl ein.");
                 node = JsonValue.Create(dbl);
                 break;
             case SettingKind.List:
@@ -437,10 +438,10 @@ public sealed class SettingsEditor(IReadOnlyList<SettingField> fields, JsonEleme
             case SettingKind.Json:
                 if (text.Trim().Length == 0) { node = null; break; }
                 try { node = JsonNode.Parse(text); }
-                catch (JsonException ex) { return "Invalid JSON: " + ex.Message; }
+                catch (JsonException ex) { return T("Invalid JSON: ", "Ungültiges JSON: ") + ex.Message; }
                 break;
             case SettingKind.Color:
-                if (text.Trim().Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), "^#[0-9a-fA-F]{6}$")) return "Use #rrggbb.";
+                if (text.Trim().Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), "^#[0-9a-fA-F]{6}$")) return T("Use #rrggbb.", "Schreib es als #rrggbb.");
                 node = text.Trim().Length == 0 ? null : JsonValue.Create(text.Trim());
                 break;
             case SettingKind.Choice when field.Default is { ValueKind: JsonValueKind.Number } && long.TryParse(text, out var number):

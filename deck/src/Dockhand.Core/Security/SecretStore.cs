@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Security;
 
@@ -23,7 +24,7 @@ public static class SecretStore
         OperatingSystem.IsWindows() ? new WindowsCredentialStore() : OperatingSystem.IsLinux() ? new LinuxSecretStore() : new EnvironmentSecretStore();
 
     /// <summary>What to call the store where the user reads about it.</summary>
-    public static string Place => OperatingSystem.IsWindows() ? "Windows Credential Manager" : "your desktop's password store";
+    public static string Place => OperatingSystem.IsWindows() ? T("Windows Credential Manager", "der Windows-Anmeldeinformationsverwaltung") : T("your desktop's password store", "dem Passwortspeicher deines Desktops");
 }
 
 /// <summary>Windows Credential Manager (generic credentials, persisted for this user on this PC).</summary>

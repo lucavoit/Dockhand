@@ -36,6 +36,11 @@ public sealed record DeckActionRegistration(
 {
     public string DisplayName => Name ?? Id;
 
+    // Built-in actions are registered in English; what an app is called and says is its own.
+    public string? Name { get => AppId is null ? Texts.Of(field) : field; init; } = Name;
+    public string? Group { get => AppId is null ? Texts.Of(field) : field; init; } = Group;
+    public string? Description { get => AppId is null ? Texts.Of(field) : field; init; } = Description;
+
     /// <summary>True if the action reacts to turning a knob.</summary>
     public bool CanTurn { get; } = AppId is not null
         ? Placement == ActionPlacement.Knob
@@ -189,7 +194,7 @@ public sealed record SettingField(
         if (value.Length == 0 || !Choices.Contains(value))
             return value; // from the profile or this PC, such as a page or a font
         var words = SettingsSchema.Humanize(value);
-        return char.ToUpperInvariant(words[0]) + words[1..];
+        return Texts.Of(char.ToUpperInvariant(words[0]) + words[1..]);
     }
 
     /// <summary>True while a setting whose value is <paramref name="other"/> lets this one show.</summary>
@@ -239,20 +244,20 @@ public static class SettingsSchema
                 JsonElement? def = defaultJson.TryGetProperty(key, out var d) && d.ValueKind != JsonValueKind.Null ? d.Clone() : null;
                 fields.Add(new SettingField(
                     key,
-                    p.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? Humanize(p.Name),
+                    Texts.Of(p.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? Humanize(p.Name)),
                     KindOf(p),
-                    p.GetCustomAttribute<DescriptionAttribute>()?.Description,
+                    Texts.Of(p.GetCustomAttribute<DescriptionAttribute>()?.Description),
                     p.GetCustomAttribute<ChoicesAttribute>()?.Values ?? [],
                     def,
                     p.GetCustomAttribute<OptionsFromAttribute>()?.Source ?? p.GetCustomAttribute<SearchFromAttribute>()?.Source,
                     p.GetCustomAttribute<AdvancedAttribute>() is not null,
                     p.GetCustomAttribute<FormatAttribute>()?.Format ?? SettingFormat.Plain)
                 {
-                    Names = p.GetCustomAttribute<ChoicesAttribute>()?.Names ?? new Dictionary<string, string>(),
+                    Names = p.GetCustomAttribute<ChoicesAttribute>()?.Names.ToDictionary(n => n.Key, n => Texts.Of(n.Value)) ?? [],
                     When = p.GetCustomAttribute<ShowWhenAttribute>() is { } when ? (ProfileJson.Options.PropertyNamingPolicy?.ConvertName(when.Setting) ?? when.Setting, when.Values) : null,
-                    Missing = p.GetCustomAttribute<NeededAttribute>()?.Missing,
-                    Unit = p.GetCustomAttribute<UnitAttribute>()?.Unit,
-                    Example = p.GetCustomAttribute<ExampleAttribute>()?.Text,
+                    Missing = Texts.Of(p.GetCustomAttribute<NeededAttribute>()?.Missing),
+                    Unit = Texts.Of(p.GetCustomAttribute<UnitAttribute>()?.Unit),
+                    Example = Texts.Of(p.GetCustomAttribute<ExampleAttribute>()?.Text),
                 });
             }
         }

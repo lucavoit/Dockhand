@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Dockhand.Core.Configuration;
 using Dockhand.Device;
 using DeckControl = Dockhand.Device.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -32,18 +33,18 @@ internal sealed partial class Inspector
             BuildRecording(inputs);
             return true;
         }
-        var size = $"{shape.Rows} \u00D7 {shape.Columns}" + (shape.Knobs switch { 0 => "", 1 => " with 1 knob", var n => $" with {n} knobs" });
+        var size = $"{shape.Rows} \u00D7 {shape.Columns}" + (shape.Knobs switch { 0 => "", 1 => T(" with 1 knob", " mit 1 Regler"), var n => T($" with {n} knobs", $" mit {n} Reglern") });
         // Once all is recorded the pad is done, and its keys come first.
-        var card = known < inputs.Count ? Section("Your pad") : Folded("pad", "Your pad", null, $"{size}, all shortcuts are known");
+        var card = known < inputs.Count ? Section(T("Your pad", "Dein Pad")) : Folded("pad", T("Your pad", "Dein Pad"), null, T($"{size}, all shortcuts are known", $"{size}, alle Tastenkürzel sind bekannt"));
         var usual = shape.Knobs == 0 && PadSizes.Contains((shape.Rows, shape.Columns));
-        card.Children.Add(Field("Size", Choice("PadSize", [.. PadSizes.Select(s => ($"{s.Rows}x{s.Columns}", $"{s.Rows} \u00D7 {s.Columns}")), ("other", "Other")], usual && !_padNumbers ? $"{shape.Rows}x{shape.Columns}" : "other", pick =>
+        card.Children.Add(Field(T("Size", "Größe"), Choice("PadSize", [.. PadSizes.Select(s => ($"{s.Rows}x{s.Columns}", $"{s.Rows} \u00D7 {s.Columns}")), ("other", T("Other", "Andere"))], usual && !_padNumbers ? $"{shape.Rows}x{shape.Columns}" : "other", pick =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 _padNumbers = pick == "other";
                 if (PadSizes.FirstOrDefault(s => $"{s.Rows}x{s.Columns}" == pick) is { Rows: > 0 } picked)
                     _session.SetPadShape(picked.Rows, picked.Columns, 0);
                 Rebuild();
-            })), usual && !_padNumbers ? "Rows and keys per row." : null));
+            })), usual && !_padNumbers ? T("Rows and keys per row.", "Reihen und Tasten pro Reihe.") : null));
         if (!usual || _padNumbers)
         {
             var numbers = new UniformGrid { Columns = 3, ColumnSpacing = 8 };
@@ -57,19 +58,19 @@ internal sealed partial class Inspector
                 };
                 numbers.Children.Add(Field(label, box, null));
             }
-            Number("Rows", "ShapeRows", shape.Rows, 1, PadShape.MaxSide, n => _session.SetPadShape(n, shape.Columns, shape.Knobs));
-            Number("Per row", "ShapeColumns", shape.Columns, 1, PadShape.MaxSide, n => _session.SetPadShape(shape.Rows, n, shape.Knobs));
-            Number("Knobs", "ShapeKnobs", shape.Knobs, 0, PadShape.MaxKnobs, n => _session.SetPadShape(shape.Rows, shape.Columns, n));
+            Number(T("Rows", "Reihen"), "ShapeRows", shape.Rows, 1, PadShape.MaxSide, n => _session.SetPadShape(n, shape.Columns, shape.Knobs));
+            Number(T("Per row", "Pro Reihe"), "ShapeColumns", shape.Columns, 1, PadShape.MaxSide, n => _session.SetPadShape(shape.Rows, n, shape.Knobs));
+            Number(T("Knobs", "Regler"), "ShapeKnobs", shape.Knobs, 0, PadShape.MaxKnobs, n => _session.SetPadShape(shape.Rows, shape.Columns, n));
             card.Children.Add(numbers);
         }
-        var record = Ui.Button(known == inputs.Count ? "Record all again" : known == 0 ? "Record all keys" : "Record the rest", known < inputs.Count ? "primary" : "quiet");
+        var record = Ui.Button(known == inputs.Count ? T("Record all again", "Alle neu aufnehmen") : known == 0 ? T("Record all keys", "Alle Tasten aufnehmen") : T("Record the rest", "Den Rest aufnehmen"), known < inputs.Count ? "primary" : "quiet");
         record.Name = "RecordPad";
         record.HorizontalAlignment = HorizontalAlignment.Stretch;
         record.HorizontalContentAlignment = HorizontalAlignment.Center;
         record.Click += (_, _) => _session.RecordPad();
         if (known < inputs.Count)
-            card.Children.Add(Note(known > 0 ? $"{inputs.Count - known} of {inputs.Count} have no shortcut yet, so Dockhand can't hear them."
-                : "Dockhand has to learn which key is which. Set the pad to send F13 to F24, or Ctrl+Alt+Shift with a key, then press its keys one after the other."));
+            card.Children.Add(Note(known > 0 ? T($"{inputs.Count - known} of {inputs.Count} have no shortcut yet, so Dockhand can't hear them.", $"{inputs.Count - known} von {inputs.Count} haben noch kein Tastenkürzel, deshalb hört Dockhand sie nicht.")
+                : T("Dockhand has to learn which key is which. Set the pad to send F13 to F24, or Ctrl+Alt+Shift with a key, then press its keys one after the other.", "Dockhand muss lernen, welche Taste welche ist. Stell das Pad so ein, dass es F13 bis F24 sendet, oder Strg+Alt+Umschalt mit einer Taste, und drück dann seine Tasten der Reihe nach.")));
         card.Children.Add(record);
         return false;
     }
@@ -78,7 +79,9 @@ internal sealed partial class Inspector
     private void BuildRecording(IReadOnlyList<(DeckControl Control, string Kind)> inputs)
     {
         var (control, kind) = inputs[_session.Recording];
-        var name = EditorSession.PadName(control).ToLowerInvariant();
+        var name = EditorSession.PadName(control);
+        if (!German)
+            name = name.ToLowerInvariant();
         var problem = new TextBlock { Name = "RecordProblem", FontSize = 12.5, Foreground = Ui.Error, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsVisible = false };
         var box = new Border
         {
@@ -88,8 +91,8 @@ internal sealed partial class Inspector
                 Spacing = 6,
                 Children =
                 {
-                    new TextBlock { Name = "RecordWhat", Text = kind switch { InputBinding.TurnLeft => $"Turn {name} to the left", InputBinding.TurnRight => $"Turn {name} to the right", _ => $"Press {name} on your pad" }, FontSize = 16, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
-                    new TextBlock { Text = $"{_session.Recording + 1} of {inputs.Count}. The next one follows by itself.", Foreground = Ui.Dim, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Name = "RecordWhat", Text = kind switch { InputBinding.TurnLeft => T($"Turn {name} to the left", $"{name} nach links drehen"), InputBinding.TurnRight => T($"Turn {name} to the right", $"{name} nach rechts drehen"), _ => T($"Press {name} on your pad", $"{name} auf deinem Pad drücken") }, FontSize = 16, FontWeight = FontWeight.SemiBold, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = T($"{_session.Recording + 1} of {inputs.Count}. The next one follows by itself.", $"{_session.Recording + 1} von {inputs.Count}. Die nächste folgt von selbst."), Foreground = Ui.Dim, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
                     problem,
                 },
             },
@@ -121,12 +124,12 @@ internal sealed partial class Inspector
             if (box.IsLoaded && !IsKeyboardFocusWithin)
                 _session.StopRecording(); // clicked elsewhere
         });
-        var card = Section("Record the pad");
+        var card = Section(T("Record the pad", "Pad aufnehmen"));
         card.Children.Add(box);
-        var skip = Ui.Button("Skip this one", "ghost");
+        var skip = Ui.Button(T("Skip this one", "Diese überspringen"), "ghost");
         skip.Name = "RecordSkip";
         skip.Click += (_, _) => _session.RecordNext();
-        var stop = Ui.Button("Stop", "ghost", "Keeps what is recorded");
+        var stop = Ui.Button(T("Stop", "Stopp"), "ghost", T("Keeps what is recorded", "Behält, was aufgenommen ist"));
         stop.Name = "RecordStop";
         stop.Click += (_, _) => _session.StopRecording();
         card.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, Children = { skip, stop } });
@@ -138,22 +141,22 @@ internal sealed partial class Inspector
     private void BuildPadShortcuts(DeckControl control)
     {
         var slot = _session.SlotOf(control);
-        var card = Section("Shortcut from the pad");
-        card.Children.Add(ShortcutRow(control, InputBinding.Press, control.Type == ControlType.Knob ? "Press" : "Key", slot?.Chord));
+        var card = Section(T("Shortcut from the pad", "Tastenkürzel vom Pad"));
+        card.Children.Add(ShortcutRow(control, InputBinding.Press, control.Type == ControlType.Knob ? T("Press", "Drücken") : T("Key", "Taste"), slot?.Chord));
         if (control.Type == ControlType.Knob)
         {
-            card.Children.Add(ShortcutRow(control, InputBinding.TurnLeft, "Turn left", slot?.TurnLeft));
-            card.Children.Add(ShortcutRow(control, InputBinding.TurnRight, "Turn right", slot?.TurnRight));
+            card.Children.Add(ShortcutRow(control, InputBinding.TurnLeft, T("Turn left", "Nach links drehen"), slot?.TurnLeft));
+            card.Children.Add(ShortcutRow(control, InputBinding.TurnRight, T("Turn right", "Nach rechts drehen"), slot?.TurnRight));
         }
     }
 
     private Avalonia.Controls.Control ShortcutRow(DeckControl control, string kind, string label, string? chord)
     {
-        var box = new TextBox { Text = chord ?? "", PlaceholderText = "none yet", IsReadOnly = true, Name = "Chord_" + kind, MinWidth = 150 };
+        var box = new TextBox { Text = Keys(chord ?? ""), PlaceholderText = T("none yet", "noch keines"), IsReadOnly = true, Name = "Chord_" + kind, MinWidth = 150 };
         var learning = _learning == kind;
-        var learn = Ui.Button(learning ? "Press the key…" : "Record", learning ? "primary" : "ghost", "Then press the key on the pad");
+        var learn = Ui.Button(learning ? T("Press the key…", "Drück die Taste…") : T("Record", "Aufnehmen"), learning ? "primary" : "ghost", T("Then press the key on the pad", "Danach drückst du die Taste auf dem Pad"));
         learn.Name = "Learn_" + kind;
-        var clear = Ui.Button("✕", "ghost", "Remove the shortcut");
+        var clear = Ui.Button("✕", "ghost", T("Remove the shortcut", "Tastenkürzel entfernen"));
         clear.Name = "Clear_" + kind;
         clear.IsEnabled = chord is not null;
         learn.Click += (_, _) =>

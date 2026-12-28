@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Configuration;
 
@@ -33,9 +34,9 @@ public static partial class ThemeFiles
     {
         var file = new FileInfo(path);
         if (!file.Exists)
-            throw new ThemeFileException("This file is gone.");
+            throw new ThemeFileException(T("This file is gone.", "Diese Datei gibt es nicht mehr."));
         if (file.Length > MaxBytes)
-            throw new ThemeFileException("This file is too big for a theme.");
+            throw new ThemeFileException(T("This file is too big for a theme.", "Diese Datei ist zu groß für ein Design."));
         var name = Path.GetFileName(path);
         name = name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? name[..^Extension.Length] : Path.GetFileNameWithoutExtension(name);
         try
@@ -44,7 +45,7 @@ public static partial class ThemeFiles
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new ThemeFileException("This file can't be opened.");
+            throw new ThemeFileException(T("This file can't be opened.", "Diese Datei lässt sich nicht öffnen."));
         }
     }
 
@@ -55,7 +56,7 @@ public static partial class ThemeFiles
         if (data.Length > 1 && data[0] == 'P' && data[1] == 'K')
             return (Themes.Clean(name), FromSkin(PlaylistColors(data)));
         if (data.Length > MaxText)
-            throw new ThemeFileException("This isn't a theme, a Base16 scheme or a Winamp skin.");
+            throw new ThemeFileException(T("This isn't a theme, a Base16 scheme or a Winamp skin.", "Das ist kein Design, kein Base16-Schema und kein Winamp-Skin."));
         return FromText(Encoding.UTF8.GetString(data).TrimStart('\uFEFF'), name);
     }
 
@@ -105,9 +106,9 @@ public static partial class ThemeFiles
             colors[int.Parse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)] = KeyCanvas.Color("#" + m.Groups[2].Value);
         var missing = Used.Where(c => !colors.ContainsKey(c)).ToList();
         if (missing.Count == Used.Length)
-            throw new ThemeFileException("No theme found in it. A Base16 scheme has lines like base00: \u201C002b36\u201D.");
+            throw new ThemeFileException(T("No theme found in it. A Base16 scheme has lines like base00: \u201C002b36\u201D.", "Darin ist kein Design. Ein Base16-Schema hat Zeilen wie base00: „002b36“."));
         if (missing.Count > 0)
-            throw new ThemeFileException($"This scheme has no {string.Join(", ", missing.Select(c => $"base0{c:X}"))}.");
+            throw new ThemeFileException(T($"This scheme has no {string.Join(", ", missing.Select(c => $"base0{c:X}"))}.", $"Diesem Schema fehlt {string.Join(", ", missing.Select(c => $"base0{c:X}"))}."));
         var named = SchemeName().Match(text);
         return (Themes.Clean(named.Success ? named.Groups[1].Value : name), FromBase16(colors));
     }
@@ -143,7 +144,7 @@ public static partial class ThemeFiles
         {
             using var zip = new ZipArchive(new MemoryStream(skin), ZipArchiveMode.Read);
             var entry = zip.Entries.FirstOrDefault(e => e.FullName.Split('/', '\\')[^1].Equals("pledit.txt", StringComparison.OrdinalIgnoreCase))
-                ?? throw new ThemeFileException("This skin has no playlist colors (pledit.txt), so there is nothing to take over. Try \u201CFrom a picture\u201D with a screenshot of it.");
+                ?? throw new ThemeFileException(T("This skin has no playlist colors (pledit.txt), so there is nothing to take over. Try \u201CFrom a picture\u201D with a screenshot of it.", "Dieser Skin hat keine Playlist-Farben (pledit.txt), es gibt also nichts zu übernehmen. Versuch „Aus einem Bild“ mit einem Screenshot davon."));
             using var stream = entry.Open();
             // Read up to a limit: a zip can claim any size.
             var buffer = new byte[MaxText];
@@ -152,7 +153,7 @@ public static partial class ThemeFiles
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException)
         {
-            throw new ThemeFileException("This skin is damaged and can't be opened.");
+            throw new ThemeFileException(T("This skin is damaged and can't be opened.", "Dieser Skin ist beschädigt und lässt sich nicht öffnen."));
         }
     }
 
@@ -190,7 +191,7 @@ public static partial class ThemeFiles
     public static (string Name, DeckTheme Theme) FromPicture(string path)
     {
         if (new FileInfo(path) is not { Exists: true, Length: <= 64 * 1024 * 1024 } || AnimatedImage.Load(path) is not { } image)
-            throw new ThemeFileException("This picture can't be opened.");
+            throw new ThemeFileException(T("This picture can't be opened.", "Dieses Bild lässt sich nicht öffnen."));
         return (Themes.Clean(Path.GetFileNameWithoutExtension(path)), FromPicture(image.Frames[0]));
     }
 

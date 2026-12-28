@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Runtime;
 
@@ -273,6 +274,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         && existing.Family.Any(b => b.Action is MissingAction ? _registry.Find(b.Slot.Action) is not null
             : b.Action is Connect.ExternalAction && _registry.Find(b.Slot.Action) is null);
 
+    private bool _german = Texts.German;
+
     private void OnProfileChanged(Profile profile)
     {
         var covered = IsScreensaverOn;
@@ -284,6 +287,8 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                 || (_profile.Visuals?.LiveStates ?? true) != (profile.Visuals?.LiveStates ?? true)
                 || _profile.Visuals?.Album?.Keys != profile.Visuals?.Album?.Keys || _profile.Visuals?.Album?.Strength != profile.Visuals?.Album?.Strength;
             _profile = profile;
+            styleChanged |= _german != Texts.German;
+            _german = Texts.German;
         }
         TickVisuals(); // it may be night now
         if (PlannedBrightness != Brightness)
@@ -573,7 +578,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         try
         {
             action = type is null
-                ? new MissingAction($"Unknown action '{id}'", Connect.ConnectCatalog.Split(id) is not null)
+                ? new MissingAction(T($"Unknown action '{id}'", $"Unbekannte Aktion „{id}“"), Connect.ConnectCatalog.Split(id) is not null)
                 : (DeckAction)ActivatorUtilities.CreateInstance(_provider, type);
             action.Title = title;
             action.BindSettings(settings);
@@ -754,7 +759,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                     Deliver(new InputEvent(control, InputKind.Up), binding, releases: true);
                     break;
                 case PressKind.Double:
-                    RunExtra(binding, binding.Slot.Double, "Double press");
+                    RunExtra(binding, binding.Slot.Double, T("Double press", "Doppelt drücken"));
                     break;
                 default:
                     if (binding.Slot.Long is null && TurnOf(control) is { TurnsByHolding: true } group)
@@ -762,7 +767,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                     else if (binding is { Slot.Long: null, Carousel: { TurnsByHolding: true } carousel } && CanTurn(control))
                         Turn(carousel, t => t.Turn(1, Environment.TickCount64));
                     else
-                        RunExtra(binding, binding.Slot.Long, "Long press");
+                        RunExtra(binding, binding.Slot.Long, T("Long press", "Lang drücken"));
                     break;
             }
         }
@@ -902,7 +907,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     /// <summary><paramref name="flash"/> gets what the key would show: true for green, false for red.</summary>
     internal async Task PressAsync(string actionId, JsonElement? settings, Action<bool>? flash, CancellationToken cancellationToken = default)
     {
-        var type = _registry.Find(actionId) ?? throw new InvalidOperationException($"Unknown action '{actionId}'");
+        var type = _registry.Find(actionId) ?? throw new InvalidOperationException(T($"Unknown action '{actionId}'", $"Unbekannte Aktion „{actionId}“"));
         if (Integrations.IsActionOff(actionId))
         {
             _log.LogInformation("{Action} is skipped, its integration is turned off", actionId); // the other steps of a multi action still run
@@ -1203,11 +1208,11 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             case SaverTile.Clock:
                 canvas.Text(now.ToString("HH:mm"), c, tile.WithDate ? 78 : 90, 50, Theme.Text, FontWeight.Bold);
                 if (tile.WithDate)
-                    canvas.Text(now.ToString("ddd d MMM"), c, 112, 20, Theme.Text, FontWeight.SemiBold);
+                    canvas.Text(now.ToString(T("ddd d MMM", "ddd d. MMM"), Texts.ClockCulture), c, 112, 20, Theme.Text, FontWeight.SemiBold);
                 break;
             case SaverTile.Date:
-                canvas.Text(now.ToString("ddd"), c, 64, 24, Theme.Dim, FontWeight.SemiBold);
-                canvas.Text(now.ToString("d MMM"), c, 98, 30, Theme.Text, FontWeight.SemiBold);
+                canvas.Text(now.ToString("ddd", Texts.ClockCulture), c, 64, 24, Theme.Dim, FontWeight.SemiBold);
+                canvas.Text(now.ToString(T("d MMM", "d. MMM"), Texts.ClockCulture), c, 98, 30, Theme.Text, FontWeight.SemiBold);
                 break;
             default:
                 var (icon, text) = (tile.Icon, tile.Label ?? "");

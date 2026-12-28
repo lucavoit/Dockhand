@@ -1,8 +1,10 @@
+using Dockhand.Core;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Security;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Weather;
 
@@ -19,8 +21,8 @@ public sealed class MeteoblueSource(HttpClient http, ISecretStore secrets) : IWe
     public ISettingAccount Account => this;
     public IReadOnlyList<int> UpdatesAt { get; } = [6, 12, 18];
 
-    public string TokenLabel => "meteoblue key";
-    public string TokenHelp => $"Free for a year: search for \u201Cmeteoblue free weather API\u201D and sign up. The key is kept in {Dockhand.Core.Security.SecretStore.Place} and shared by all weather keys and cards.";
+    public string TokenLabel => T("meteoblue key", "meteoblue-Schlüssel");
+    public string TokenHelp => T($"Free for a year: search for \u201Cmeteoblue free weather API\u201D and sign up. The key is kept in {Dockhand.Core.Security.SecretStore.Place} and shared by all weather keys and cards.", $"Ein Jahr gratis: Such nach „meteoblue free weather API“ und registriere dich. Der Schlüssel liegt in {Dockhand.Core.Security.SecretStore.Place}, und alle Wettertasten und -karten verwenden ihn.");
     public bool Connected => secrets.Get(SecretName) is { Length: > 0 };
 
     public async Task ConnectAsync(string token, CancellationToken ct = default)
@@ -29,7 +31,7 @@ public sealed class MeteoblueSource(HttpClient http, ISecretStore secrets) : IWe
         secrets.Set(SecretName, token.Trim());
     }
 
-    private string Key => secrets.Get(SecretName) is { Length: > 0 } key ? key : throw new WeatherException("Add your meteoblue key");
+    private string Key => secrets.Get(SecretName) is { Length: > 0 } key ? key : throw new WeatherException(T("Add your meteoblue key", "Füg deinen meteoblue-Schlüssel hinzu"));
 
     public Task<IReadOnlyList<FoundPlace>> FindPlacesAsync(string text, CancellationToken ct) => FindPlacesAsync(text, Key, ct);
 
@@ -70,7 +72,7 @@ public sealed class MeteoblueSource(HttpClient http, ISecretStore secrets) : IWe
                 days.Add(new DayWeather(DateOnly.ParseExact(d.GetProperty("time")[i].GetString()![..10], "yyyy-MM-dd", CultureInfo.InvariantCulture), DaySky((int)code), high, low,
                     (int)(Number(d, "precipitation_probability", i) ?? 0), Number(d, "precipitation", i) ?? 0));
         }
-        return hours.Count == 0 ? throw new WeatherException("meteoblue has no forecast for this place") : new Forecast(hours, days);
+        return hours.Count == 0 ? throw new WeatherException(T("meteoblue has no forecast for this place", "meteoblue hat keine Vorhersage für diesen Ort")) : new Forecast(hours, days);
     }
 
     /// <summary>With an offset as it is; without one it is the time at the place.</summary>
@@ -127,7 +129,7 @@ public sealed class MeteoblueSource(HttpClient http, ISecretStore secrets) : IWe
         }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new WeatherException("meteoblue answered in an unknown way");
+            throw new WeatherException(Texts.T("meteoblue answered in an unknown way", "meteoblue hat unverständlich geantwortet"));
         }
     }
 
@@ -137,17 +139,17 @@ public sealed class MeteoblueSource(HttpClient http, ISecretStore secrets) : IWe
         {
             using var response = await http.GetAsync(url, ct);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                throw new WeatherException("meteoblue refused the key");
+                throw new WeatherException(T("meteoblue refused the key", "meteoblue lehnt den Schlüssel ab"));
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw new WeatherException("The meteoblue key is used up for now");
+                throw new WeatherException(T("The meteoblue key is used up for now", "Der meteoblue-Schlüssel ist vorerst aufgebraucht"));
             if (!response.IsSuccessStatusCode)
-                throw new WeatherException($"meteoblue error {(int)response.StatusCode}");
+                throw new WeatherException(T($"meteoblue error {(int)response.StatusCode}", $"meteoblue-Fehler {(int)response.StatusCode}"));
             return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         }
         // Without the exception's own text: the address in it would carry the key.
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
-            throw new WeatherException("meteoblue can't be reached");
+            throw new WeatherException(T("meteoblue can't be reached", "meteoblue ist nicht erreichbar"));
         }
     }
 }

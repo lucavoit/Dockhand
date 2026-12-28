@@ -2,6 +2,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.ShareNot;
 
@@ -12,7 +13,7 @@ public sealed class RecordingKeyState(ShareNotClient client) : IMenuKeyState
     internal static readonly SKColor Accent = KeyCanvas.Color("#f87171");
 
     /// <summary>Under the time: what a press does, or what is going on.</summary>
-    internal string Caption { get; init; } = "Recording";
+    internal string Caption { get; init; } = T("Recording", "Aufnahme");
 
     public bool IsLive => client.State != RecordState.Idle;
 
@@ -69,7 +70,7 @@ public sealed class RecordingKeyState(ShareNotClient client) : IMenuKeyState
         if (client.State == RecordState.Saving)
         {
             canvas.Surface(Accent);
-            canvas.IconAndLabel((x, y, size) => canvas.Icon("save", x, y, size, Accent), "Saving", Theme.Text, maxLines: 1);
+            canvas.IconAndLabel((x, y, size) => canvas.Icon("save", x, y, size, Accent), T("Saving", "Speichert"), Theme.Text, maxLines: 1);
             return;
         }
         var clock = Clock(DateTime.UtcNow - client.StartedAt);

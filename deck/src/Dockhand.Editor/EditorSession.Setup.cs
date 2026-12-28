@@ -1,6 +1,7 @@
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Remote;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -14,21 +15,21 @@ internal sealed record StarterLayout(string Id, string Name, string Text, string
         [ { "action": "media.key", "settings": { "key": "previous" } }, { "action": "media.key", "settings": { "key": "playPause" } }, { "action": "media.key", "settings": { "key": "next" } } ]
         """;
 
-    public static readonly IReadOnlyList<StarterLayout> All =
+    public static IReadOnlyList<StarterLayout> All =>
     [
-        new("time", "Time and media", "Toggl timer, clock, song, mute, CPU. Toggl needs your token.", $$"""
+        new("time", T("Time and media", "Zeit und Medien"), T("Toggl timer, clock, song, mute, CPU. Toggl needs your token.", "Toggl-Timer, Uhr, Song, Ton aus, CPU. Toggl braucht deinen Token."), $$"""
             { "keys": [ { "action": "toggl.timer" }, { "action": "info.clock" }, { "action": "media.nowPlaying", "settings": { "onlyThisApp": false } },
                         { "action": "audio.mute" }, { "action": "info.stats" } ],
               "buttons": {{Media}},
               "knobs": [ { "action": "toggl.knob" }, { "action": "media.volume" }, { "action": "deck.brightness" } ] }
             """),
-        new("system", "System basics", "Mute, microphone, screenshot, CPU, Explorer.", $$"""
+        new("system", T("System basics", "System-Grundlagen"), T("Mute, microphone, screenshot, CPU, Explorer.", "Ton aus, Mikrofon, Screenshot, CPU, Explorer."), $$"""
             { "keys": [ { "action": "audio.mute" }, { "action": "audio.mute", "settings": { "device": "microphone" } }, { "action": "system.screenshot" },
                         { "action": "info.stats" }, { "action": "system.launch", "settings": { "path": "explorer.exe", "label": "Explorer", "icon": "folder", "color": "#f59e0b" } } ],
               "buttons": {{Media}},
               "knobs": [ null, { "action": "media.volume" }, { "action": "deck.brightness" } ] }
             """),
-        new("empty", "Empty", "Start from nothing and drag everything yourself.", "{}"),
+        new("empty", T("Empty", "Leer"), T("Start from nothing and drag everything yourself.", "Fang bei null an und zieh alles selbst hinein."), "{}"),
     ];
 }
 

@@ -14,6 +14,7 @@ using DeckControl = Dockhand.Device.Control;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Remote;
 using Dockhand.Core.Runtime;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -96,13 +97,13 @@ internal sealed partial class Inspector : FormPanel
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
             if (acts)
             {
-                var press = Ui.Button("Press now", "ghost", _session.Live ? "Runs this action on the deck" : "Start Dockhand to try this");
+                var press = Ui.Button(T("Press now", "Jetzt drücken"), "ghost", _session.Live ? T("Runs this action on the deck", "Führt diese Aktion auf dem Deck aus") : T("Start Dockhand to try this", "Starte Dockhand, um das auszuprobieren"));
                 press.Name = "PressNow";
                 press.IsEnabled = _session.Live;
                 press.Click += async (_, _) => await _session.PressAsync(control);
                 buttons.Children.Add(press);
             }
-            var clear = Ui.Button("Clear", "ghost", "Empties it. Undo brings it back.");
+            var clear = Ui.Button(T("Clear", "Leeren"), "ghost", T("Empties it. Undo brings it back.", "Leert es. Rückgängig holt es zurück."));
             clear.Name = "ClearControl";
             clear.Click += (_, _) => _session.Clear(control);
             buttons.Children.Add(clear);
@@ -137,7 +138,7 @@ internal sealed partial class Inspector : FormPanel
         var fields = _session.Catalog.Fields(shown.Action).Where(f => !f.Advanced && f.Format != SettingFormat.Shortcut).OrderBy(f => f.IsLook).ToList();
         if (fields.Count == 0)
             return;
-        var settings = Section(null, "What you leave empty is taken from the press settings, where they have the same option.");
+        var settings = Section(null, T("What you leave empty is taken from the press settings, where they have the same option.", "Was du leer lässt, kommt aus den Einstellungen fürs Drücken, wenn es dort dieselbe Option gibt."));
         var editor = new SettingsEditor(fields, shown.Settings);
         foreach (var field in fields)
             settings.Children.Add(FieldEditor(editor, field, v => _session.SetDisplaySettings(control, v)));

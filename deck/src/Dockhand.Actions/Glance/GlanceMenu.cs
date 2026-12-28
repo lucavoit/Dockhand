@@ -5,6 +5,7 @@ using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Glance;
 
@@ -85,7 +86,7 @@ public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCard
     {
         var cards = List;
         if (cards.Count == 0)
-            canvas.Text("No cards to show. Add some in the editor.", Width / 2, _height / 2, 16, Theme.Dim, FontWeight.SemiBold);
+            canvas.Text(T("No cards to show. Add some in the editor.", "Keine Karten zu zeigen. Füg im Editor welche hinzu."), Width / 2, _height / 2, 16, Theme.Dim, FontWeight.SemiBold);
         else if (_index < 0)
             DrawAll(canvas, cards);
         else
@@ -114,7 +115,7 @@ public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCard
             var room = _height - y - (i < cards.Count - 1 ? 22 : 0);
             if (HeightOf(card) - Gap > room)
             {
-                canvas.Text($"{cards.Count - i} more: turn the knob", Width / 2, _height - 13, 13, Theme.Dim, FontWeight.SemiBold);
+                canvas.Text(T($"{cards.Count - i} more: turn the knob", $"{cards.Count - i} weitere: Regler drehen"), Width / 2, _height - 13, 13, Theme.Dim, FontWeight.SemiBold);
                 return;
             }
             canvas.Icon(card.Kind.Icon, Left + 7, y + Head / 2 + 1, 15, card.Kind.Color);
@@ -136,7 +137,7 @@ public sealed class GlanceMenu(IServiceProvider provider, IEnumerable<GlanceCard
         canvas.Icon(card.Kind.Icon, Left + 11, 27, 23, card.Kind.Color);
         canvas.Text(canvas.Fit(card.Name, Width - 2 * Left - 90, 18, FontWeight.SemiBold), Left + 32, 33, 18, Theme.Text, FontWeight.SemiBold, SKTextAlign.Left);
         if (List.Count > 1)
-            canvas.Text($"{_index + 1} of {List.Count}", Width - Left, 32, 13, Theme.Dim, align: SKTextAlign.Right);
+            canvas.Text(T($"{_index + 1} of {List.Count}", $"{_index + 1} von {List.Count}"), Width - Left, 32, 13, Theme.Dim, align: SKTextAlign.Right);
         var footer = card.Footer;
         var bottom = _height - (footer.Length > 0 ? 30 : 12);
         var y = 50f;

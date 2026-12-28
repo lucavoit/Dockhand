@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dockhand.Core.Actions;
 using Microsoft.Extensions.Logging;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Connect;
 
@@ -40,7 +41,7 @@ public static class ConnectCatalog
     public static void DrawRemoved(Rendering.KeyCanvas canvas, string? title)
     {
         canvas.Surface();
-        canvas.IconAndLabel((x, y, size) => canvas.Icon("unplug", x, y, size, Theme.Dim), string.IsNullOrWhiteSpace(title) ? "Removed" : $"{title}: removed", Theme.Dim);
+        canvas.IconAndLabel((x, y, size) => canvas.Icon("unplug", x, y, size, Theme.Dim), string.IsNullOrWhiteSpace(title) ? T("Removed", "Entfernt") : T($"{title}: removed", $"{title}: entfernt"), Theme.Dim);
     }
 
     public static IEnumerable<DeckActionRegistration> Registrations(ConnectAppFile app) =>

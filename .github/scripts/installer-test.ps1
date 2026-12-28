@@ -73,7 +73,9 @@ if ($Part -eq 'update') {
 if ($Part -eq 'uninstall') {
     Msi '/x' $Msi 'uninstall'
     Check 'it no longer runs' (Until { -not (App) })
-    Check 'the program is gone' (-not (Get-ChildItem "$env:ProgramFiles\lucavoit", "$env:ProgramFiles\Dockhand" -Recurse -Filter 'Dockhand.exe' -ErrorAction SilentlyContinue))
+    # For a folder that is gone, Get-ChildItem -Recurse would search all of Program Files, which takes minutes.
+    $left = "$env:ProgramFiles\lucavoit", "$env:ProgramFiles\Dockhand" | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -Filter 'Dockhand.exe' }
+    Check 'the program is gone' (-not $left)
     Check 'Windows no longer starts it' (-not (Task))
     Check 'it is no longer listed' (-not (Entry))
     Check 'the profile is still there' (Test-Path $profile)

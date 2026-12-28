@@ -4,6 +4,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Popups;
 
@@ -48,7 +49,7 @@ public sealed class SongMenu(NowPlayingService playing) : PopupMenu
         {
             canvas.RoundRect(area.Left, area.Top, cover, cover, 14, canvas.Raised);
             canvas.Icon("music", middle, area.MidY, 52, Theme.Dim);
-            canvas.Text("Nothing is playing", middle, 168, 18, Theme.Dim, FontWeight.SemiBold);
+            canvas.Text(T("Nothing is playing", "Gerade läuft nichts"), middle, 168, 18, Theme.Dim, FontWeight.SemiBold);
             return;
         }
         if (track.Cover is { } image)

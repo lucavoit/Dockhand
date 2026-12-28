@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Desktop;
 
@@ -111,7 +112,7 @@ public sealed class HotkeyAction : LabelledAction<HotkeySettings>
 {
     protected override string? Glyph => "keyboard";
 
-    protected override string DefaultLabel => string.Join(" ", Settings.Keys);
+    protected override string DefaultLabel => Core.Texts.Keys(string.Join(" ", Settings.Keys));
 
     public override async Task OnKeyDownAsync()
     {
@@ -134,7 +135,7 @@ public sealed class TypeTextSettings : LabelSettings
 /// <summary>system.text: types a snippet, independent of keyboard layout.</summary>
 public sealed class TypeTextAction : LabelledAction<TypeTextSettings>
 {
-    protected override string DefaultLabel => "Type";
+    protected override string DefaultLabel => T("Type", "Tippen");
     protected override string? Glyph => "text";
     protected override SKColor DefaultAccent => KeyCanvas.Color("#f472b6");
     public override Task OnKeyDownAsync()
@@ -190,7 +191,7 @@ public sealed class WebsiteSettings : LabelSettings
 public sealed class WebsiteAction : LabelledAction<WebsiteSettings>
 {
     protected override string DefaultLabel => Uri.TryCreate(Address(Settings.Path), UriKind.Absolute, out var uri) && uri.Host.Length > 0
-        ? uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host : "Website";
+        ? uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host : T("Website", "Website");
     protected override string? DefaultIcon => "globe";
     protected override SKColor DefaultAccent => KeyCanvas.Color("#38bdf8");
 
@@ -280,21 +281,21 @@ public sealed class MediaKeyAction(Media.NowPlayingService media) : LabelledActi
             base.Render(canvas);
             return;
         }
-        canvas.IconAndLabel((x, y, size) => canvas.Icon(plays ? "pause" : "play", x, y, size, live.Color), Settings.Label ?? Title ?? (plays ? "Pause" : "Play"), Theme.Text);
+        canvas.IconAndLabel((x, y, size) => canvas.Icon(plays ? "pause" : "play", x, y, size, live.Color), Settings.Label ?? Title ?? (plays ? T("Pause", "Pause") : T("Play", "Play")), Theme.Text);
     }
 
     public override ActionNow? StateNow => IsPlayPause && media.Find(null)?.Playing is { } plays
-        ? new ActionNow(KeyCanvas.Color(plays ? "#34d399" : "#38bdf8"), plays ? "pause" : "play", plays ? "Pause" : "Play") : null;
+        ? new ActionNow(KeyCanvas.Color(plays ? "#34d399" : "#38bdf8"), plays ? "pause" : "play", plays ? T("Pause", "Pause") : T("Play", "Play")) : null;
 
     protected override string DefaultLabel => Settings.Key switch
     {
-        "next" => "Next",
-        "previous" => "Prev",
-        "stop" => "Stop",
-        "mute" => "Mute",
-        "volumeUp" => "Vol +",
-        "volumeDown" => "Vol −",
-        _ => "Play / Pause",
+        "next" => T("Next", "Weiter"),
+        "previous" => T("Prev", "Zurück"),
+        "stop" => T("Stop", "Stopp"),
+        "mute" => T("Mute", "Ton aus"),
+        "volumeUp" => T("Vol +", "Lauter"),
+        "volumeDown" => T("Vol −", "Leiser"),
+        _ => T("Play / Pause", "Play / Pause"),
     };
 
     protected override string? Glyph => Settings.Key is "next" or "previous" or "stop" or "mute" or "volumeUp" or "volumeDown" ? Settings.Key : "playPause";
@@ -418,7 +419,7 @@ public sealed class AudioMuteAction : DeckAction<AudioMuteSettings>
             var mic = Device == AudioDevice.Microphone;
             var accent = Settings.Color is { } c ? KeyCanvas.Color(c) : Theme.Error;
             var icon = Settings.MutedIcon is { Length: > 0 } m ? m : mic ? "mic-off" : "volume-x";
-            return new ActionFace(Settings.Label ?? Title ?? (mic ? "Mute microphone" : "Mute sound"), accent, (canvas, x, y, size) => canvas.Icon(icon, x, y, size, accent));
+            return new ActionFace(Settings.Label ?? Title ?? (mic ? T("Mute microphone", "Mikrofon stumm") : T("Mute sound", "Ton aus")), accent, (canvas, x, y, size) => canvas.Icon(icon, x, y, size, accent));
         }
     }
 
@@ -481,7 +482,7 @@ public sealed class AudioMuteAction : DeckAction<AudioMuteSettings>
         var icon = muted
             ? Settings.MutedIcon is { Length: > 0 } m ? m : mic ? "mic-off" : "volume-x"
             : Settings.OnIcon is { Length: > 0 } o ? o : mic ? "mic" : "volume-2";
-        var label = Settings.Label ?? Title ?? (_muted is null ? "No device" : muted ? "Muted" : mic ? "Mic on" : "Sound on");
+        var label = Settings.Label ?? Title ?? (_muted is null ? T("No device", "Kein Gerät") : muted ? T("Muted", "Stumm") : mic ? T("Mic on", "Mikro an") : T("Sound on", "Ton an"));
         canvas.IconAndLabel((x, y, size) => canvas.Icon(icon, x, y, size, accent), label, Theme.Text, maxLines: 1, top: 20);
     }
 }

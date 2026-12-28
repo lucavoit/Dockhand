@@ -5,6 +5,7 @@ using Dockhand.Core.Rings;
 using Dockhand.Core.Runtime;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Host.Linux;
 
@@ -120,9 +121,9 @@ internal sealed class LinuxMenuWatcher(SteeredMenu menu, ProfileStore profiles, 
         }
 
         if (!string.IsNullOrWhiteSpace(deck))
-            Add("deck", "On-screen deck", deck, overlay.Toggle);
+            Add("deck", T("On-screen deck", "Deck am Bildschirm"), deck, overlay.Toggle);
         foreach (var (input, i) in inputs.Select((input, i) => (input, i)))
-            Add($"input-{i}", $"Other input: {input.Chord}", input.Chord!, () => runtime.Trigger(input), bare: true, repeats: input.Delta is not null);
+            Add($"input-{i}", T($"Other input: {input.Chord}", $"Andere Eingabe: {Keys(input.Chord!)}"), input.Chord!, () => runtime.Trigger(input), bare: true, repeats: input.Delta is not null);
         foreach (var ((name, trigger), i) in opens.Select((open, i) => (open, i)))
         {
             if (!RingInput.TryParse(trigger.Input, out var parsed))
@@ -130,7 +131,7 @@ internal sealed class LinuxMenuWatcher(SteeredMenu menu, ProfileStore profiles, 
             else if (parsed.Value.IsMouse)
                 log.LogWarning("'{Input}' can't open the menu '{Menu}': on Linux only shortcuts can", trigger.Input, name);
             else
-                Add($"menu-{i}", $"Menu: {name}", trigger.Input, () => Do(() => OnShortcut(parsed.Value, name, trigger.How)), () => Do(OnLetGo));
+                Add($"menu-{i}", T($"Menu: {name}", $"Menü: {name}"), trigger.Input, () => Do(() => OnShortcut(parsed.Value, name, trigger.How)), () => Do(OnLetGo));
         }
         _set.AddRange(next.Select(s => s.Id));
         shortcuts.Add(next);
@@ -162,10 +163,10 @@ internal sealed class LinuxMenuWatcher(SteeredMenu menu, ProfileStore profiles, 
 
     // ---- while a menu is open ----
 
-    private static readonly (string Id, string Text, int Key)[] Keys =
+    private static (string Id, string Text, int Key)[] Keys =>
     [
-        ("open-close", "Menu: close", 0x1B), ("open-take", "Menu: choose", 0x0D),
-        ("open-right", "Menu: next", 0x27), ("open-down", "Menu: next", 0x28), ("open-left", "Menu: previous", 0x25), ("open-up", "Menu: previous", 0x26),
+        ("open-close", T("Menu: close", "Menü: schließen"), 0x1B), ("open-take", T("Menu: choose", "Menü: auswählen"), 0x0D),
+        ("open-right", T("Menu: next", "Menü: weiter"), 0x27), ("open-down", T("Menu: next", "Menü: weiter"), 0x28), ("open-left", T("Menu: previous", "Menü: zurück"), 0x25), ("open-up", T("Menu: previous", "Menü: zurück"), 0x26),
     ];
 
     private void OnOpenChanged(bool _) => Do(() =>
