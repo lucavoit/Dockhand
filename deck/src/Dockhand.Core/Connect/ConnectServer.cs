@@ -16,7 +16,7 @@ namespace Dockhand.Core.Connect;
 /// request carrying an Origin header, or a Host that is not this PC's own address, is refused
 /// (a web page cannot talk to it, not even by DNS tricks).
 /// </summary>
-public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger<ConnectServer> log) : BackgroundService
+public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger<ConnectServer> log, Together? together = null) : BackgroundService
 {
     public const string ApiVersion = "1.0";
     private const int MaxHeaderBytes = 16 * 1024;
@@ -348,7 +348,7 @@ public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger
             switch (request.Method, segments)
             {
                 case ("GET", ["v1"]):
-                    return Ok(new { version = ApiVersion, maxUpdatesPerSecond = 10 });
+                    return Ok(new { version = ApiVersion, maxUpdatesPerSecond = 10, helpmut = together?.Met == true });
                 case ("POST", ["v1", "apps"]):
                     return await RegisterAsync(request, ct);
             }
@@ -380,6 +380,17 @@ public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger
                     if (instance.Length is 0 or > 200)
                         throw new ConnectException(400, "invalid", "Bad instance id.");
                     hub.PushState(app, instance, ParseObject(request.Body));
+                    return Ok();
+                case ("PUT", ["together"]) when app == Together.Partner && together is not null:
+                    together.Update(JsonSerializer.Deserialize<WorkdayStatus>(request.Body, ConnectJson.Options)
+                        ?? throw new ConnectException(400, "invalid", "Expected a JSON object."));
+                    return Ok();
+                case ("PUT", ["links"]) when app == Together.Partner && together is not null:
+                    foreach (var link in ParseObject(request.Body).EnumerateObject())
+                    {
+                        if (link.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) || !together.Switch(link.Name, link.Value.GetBoolean()))
+                            throw new ConnectException(400, "invalid", $"Unknown switch \"{link.Name}\".");
+                    }
                     return Ok();
                 case ("GET", ["events"]):
                     return Error(429, "too_many_streams", "Too many open event streams for this app.");

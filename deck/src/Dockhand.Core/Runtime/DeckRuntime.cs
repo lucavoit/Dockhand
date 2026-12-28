@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Dockhand.Core.Actions;
+using Dockhand.Core.Companion;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
@@ -34,6 +35,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private readonly IServiceProvider _provider;
     private readonly ILoggerFactory _loggers;
     private readonly PopupMenus? _popups;
+    private readonly HeliLife? _heli;
     private readonly ILogger _log;
     private readonly object _gate = new();
     private readonly Dictionary<Control, Binding> _bindings = new();
@@ -70,8 +72,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private static readonly TimeSpan RanDuration = TimeSpan.FromSeconds(1);
 
     public DeckRuntime(DeviceWatcher watcher, ProfileStore profiles, ActionRegistry registry, ServiceSupervisor supervisor,
-        FrameCache cache, IServiceProvider provider, ILoggerFactory loggers, PressStats? stats = null, PopupMenus? popups = null)
+        FrameCache cache, IServiceProvider provider, ILoggerFactory loggers, PressStats? stats = null, PopupMenus? popups = null, HeliLife? heli = null)
     {
+        _heli = heli;
         _popups = popups;
         Stats = stats ?? new PressStats(null);
         _watcher = watcher;
@@ -90,6 +93,12 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         _animator = new KeyAnimator(MovingDeck, SendFrame, SendFace, () => Motion.Page != MotionSettings.None);
         _visualTimer = new Timer(_ => TickVisuals());
         _pressTimer = new Timer(_ => TickPresses());
+        if (heli is not null)
+        {
+            heli.CanBeSeen = () => !IsAsleep && !IsScreensaverOn && !_locked && !_testing && (_session is not null || PreviewActive);
+            heli.Deck = () => _session?.Model is { } m ? (m.DisplayKeys, ColumnsOf(m.DisplayKeys), m.KeyImageSize) : (KeysWithoutModel, ColumnsOf(KeysWithoutModel), 60);
+            heli.Redraw = RedrawKeys;
+        }
     }
 
     public string CurrentPage { get { lock (_gate) return _page; } }
@@ -597,7 +606,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     }
 
     /// <summary>Keys with nothing on them are drawn black, so stale cached images never linger.</summary>
-    private void RenderEmptyKeys()
+    private void RenderEmptyKeys(IReadOnlyCollection<int>? only = null)
     {
         var session = _session;
         string page;
@@ -610,20 +619,34 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             bool empty;
             lock (_gate)
                 empty = !_bindings.ContainsKey(Control.Key(key));
-            if (!empty)
+            if (!empty || only?.Contains(key) == false)
                 continue;
             if (session is not null && GroupOf(key, session.Model.DisplayKeys) is { } member)
             {
                 RenderGroupKey(session, page, key, member);
                 continue;
             }
-            SetPreview(key, null);
+            var under = _heli?.Behind(key);
+            SetPreview(key, under is null ? null : KeyRenderer.RenderPreviewPng(c => under(c.Canvas)));
             if (session is null)
                 continue;
             var scene = Themes.ForKey(DeckStyle, null, key, session.Model.DisplayKeys)?.Scene;
-            Present(session, page, key, KeyRenderer.Record(c => c.Clear(SKColors.Black), null, out _), cache: false, scene: scene is null ? null : new SceneFace(scene, null));
+            Present(session, page, key, KeyRenderer.Record(c =>
+            {
+                c.Clear(SKColors.Black);
+                under?.Invoke(c.Canvas);
+            }, null, out _), cache: false,
+                scene: scene is null ? null : new SceneFace(scene, under is null ? null : KeyRenderer.Record(c => under(c.Canvas), new KeyStyle { Scene = scene }, out _)));
             _cache.Delete(session.Model, page, key);
         }
+    }
+
+    /// <summary>Draws some keys again, empty ones too.</summary>
+    private void RedrawKeys(IReadOnlyCollection<int> keys)
+    {
+        foreach (var key in keys)
+            BindingOf(Control.Key(key))?.RequestRedraw();
+        RenderEmptyKeys(keys);
     }
 
     // ---- input ----
@@ -652,6 +675,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             return; // likewise for the press that ends the screensaver
         }
 
+        _heli?.Noticed(input);
         Binding? binding;
         lock (_gate)
             _bindings.TryGetValue(input.Control, out binding);
@@ -1362,6 +1386,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         var live = binding.ShownReady || grouped is not null;
         var style = grouped is null ? StyleOf(binding.Slot, binding.Shown, control.Index, session?.Model.DisplayKeys ?? KeysWithoutModel)
             : Themes.ForKey(DeckStyle, binding.Slot, control.Index)?.WithScene(null);
+        var behind = grouped is null ? _heli?.Behind(control.Index) : null;
+        if (behind is not null)
+            style = KeyStyle.Merge(style, new KeyStyle { Under = behind });
         var (hold, ran) = (HoldPart(binding), binding.Ran);
         var marks = PressMarks.Shows(binding.Slot, _profile.Presses, grouped is not null);
         var (dots, at, waits, direction) = (0, 0, false, 1);
@@ -1440,7 +1467,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                 return; // the page changed while this was drawn
         }
         if (session is not null && !IsScreensaverOn && !KeepCachedFrame(session, binding, control.Index, live))
-            Present(session, CurrentPage, control.Index, picture, cache: grouped is null && live && !pulses && style?.Album is null && binding.Flash is null && hold is null && ran is null && !binding.Shown.IsAnimated, state, scene,
+            Present(session, CurrentPage, control.Index, picture, cache: grouped is null && behind is null && live && !pulses && style?.Album is null && binding.Flash is null && hold is null && ran is null && !binding.Shown.IsAnimated, state, scene,
                 grouped is { Group.Dots: (_, var pictureAt) } ? TurnOf(control) is { } turning ? new KeyTurn(turning, pictureAt, turning.Turner.Direction) { Keys = turning.Keys, Columns = turning.Group.Columns } : null
                 : binding.Carousel is null || grouped is not null ? null : new KeyTurn(binding.Carousel, at, direction));
     }

@@ -8,10 +8,12 @@ public sealed class ProfileStore : IDisposable
     private readonly ILogger<ProfileStore> _log;
     private readonly FileSystemWatcher? _watcher;
     private readonly Timer _debounce;
+    private readonly bool _setsLanguage;
 
-    public ProfileStore(DeckPaths paths, ILogger<ProfileStore> log)
+    /// <param name="setsLanguage">False in the editor, where the profile on screen decides the language and not the saved one.</param>
+    public ProfileStore(DeckPaths paths, ILogger<ProfileStore> log, bool setsLanguage = true)
     {
-        _log = log;
+        (_log, _setsLanguage) = (log, setsLanguage);
         Path = paths.ProfilePath;
         Current = LoadOrDefault();
         _debounce = new Timer(_ => Reload());
@@ -41,7 +43,7 @@ public sealed class ProfileStore : IDisposable
         try
         {
             var json = File.ReadAllText(Path);
-            Texts.Use(ProfileJson.LanguageOf(json));
+            UseLanguage(ProfileJson.LanguageOf(json));
             var profile = ProfileJson.Parse(json);
             Current = profile;
             _log.LogInformation("Profile reloaded: {Pages} page(s)", profile.Pages.Count);
@@ -53,6 +55,12 @@ public sealed class ProfileStore : IDisposable
         }
     }
 
+    private void UseLanguage(string? language)
+    {
+        if (_setsLanguage)
+            Texts.Use(language);
+    }
+
     private Profile LoadOrDefault()
     {
         try
@@ -60,7 +68,7 @@ public sealed class ProfileStore : IDisposable
             if (File.Exists(Path))
             {
                 var json = File.ReadAllText(Path);
-                Texts.Use(ProfileJson.LanguageOf(json));
+                UseLanguage(ProfileJson.LanguageOf(json));
                 return ProfileJson.Parse(json);
             }
             _log.LogWarning("No profile at {Path}; starting with an empty deck. See profile.example.json.", Path);
@@ -69,7 +77,7 @@ public sealed class ProfileStore : IDisposable
         {
             _log.LogError("Could not read {Path}: {Message}", Path, ex.Message);
         }
-        Texts.Use(null);
+        UseLanguage(null);
         return ProfileJson.Parse("{}");
     }
 

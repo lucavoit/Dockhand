@@ -47,14 +47,31 @@ public sealed class TimerAction : DeckAction<TimerSettings>
 {
     private readonly Stopwatch _running = new();
     private readonly Func<long> _now;
+    private readonly Now.FinishedTimers? _finishedTimers;
     private TimeSpan _offset;          // countdown: extra time set by the knob
     private bool _finished, _beeped;
 
     [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
-    public TimerAction() : this(() => Environment.TickCount64) { }
+    public TimerAction(Now.FinishedTimers? finished = null) : this(() => Environment.TickCount64) => _finishedTimers = finished;
 
     /// <summary>For tests: a clock in milliseconds.</summary>
     public TimerAction(Func<long> now) => _now = now;
+
+    /// <summary>What it is called where it isn't this key that shows it.</summary>
+    internal string Name => Settings.Label is { Length: > 0 } label ? label : Title is { Length: > 0 } title ? title : T("Timer", "Timer");
+
+    /// <summary>It ended and was noticed.</summary>
+    internal void Quiet()
+    {
+        Reset();
+        Redraw();
+    }
+
+    public override Task OnDisappearAsync()
+    {
+        _finishedTimers?.Remove(this);
+        return Task.CompletedTask;
+    }
 
     private bool IsCountdown => string.Equals(Settings.Mode, "countdown", StringComparison.OrdinalIgnoreCase);
     private TimeSpan Length => TimeSpan.FromMinutes(Math.Max(0, Settings.Minutes)) + TimeSpan.FromSeconds(Math.Max(0, Settings.Seconds)) + _offset;
@@ -108,6 +125,7 @@ public sealed class TimerAction : DeckAction<TimerSettings>
         _running.Reset();
         _finished = false;
         _beeped = false;
+        _finishedTimers?.Remove(this);
     }
 
     public override void Render(KeyCanvas canvas)
@@ -116,6 +134,7 @@ public sealed class TimerAction : DeckAction<TimerSettings>
         {
             _running.Stop();
             _finished = true;
+            _finishedTimers?.Add(this);
         }
         if (_finished && !_beeped)
         {

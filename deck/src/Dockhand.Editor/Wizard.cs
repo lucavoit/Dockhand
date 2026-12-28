@@ -16,15 +16,15 @@ using static Dockhand.Core.Texts;
 namespace Dockhand.Editor;
 
 /// <summary>
-/// Getting started, in seven short steps over the editor: the dock, a starter layout, the first key,
-/// using Dockhand without the dock, and an extra pad. It opens by itself on the very first start only;
+/// Getting started, in eight short steps over the editor: the dock, a starter layout, the first key,
+/// where Helpmut lives, using Dockhand without the dock, and an extra pad. It opens by itself on the very first start only;
 /// the ? in the header opens it again. What it sets up are ordinary edits, so Undo takes them back.
 /// </summary>
-internal sealed class Wizard : Panel
+internal sealed partial class Wizard : Panel
 {
-    internal enum Step { Welcome, Dock, Layout, Key, Screen, Pad, Done }
+    internal enum Step { Welcome, Dock, Layout, Key, Heli, Screen, Pad, Done }
 
-    private static string[] Names => [T("Welcome", "Willkommen"), T("Your dock", "Dein Dock"), T("Starter layout", "Startbelegung"), T("Place a key", "Taste belegen"), T("Without a dock", "Ohne Dock"), T("Extra pad", "Zusätzliches Pad"), T("All set", "Fertig")];
+    private static string[] Names => [T("Welcome", "Willkommen"), T("Your dock", "Dein Dock"), T("Starter layout", "Startbelegung"), T("Place a key", "Taste belegen"), "Helpmut", T("Without a dock", "Ohne Dock"), T("Extra pad", "Zusätzliches Pad"), T("All set", "Fertig")];
     private static (string Action, string Icon, string Name, string? Settings)[] Tiles =>
     [
         ("audio.mute", "volume-x", T("Mute", "Ton aus"), null), ("system.screenshot", "scissors", T("Screenshot", "Screenshot"), null),
@@ -215,7 +215,7 @@ internal sealed class Wizard : Panel
 
     private void Show()
     {
-        (_target, _message, _padMessage, _firstTile, _dragged) = (null, null, null, null, false);
+        (_target, _message, _padMessage, _firstTile, _dragged, _stage) = (null, null, null, null, false, null);
         _rail.Children.Clear();
         for (var i = 0; i < Names.Length; i++)
             _rail.Children.Add(RailStep(i));
@@ -235,6 +235,7 @@ internal sealed class Wizard : Panel
             Step.Dock => Dock_(),
             Step.Layout => Layout_(),
             Step.Key => Key_(),
+            Step.Heli => Heli_(),
             Step.Screen => Screen_(),
             Step.Pad => Pad_(),
             _ => Done_(),
@@ -266,10 +267,6 @@ internal sealed class Wizard : Panel
             AutomationProperties.SetName(row, T($"Step {index + 1} of {Names.Length}: {Names[index]}", $"Schritt {index + 1} von {Names.Length}: {Names[index]}"));
         return row;
     }
-
-    private Control Welcome() => Page(T("Let's get you set up", "Richten wir alles ein"),
-        T("A few short steps, about a minute. You can skip at any time and change everything later in the editor.", "Ein paar kurze Schritte, etwa eine Minute. Du kannst jederzeit überspringen und später alles im Editor ändern."),
-        List(T("Check that your dock is found", "Prüfen, ob dein Dock gefunden wird"), T("Pick a starter layout", "Eine Startbelegung wählen"), T("Learn the one gesture you need: drag a tile onto a key", "Den einen Handgriff lernen, den du brauchst: eine Kachel auf eine Taste ziehen"), T("See how to use Dockhand without the dock", "Sehen, wie du Dockhand ohne das Dock verwendest")));
 
     private Control Dock_()
     {

@@ -63,6 +63,7 @@ public sealed partial class KeyCanvas
         }
         _face = Style?.ParsedBackground ?? color;
         Canvas.Clear(_face);
+        Settle();
     }
 
     public void Clear(string hex) => Clear(Color(hex));

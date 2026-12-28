@@ -5,6 +5,7 @@ using Dockhand.Actions.Glance;
 using Dockhand.Actions.Info;
 using Dockhand.Actions.Desktop;
 using Dockhand.Actions.Media;
+using Dockhand.Actions.Now;
 using Dockhand.Actions.Popups;
 using Dockhand.Actions.ShareNot;
 using Dockhand.Actions.Toggl;
@@ -59,6 +60,18 @@ public static class DeckActionsRegistration
         services.AddDeckAction<ToggleAction>("deck.toggle", "Toggle", "Deck", "Alternates between two actions.");
         services.AddDeckAction<CarouselAction>(KeyCarousel.ActionId, "Carousel", "Deck", "Several actions take turns on one key. A press runs the one you see.", ActionPlacement.Screen);
 
+        // What needs you right now. Another reason = one class, one line here and its name in NowSettings.Order.
+        services.AddSingleton<FinishedTimers>();
+        services.AddSingleton<RainReason>();
+        services.AddSingleton<INowReason, RideReason>();
+        services.AddSingleton<INowReason, TimerReason>();
+        services.AddSingleton<INowReason, ClockInReason>();
+        services.AddSingleton<INowReason, BreakReason>();
+        services.AddSingleton<INowReason>(sp => sp.GetRequiredService<RainReason>());
+        services.AddSingleton<INowReason, WaterReason>();
+        services.AddSingleton<NowBoard>();
+        services.AddDeckAction<NowAction>(NowAction.Id, "Right now", "Deck", "Shows whatever needs you, such as your ride home or a timer that ended. A press deals with it. Heli the otter lives here meanwhile.");
+
         // Info
         services.AddDeckAction<ClockAction>("info.clock", "Clock", "Info", "Time and date.", ActionPlacement.Screen);
         services.AddDeckAction<StatsAction>("info.stats", "PC stats", "Info", "CPU, RAM, GPU, temperature, disk or network, as a gauge or a graph. Press opens Task Manager.", ActionPlacement.Screen);
@@ -68,6 +81,8 @@ public static class DeckActionsRegistration
         services.AddDepartureSource<TransitousSource>(TransitousSource.Host);
         services.AddDeckService<DepartureService>();
         services.AddSingleton<StopSearch>();
+        services.AddDeckService<WayHome>();
+        services.AddDeckAction<WayHomeAction>(WayHomeAction.Id, "Way home", "Info", "Your ride home after work, and when to leave for it. With Feierabend it fits the end of your day. Press opens Glance.", ActionPlacement.Screen, menu: DeckMenu.Glance);
         services.AddDeckAction<NextDepartureAction>("info.departure", "Next departure", "Info", "Your next train or bus, and when to leave for it. Press opens Glance.", ActionPlacement.Screen, menu: DeckMenu.Glance);
 
         // Weather. Another source of forecasts = one class and one AddWeatherSource line.
@@ -127,7 +142,7 @@ public static class DeckActionsRegistration
         // Its service isn't named: volume keys and key groups can use it too, and it only starts when something does.
         services.AddIntegration("songs", "Songs", "The song that plays and the Songs menu.", "music", "#4ade80", ["media.nowPlaying"], ["media"]);
         services.AddIntegration("weather", "Weather", "The weather now and the next days.", "cloud-sun", "#38bdf8", ["info.weather"], cards: ["weather"], runs: typeof(WeatherService));
-        services.AddIntegration("departures", "Trains and buses", "Your next departures.", "train-front", "#38bdf8", ["info.departure"], cards: ["departures"], runs: typeof(DepartureService));
+        services.AddIntegration("departures", "Trains and buses", "Your next departures.", "train-front", "#38bdf8", ["info.departure", WayHomeAction.Id], cards: ["departures"], runs: [typeof(DepartureService), typeof(WayHome)]);
         services.AddIntegration("water", "Water", "What you drink, and reminders.", "glass-water", "#22b8cf", ["water.drink", "water.reminders"], cards: ["water"], runs: typeof(WaterService));
         services.AddIntegration("ai", "AI usage", "What is left of Claude Code or Copilot.", "sparkles", "#a78bfa", ["ai.usage"], cards: ["ai"], runs: typeof(AiUsageService));
 

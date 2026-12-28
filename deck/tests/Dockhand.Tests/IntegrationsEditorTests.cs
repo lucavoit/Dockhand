@@ -1,4 +1,6 @@
+#pragma warning disable CS0618 // Bitmap.Save(string): the simple overload is enough for test screenshots
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Dockhand.Core.Configuration;
@@ -22,6 +24,11 @@ public sealed class IntegrationsEditorTests : EditorWindowTests
         settings.Show(d.Window);
         settings.Show(SettingsTab.Apps);
         await d.Settle();
+        if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is { Length: > 0 } output)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            settings.CaptureRenderedFrame()!.Save(Path.Combine(output, "settings-integrations.png"));
+        }
         return (settings, async id =>
         {
             var toggle = settings.GetLogicalDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "Switch_" + id);

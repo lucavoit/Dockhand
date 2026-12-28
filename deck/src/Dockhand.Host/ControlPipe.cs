@@ -14,7 +14,7 @@ namespace Dockhand.Host;
 /// Local control endpoint for "Dockhand ctl …" and the editor. A named pipe only your user can
 /// open (<see cref="DeckPipe"/>); no network port. See <see cref="DeckProtocol"/>.
 /// </summary>
-public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dockhand.Core.Connect.ConnectHub connect, Dockhand.Core.Popups.IDeckOverlay overlay, IHostApplicationLifetime lifetime, ILogger<ControlPipe> log) : BackgroundService
+public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dockhand.Core.Connect.ConnectHub connect, Dockhand.Core.Connect.Together together, Dockhand.Core.Popups.IDeckOverlay overlay, IHostApplicationLifetime lifetime, ILogger<ControlPipe> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -137,6 +137,13 @@ public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dock
                 return new DeckReply(true, Apps: connect.Connected());
             case "connect.revoke":
                 return new DeckReply(connect.Revoke(r.Name ?? ""), "No such app");
+            case "together":
+                return new DeckReply(true, Together: together.Info);
+            case "together.set":
+                return together.Switch(r.Name ?? "", r.Value == 1) ? new DeckReply(true, Together: together.Info) : new DeckReply(false, "No such switch");
+            case "together.met":
+                together.WasIntroduced();
+                return new DeckReply(true);
             case "brightness":
                 runtime.SetBrightness(r.Value ?? runtime.Brightness);
                 return new DeckReply(true);

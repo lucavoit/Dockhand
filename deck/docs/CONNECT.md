@@ -79,7 +79,7 @@ The version is in the path. Changes inside `v1` only add things: ignore unknown 
 
 ### `GET /v1`
 
-No token. `{ "version": "1.0", "maxUpdatesPerSecond": 10 }`. Use it to check that Dockhand is there.
+No token. `{ "version": "1.0", "maxUpdatesPerSecond": 10, "helpmut": false }`. Use it to check that Dockhand is there. `helpmut` says whether Helpmut the otter introduced himself here, so that Feierabend can greet you as someone you know.
 
 ### `POST /v1/apps`: register
 
@@ -231,6 +231,31 @@ Dockhand tells your app what happens to its keys. Pick whichever is easier; you 
 `instance` names one key. It is `<page>:<control><index>` (`main:key4`, `Media:knob1`) and stays the same as long as the key stays where it is. It is the id you use to push state for a single key. Treat it as an opaque string and URL-encode it in paths (`main%3Akey4`). `options` are that key's options as described above. A `press` from a multi-action step has the instance `multi:<control><index>`.
 
 If a key is pressed while the app is offline: with `launch`, Dockhand starts the app and waits up to 10 s, then delivers the press. Without it, or if the app does not come, the key flashes red and the press is dropped. It is never queued, so a press never fires minutes later.
+
+### Together with Feierabend
+
+Two calls and one event are only for the app `feierabend`. They keep a few switches the same in both apps and tell each what the other knows. Everything in them can be left out.
+
+`PUT /v1/apps/feierabend/together` says how the workday goes. Send it when something changed, and after connecting:
+
+```json
+{ "status": "working", "dayEnds": "2026-12-28T16:42:00+01:00", "clockInDue": false, "breakDue": false,
+  "front": false, "heliLeft": false, "met": true }
+```
+
+`status` is `notIn`, `working`, `break` or `done`. `front` means that the app's window is the one in use. `heliLeft` means that Heli walked out of that window, and `met` that the app introduced him already.
+
+`PUT /v1/apps/feierabend/links` changes switches, e.g. `{ "ride": false }`. Dockhand keeps them.
+
+The event `together` comes after `hello` and whenever something changed:
+
+```json
+{ "event": "together", "links": { "end": true, "ride": true, "heli": true },
+  "ride": { "line": "S31", "leave": "2026-12-28T16:44:00+01:00", "departs": "2026-12-28T16:52:00+01:00" },
+  "heli": "deck", "met": false }
+```
+
+`ride` is `null` without a ride to show. `heli` says who draws him: `deck`, `app`, or `both` while each app has its own.
 
 ## Live key content
 

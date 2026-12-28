@@ -11,6 +11,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Assets\heli\*.png" LogicalName="heli.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\dockhand.png" LogicalName="dockhand.png" />
     <EmbeddedResource Include="Assets\dockhand-logo.png" LogicalName="dockhand-logo.png" />
     <EmbeddedResource Include="Assets\dockhand-logo-light.png" LogicalName="dockhand-logo-light.png" />

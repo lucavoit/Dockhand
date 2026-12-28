@@ -47,11 +47,13 @@ Dockhand speaks English and German, on the keys too. It takes the language of yo
   opens the settings: start with Windows or Linux, on-screen deck, phone remote, backups, usage.
 - **Getting started.** The very first start opens the editor with a short wizard: it checks that the
   dock is found (and can light up all keys), offers a starter layout, has you drag the first tile onto
-  a key, shows how to use Dockhand without the dock, and sets up an extra pad. It works without a dock
+  a key, introduces Helpmut the otter, shows how to use Dockhand without the dock, and sets up an extra pad. It works without a dock
   too, and never opens by itself again; the *?* at the top right does. Opened later, a starter layout
   becomes a new page, so your own pages stay as they are.
 - **Double and long press.** Every key, button and knob has one action to begin with; add a second for
   pressing twice and a third for holding (see [Double and long press](#double-and-long-press)).
+- **Right now key.** It shows whatever needs you: time to leave for your train, a countdown that ended, rain, a break.
+  A press deals with it. The rest of the time Heli the otter lives there (see [The right now key](#the-right-now-key)).
 - **Carousel key.** One key takes turns showing up to eight actions, and a press runs the one you see
   (see [Carousel keys](#carousel-keys)). A [group of keys](#a-group-that-takes-turns) can take turns too.
 - **Menus at the mouse pointer.** Hold the middle mouse button, move toward an action and let go. This ring is a look any
@@ -339,11 +341,13 @@ Microsoft Teams) asked Simple Icons to remove theirs, so use your own PNG for th
 | `deck.brightness` | knob | `step`; press turns the screen off/on |
 | `deck.multi` | key/button | `steps: [{ action, settings, delayMs }]` |
 | `deck.carousel` | key | Its entries are in `carousel` (see [Carousel keys](#carousel-keys)). |
+| `deck.now` | key | `quiet` (heli, clock, song), `order` (what may speak up, the topmost first; `-` in front = off), `lockPc`. See [The right now key](#the-right-now-key). |
 | `deck.toggle` | key/button | `on`, `off` (each `{ action, settings }`), `onLabel`, `offLabel`, `onIcon`, `offIcon` |
 | `info.clock` | key | `format`, `dateFormat` |
 | `info.stats` | key | `metric` (cpu, ram, gpu, temperature, disk, download, upload), `display` (ring, graph), `drive`, `interval`, `label`, `color`. Press opens Task Manager. |
 | `info.timer` | key/knob | `mode` (stopwatch, countdown), `minutes`, `seconds`, `label`, `sound`. Press starts/pauses, double or long press resets; turning a knob sets the countdown. |
 | `info.departure` | key | The next train or bus of a route that you can still reach: line, time, minutes left, delay. The key gets an amber frame when it is time to go. Settings as for the *Train and bus* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
+| `info.home` | key | The ride home that fits the end of your workday, and when to leave for it. The route is in `shared.home`; see [The way home](#the-way-home). A press opens the menu *Glance*. |
 | `info.weather` | key | One thing about the weather of a place. `show`: `now`, `rain` (the next 6 hours), `today`, `tomorrow`, `in 2 days`, `wind`, `uv`, `humidity`, `sun` (sunrise and sunset). `now` and `rain` get an amber frame when rain is likely within the hour. Other settings as for the *Weather* card in [Glance](#glance), plus `label` and `color`. A press opens the menu *Glance*. |
 | `water.drink` | key | `press`: `add` a glass (`amount` in ml for a bottle, 0 = your glass), `undo` the last one, or `snooze` reminders for 15 minutes. `show`: `glass` (fills up), `next` (the next drink), `day` (by the hour), `week`, `streak`. Only `next` gets an amber frame when a glass is due. Plus `label`, `color` and the [shared settings](#water). |
 | `water.reminders` | key | Turns the reminders on or off; the frame is red while they are off. `label`. |
@@ -562,6 +566,45 @@ tell which one that is. An item is an action with its settings, as on a key, and
 In the editor, put the *Carousel* tile on a key. What the key did becomes the first entry, and tiles
 you click or drop on it from then on are added. A carousel can't hold another carousel. In a key group the key itself doesn't turn, but [the group can](#a-group-that-takes-turns).
 
+## The right now key
+
+```jsonc
+{ "action": "deck.now", "settings": { "quiet": "heli", "order": ["ride", "timer", "in", "break", "-rain", "water"], "lockPc": false } }
+```
+
+One key for whatever needs you. It shows one thing at a time, the topmost in `order` first, and small dots for the
+others that wait. A press deals with it. A long press means "not now" and sends it away for 15 minutes.
+
+| | Speaks up when | A press |
+|---|---|---|
+| `ride` | you have to leave for your ride home within 10 minutes | clocks you out in Feierabend, and locks the PC with `lockPc` |
+| `timer` | a countdown on this page ended | stops it |
+| `in` | the PC is in use on a workday, but you aren't clocked in | clocks you in |
+| `break` | you have worked long enough without a break | starts it |
+| `rain` | rain is likely when you leave | opens *Glance* |
+| `water` | your next glass is due | adds it |
+
+`ride`, `in`, `break` and `rain` need [Feierabend](https://github.com/lucavoit/feierabend) running. A press less than
+0.4 s after the key changed counts for what it showed before.
+
+While nothing needs you, the key shows the time, the song, or Heli. Helpmut, Heli for short, is an otter who breathes,
+blinks, looks over when you press another key, and walks behind the keys of his row every few minutes. When something
+comes up he looks in from below. He needs nothing from you. A key is only drawn again when he moved, and nothing is
+drawn while the deck sleeps, is locked or shows the screensaver.
+
+### The way home
+
+Set where you get on and off once, on a *Way home* or *Right now* key. It is kept in `shared.home` and has the settings
+of the *Train and bus* card. With Feierabend running, it picks the first ride you can reach after your workday ends;
+without, simply the next one.
+
+### Together with Feierabend
+
+*Settings > Integrations* has three switches for what the two apps share: when your workday ends, your ride home, and
+whether Heli walks over when Feierabend's window is in front. Feierabend shows the same three, and changing one there
+changes it here. While the other app isn't running they are gray, nothing is shared, and your choices stay.
+The messages are described in [docs/CONNECT.md](docs/CONNECT.md#together-with-feierabend).
+
 ## The ring
 
 ![The menu Code in the editor, as a ring with the Git fan open](docs/images/ring-editor.png)
@@ -720,7 +763,7 @@ Dockhand ctl connect revoke <app>          # take an app's permission away
 Dockhand runs all day, so it should cost next to nothing. `Dockhand loadtest` runs the real app for about
 a minute and a half on a deck that exists only in memory, and prints processor use, pictures and data sent, memory, and
 the time from a press to the first picture. It covers a resting deck, running timers and PC stats with and
-without visuals, quick presses and page changes, a new album cover every three seconds, six GIFs, a holiday theme, and 300
+without visuals, quick presses and page changes, a new album cover every three seconds, six GIFs, a holiday theme, Heli sitting and walking, and 300
 page changes in a row to find memory that is never given back. It leaves your deck, profile and running
 Dockhand alone, and also says what that one uses.
 
@@ -895,6 +938,10 @@ Decisions that shape the code, and why. New ones get added here.
 | **A date never changes the chosen theme** (`Holiday.On`) | The holiday is worked out from the date each time and laid over the profile's theme, so the own theme is back by itself, also if the PC was off on the last day. | Writing the holiday theme into the profile and back. |
 | **A small color picker of our own** (`ColorPicker`) | A field, a hue bar and a hex box are about 150 lines, and there is no extra package to keep up to date. | Avalonia's color picker package. |
 | **Album colors tint backgrounds and icons only** | Three colors come from the cover (its largest field, a second one, its most vivid spot), toned down so text stays readable. States, red and amber keep theirs, so a red cover can't hide a muted mic. Tinted pictures aren't kept for the next start. | Recoloring everything. |
+| **What may speak up on the "right now" key is a list of small classes** (`INowReason`, `NowBoard`) | Each answers one question: is there something now, and what does a press do? Order, "not now" and drawing are in one place, so another reason is one class and one line. | One action with a branch per case; the carousel's `attention`, which only knows entries that sit on the same key. |
+| **Dockhand keeps the switches it shares with Feierabend** (`Together`) | There is one of each, so the two apps can't disagree. It uses Dockhand Connect, which both had already, with two more messages. | Settings in both apps that have to be kept the same; a second connection. |
+| **Heli is one copy of the pictures in each app, and one message says who draws him** (`HeliLife`) | Nothing runs in the background for him, and he can't be in two places. If the other app doesn't answer within three seconds he comes back anyway. | A window of his own above both apps; streaming pictures from one app to the other. |
+| **Heli's clock looks eight times a second, but draws only what changed** (`HeliLife.Look`) | His key gets about 1.5 new pictures a second while he sits, and none while nobody can see him. The load test has a limit for sitting and one for walking. | A GIF, which would send every picture. |
 | **Animations run by time, and wait for the deck** (`KeyAnimator`) | A picture is only sent when the deck has taken the last ones, at most 15 a second. A slow deck shows fewer steps, but a page change never takes longer and nothing piles up. Presses count for the new page from the start. | A fixed number of steps, which would lag behind on a slow deck. |
 | **The app file isn't compressed** | Compressed it is 85 MB on disk instead of 215, but unpacks itself into memory at every start. Measured on Windows: 180 MB while running instead of 70 MB. | A smaller `Dockhand.exe`. |
 | **The load test runs the real app on a deck in memory** (`Dockhand loadtest`) | The same measurement works in CI and on any PC, without a deck and without touching the one that is there. It counts processor time rather than elapsed time, so other work on the machine changes little. | Timing single functions, which says nothing about a program that mostly waits. |

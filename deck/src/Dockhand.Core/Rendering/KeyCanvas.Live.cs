@@ -63,6 +63,7 @@ public sealed partial class KeyCanvas
             var under = Style.ParsedBackground ?? DefaultSurface;
             var strength = 0.75f + 0.25f * beat;
             DrawFill(tone, under, strength);
+            DrawUnder();
             return true;
         }
         Backdrop(tone, null, look == LiveLook.Icon ? emphasis : 0);
@@ -203,9 +204,20 @@ public sealed partial class KeyCanvas
         return true;
     }
 
+    private bool _underDrawn;
+
+    private void DrawUnder()
+    {
+        if (_underDrawn || Style?.Under is not { } draw)
+            return;
+        _underDrawn = true;
+        draw(Canvas);
+    }
+
     /// <summary>Makes room at the top for the decoration: what is drawn from here on is a little smaller and lower.</summary>
     private void Settle()
     {
+        DrawUnder();
         if (_halo is null || _settled)
             return;
         _settled = true;
@@ -225,7 +237,7 @@ public sealed partial class KeyCanvas
     internal SKColor Role(SKColor color) => Style?.Roles is not { } roles || color == _own ? color : roles.Of(color);
 
     /// <summary>For a drawing with a background of its own: what text and icons stand on.</summary>
-    internal void StandOn(SKColor face) => _face = face;
+    public void StandOn(SKColor face) => _face = face;
 
     /// <summary>
     /// A cartoon sticker in the theme's colours. A dark sticker would swallow its outline, so on a dark

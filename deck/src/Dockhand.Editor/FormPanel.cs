@@ -126,6 +126,13 @@ internal abstract partial class FormPanel : UserControl
                 };
                 input = toggle;
                 break;
+            case SettingKind.Order:
+                input = OrderInput.For(field, editor.Get(field.Key), order =>
+                {
+                    editor.Set(field.Key, order);
+                    commit(editor.ToElement());
+                });
+                break;
             case SettingKind.Choice:
                 var choices = field.Choices.SelectMany(c => c switch
                 {

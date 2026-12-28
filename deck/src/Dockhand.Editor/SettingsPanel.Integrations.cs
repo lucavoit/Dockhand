@@ -22,6 +22,7 @@ internal sealed partial class SettingsPanel
         var list = Section(T("Apps on this PC", "Apps auf diesem PC"), T("Other programs can offer keys for your deck too. An app that is off keeps its permission, and its keys do nothing. The keys of an app you remove stay where they are.", "Auch andere Programme können Tasten für dein Deck anbieten. Eine ausgeschaltete App behält ihre Erlaubnis, ihre Tasten tun nichts. Die Tasten einer entfernten App bleiben, wo sie sind."));
         list.Children.Add(new TextBlock { Text = T("Asking Dockhand\u2026", "Fragt Dockhand…"), Foreground = Ui.Dim });
         _ = FillAppsAsync(list);
+        AddTogether();
         SectionCard<ConnectSettings>(T("Let apps connect", "Apps dürfen sich verbinden"),
             T("You find their keys under the app's own name, next to the other actions.", "Ihre Tasten findest du unter dem Namen der App, neben den anderen Aktionen."),
             profile.Connect, (p, v) => p.Connect = v, v => v.IsDefault);
