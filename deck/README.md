@@ -13,9 +13,9 @@ A small Windows background app that replaces the Ajazz Stream Dock software for 
 (6 display keys, 3 buttons, 3 knobs). One process, no plugin runtime, no browser engine. Design and
 reasoning: [docs/DESIGN.md](docs/DESIGN.md).
 
-**Helpmut**, Heli for short, is the otter who lives on one of the keys. He waits there until something needs you,
-such as your train or a break. He also visits [Feierabend](https://github.com/lucavoit/feierabend), a small work time
-tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
+**Helpmut**, Heli for short, is an otter who visits one of the keys. He waits there until something needs you,
+such as your train or a break. His home is the meadow in [Feierabend](https://github.com/lucavoit/feierabend), a small
+work time tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
 
 > **Status: runs on a real AKP03E rev. 2** (`0300:3002`): icons and buttons confirmed on 2026-12-22.
 > The USB protocol is ported from the open-source mirajazz / opendeck-akp03 drivers. The other
@@ -59,7 +59,7 @@ Dockhand speaks English and German, on the keys too. It takes the language of yo
 - **Double and long press.** Every key, button and knob has one action to begin with; add a second for
   pressing twice and a third for holding (see [Double and long press](#double-and-long-press)).
 - **Right now key.** It shows whatever needs you: time to leave for your train, a countdown that ended, rain, a break.
-  A press deals with it. The rest of the time Heli the otter lives there (see [The right now key](#the-right-now-key)).
+  A press deals with it. The rest of the time Heli the otter visits it (see [The right now key](#the-right-now-key)).
 - **Carousel key.** One key takes turns showing up to eight actions, and a press runs the one you see
   (see [Carousel keys](#carousel-keys)). A [group of keys](#a-group-that-takes-turns) can take turns too.
 - **Menus at the mouse pointer.** Hold the middle mouse button, move toward an action and let go. This ring is a look any
@@ -593,8 +593,8 @@ others that wait. A press deals with it. A long press means "not now" and sends 
 `ride`, `in`, `break` and `rain` need [Feierabend](https://github.com/lucavoit/feierabend) running. A press less than
 0.4 s after the key changed counts for what it showed before.
 
-While nothing needs you, the key shows the time, the song, or Heli. Helpmut, Heli for short, is an otter who breathes,
-blinks, looks over when you press another key, and walks behind the keys of his row every few minutes. When something
+While nothing needs you, the key shows the time, the song, or Heli. Helpmut, Heli for short, is an otter
+from Feierabend who comes to visit, also when only Dockhand is installed. He breathes, blinks, looks over when you press another key, and walks behind the keys of his row every few minutes. When something
 comes up he looks in from below. With Feierabend running he cheers when you reach your goal, dresses for your days off
 and leaves the deck to join the reward when you clock out. He needs nothing from you. A key is only drawn again when he moved, and nothing is
 drawn while the deck sleeps, is locked or shows the screensaver.

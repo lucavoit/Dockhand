@@ -12,7 +12,7 @@ using DeckControl = Dockhand.Device.Control;
 
 namespace Dockhand.Editor;
 
-/// <summary>Helpmut in the wizard: he says hello on the first page, and shows where he lives after the first key.</summary>
+/// <summary>Helpmut in the wizard: he says hello on the first page, and shows which key he visits after the first one.</summary>
 internal sealed partial class Wizard
 {
     /// <summary>Feierabend introduced him already, so he is short about it and comes small.</summary>
@@ -59,6 +59,7 @@ internal sealed partial class Wizard
         {
             Say(T("My friends call me Heli.", "Meine Freunde nennen mich Heli."), Ui.Text);
             Say(T("I come from a tribe of very friendly otters, and we love to help.", "Ich komme aus einer Sippe sehr freundlicher Otter, und wir helfen für unser Leben gern."), Ui.Text);
+            Say(T("I live on the meadow in Feierabend, and I love to visit.", "Ich wohne auf der Wiese in Feierabend und bin gern zu Besuch."), Ui.Text);
         }
         Say(T("Let’s set up your deck together. It takes about a minute, and you can change everything later.", "Richten wir dein Deck gemeinsam ein. Es dauert etwa eine Minute, und du kannst später alles ändern."), Ui.Dim);
         var list = List(T("See if your dock is found", "Schauen, ob dein Dock gefunden wird"), T("Pick a starter layout", "Eine Startbelegung wählen"),
@@ -85,7 +86,7 @@ internal sealed partial class Wizard
 
     private int? NowKey => Enumerable.Range(0, _session.Keys).Where(i => _session.SlotOf(DeckControl.Key(i))?.Action == NowAction.Id).Select(i => (int?)i).FirstOrDefault();
 
-    /// <summary>True while the key that shows what needs you is there, and he lives on it.</summary>
+    /// <summary>True while the key that shows what needs you is there, and he visits it.</summary>
     private bool HeliLives => NowKey is { } key
         && !(_session.SlotOf(DeckControl.Key(key))!.Settings is { ValueKind: JsonValueKind.Object } settings && settings.TryGetProperty("quiet", out var quiet) && quiet.GetString() != NowSettings.Heli);
 
@@ -104,7 +105,7 @@ internal sealed partial class Wizard
         _stage = new HeliStage(_knowsHim) { Name = "WizardHeli", Key = (_target as Border)?.Child, Lives = lives };
 
         var toggle = new ToggleSwitch { Name = "WizardHeliLives", IsChecked = lives, IsEnabled = key is not null || _session.FirstEmptyKey is not null, OnContent = "", OffContent = "", MinWidth = 0, Margin = new Thickness(0, -6, 4, -6) };
-        var label = T("Heli lives on this key", "Heli wohnt auf dieser Taste");
+        var label = T("Heli visits this key", "Heli besucht diese Taste");
         AutomationProperties.SetName(toggle, label);
         toggle.IsCheckedChanged += (_, _) =>
         {
@@ -120,7 +121,7 @@ internal sealed partial class Wizard
                 deck,
                 toggle.IsEnabled
                     ? new StackPanel { Orientation = Orientation.Horizontal, Children = { toggle, new TextBlock { Text = label, FontSize = 14, VerticalAlignment = VerticalAlignment.Center } } }
-                    : Note(T("Every key on this page is taken. Drag “Right now” from the shelf onto a key, and I move in there.", "Auf dieser Seite ist jede Taste belegt. Zieh „Gerade jetzt“ aus der Leiste auf eine Taste, dann ziehe ich dort ein.")),
+                    : Note(T("Every key on this page is taken. Drag “Right now” from the shelf onto a key, and I visit you there.", "Auf dieser Seite ist jede Taste belegt. Zieh „Gerade jetzt“ aus der Leiste auf eine Taste, dann besuche ich dich dort.")),
                 Note(T("When something needs you, I call you. Press my key to deal with it, or hold it for “not now”.", "Wenn dich etwas braucht, rufe ich dich. Drück meine Taste, um es zu erledigen, oder halt sie für „jetzt nicht“.")),
             },
         };
@@ -133,7 +134,7 @@ internal sealed partial class Wizard
 
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("42*,58*"), Children = { right, again } };
         Grid.SetColumn(right, 1);
-        return Page(T("This is where I live", "Hier wohne ich"),
+        return Page(T("This is where I visit you", "Hier besuche ich dich"),
             _knowsHim ? T("Keys are tiny, so I come small, the way you know me.", "Tasten sind winzig, also komme ich klein, so wie du mich kennst.") : T("Keys are tiny, so I make myself small. Watch this.", "Tasten sind winzig, also mache ich mich klein. Schau her."),
             new Grid { Children = { columns, _stage } });
     }

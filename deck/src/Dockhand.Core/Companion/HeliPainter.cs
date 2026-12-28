@@ -13,7 +13,7 @@ internal static class HeliPainter
     /// </summary>
     public static int PixelsOn(int keySize) => keySize / Math.Max(1, keySize / 56);
 
-    /// <summary>The meadow he lives on. The sky follows the hour.</summary>
+    /// <summary>The meadow around him, like the one at home. The sky follows the hour.</summary>
     public static void Meadow(PixelSheet on, double hour)
     {
         var (sky, hills) = hour switch
