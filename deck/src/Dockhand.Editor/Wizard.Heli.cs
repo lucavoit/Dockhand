@@ -59,7 +59,6 @@ internal sealed partial class Wizard
         {
             Say(T("My friends call me Heli.", "Meine Freunde nennen mich Heli."), Ui.Text);
             Say(T("I come from a tribe of very friendly otters, and we love to help.", "Ich komme aus einer Sippe sehr freundlicher Otter, und wir helfen für unser Leben gern."), Ui.Text);
-            Say(T("I live on the meadow in Feierabend, and I love to visit.", "Ich wohne auf der Wiese in Feierabend und bin gern zu Besuch."), Ui.Text);
         }
         Say(T("Let’s set up your deck together. It takes about a minute, and you can change everything later.", "Richten wir dein Deck gemeinsam ein. Es dauert etwa eine Minute, und du kannst später alles ändern."), Ui.Dim);
         var list = List(T("See if your dock is found", "Schauen, ob dein Dock gefunden wird"), T("Pick a starter layout", "Eine Startbelegung wählen"),
