@@ -12,9 +12,12 @@ return InstallerHost.Run(args, plan =>
         .Content(c => c.Payload("Dockhand.Host"))
         .Windows(w => w
             .WithUpgradeCode("6a4f2d1e-8c3b-4e7a-9f15-2b6d0c8e4a73") // never change this
+            // Windows would look for programs that hold the exe and end them itself. RunningApp has closed them by then.
+            .Settings(s => s.Property("MSIRESTARTMANAGERCONTROL", "Disable"))
             .Appearance(a => a.Modern().AccentColor("#38BDF8"))
             .Lifecycle(l => l
                 // The deck runs in the background and holds its exe: end it before files change.
+                .OnLoad(RunningApp.Close)
                 .CloseApplication("Dockhand.exe", true, 5)
                 // Logon task for all users (needs the elevated part of the install).
                 .RunAfterInstall("Dockhand.exe", "autostart enable --all-users")
