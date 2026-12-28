@@ -39,6 +39,7 @@ public sealed class EditorApp : Application
         if (!first)
             return 0;
         Paths = paths;
+        CrashLog.Watch(paths.LogsDirectory);
         return Build().StartWithClassicDesktopLifetime(args);
     }
 }
