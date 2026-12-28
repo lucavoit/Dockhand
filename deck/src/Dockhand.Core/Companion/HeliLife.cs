@@ -8,7 +8,7 @@ namespace Dockhand.Core.Companion;
 public enum HeliMood { Awake, Asleep, Drinking, Waving }
 
 /// <summary>What Heli knows about the day, from the key he lives on.</summary>
-public sealed record HeliDay(HeliMood Mood = HeliMood.Awake, bool Calling = false, bool Rain = false, bool Late = false);
+public sealed record HeliDay(HeliMood Mood = HeliMood.Awake, bool Calling = false, bool Rain = false, bool Late = false, DayOff? Off = null, SmallWin? Win = null, bool Calm = false);
 
 /// <summary>
 /// Heli on the deck. He lives on the "right now" key, walks behind what the other keys show, and visits Feierabend while
@@ -18,6 +18,7 @@ public sealed record HeliDay(HeliMood Mood = HeliMood.Awake, bool Calling = fals
 public sealed class HeliLife : IDisposable
 {
     internal const int TickMs = 120;
+    private const int SteamMs = 960; // each puff is a new picture for the deck, so they are slow
     private const int Gap = 7, StrollEveryMs = 180_000, WaitForHimMs = 3000;
 
     private readonly Together? _together;
@@ -34,6 +35,7 @@ public sealed class HeliLife : IDisposable
     private int _x, _step;
     private long _quietSince, _homelessSince = -1;
     private (string Move, long At)? _reaction;
+    private (SmallWin Win, bool Jumps, long At)? _win;
     private string _seen = "";
     private int[] _walkedOver = [];
 
@@ -96,7 +98,11 @@ public sealed class HeliLife : IDisposable
     public void Update(HeliDay day)
     {
         lock (_gate)
+        {
+            if (day.Win is { } win && _day.Win is null)
+                _win = (win, !day.Calm, _now());
             _day = day;
+        }
     }
 
     public bool LivesOn(Control key) { lock (_gate) return _home == key; }
@@ -190,7 +196,8 @@ public sealed class HeliLife : IDisposable
         var (columns, homeX) = (Deck().Columns, HomeX(key));
         var edge = KeyAt(columns) + 34;
         var front = _together is { HeliMayVisit: true } t && t.Day!.Front;
-        var visit = front && !_day.Calling;
+        var reward = front && _together!.Day!.InReward;
+        var visit = front && !_day.Calling || reward;
         if (_away)
         {
             _moving = false;
@@ -211,7 +218,7 @@ public sealed class HeliLife : IDisposable
         {
             _together?.HeliIs(Together.OnDeck);
         }
-        if (_day.Calling || visit || _day.Mood != HeliMood.Awake || _reaction is not null)
+        if (_day.Calling || visit || _day.Mood != HeliMood.Awake || _reaction is not null || _win is not null)
             (_quietSince, _strolling) = (now, false);
         else if (!_strolling && _x == homeX && now - _quietSince > StrollEveryMs)
             (_strolling, _strollBack) = (true, false);
@@ -222,7 +229,7 @@ public sealed class HeliLife : IDisposable
         if (_moving)
         {
             _left = way < 0;
-            _x += Math.Sign(way) * Math.Min(_day.Calling ? 14 : visit ? 8 : 4, Math.Abs(way));
+            _x += Math.Sign(way) * Math.Min(reward ? 20 : _day.Calling ? 14 : visit ? 8 : 4, Math.Abs(way));
             _step++;
             return;
         }
@@ -257,27 +264,44 @@ public sealed class HeliLife : IDisposable
             return _step / 2 % 2 == 0 ? "walk0" : "walk1";
         if (_day.Calling)
             return "alert";
+        if (Winning(now) is { } act)
+            return act.Pose;
         if (_reaction is { } r)
         {
             if (Moves.During(r.Move, now - r.At) is { } pose)
                 return pose;
             _reaction = null;
         }
+        if (_day.Off is { } off)
+            return Moves.Off(off, now).Pose;
         switch (_day.Mood)
         {
             case HeliMood.Asleep: return Moves.Asleep(now);
             case HeliMood.Drinking: return Moves.Drinking(now);
-            case HeliMood.Waving: return now % 1400 < 1000 ? "wave" : "happy";
+            case HeliMood.Waving: return Moves.Waving(now);
         }
         return VisitorNow(now) is { } v ? Moves.Toward((v.Along - 0.5) * Pixels) : Moves.Idle(now, _day.Late);
     }
+
+    /// <summary>What he does about a small win, or null. While something calls or he walks, there is no time for it.</summary>
+    private Act? Winning(long now)
+    {
+        if (_win is not { } win || _day.Calling || _moving)
+            return null;
+        var act = Moves.Win(win.Win, now - win.At, win.Jumps);
+        if (act is null)
+            _win = null;
+        return act;
+    }
+
+    private string? Hat => _day.Rain ? Otter.RainHat : _day.Off is { } off && !_moving ? Moves.Off(off, 0).Hat : null;
 
     private int Hop(long now) => _day.Calling && !_moving && now % 1500 < 240 ? 1 : 0;
 
     /// <summary>Everything his key shows of him, in short: it is drawn again when this changes.</summary>
     private string Look(long now) => _away && _day.Rain is false
         ? $"away {(int)Hour} {VisitorNow(now)?.Along}"
-        : $"{(_away ? "away" : Pose(now))} {_x} {_day.Rain} {(int)Hour} {VisitorNow(now)?.Along} {Hop(now)} {(_day.Rain && !_day.Calling ? now / 480 : 0)}";
+        : $"{(_away ? "away" : Pose(now))} {_x} {_day.Rain} {(int)Hour} {VisitorNow(now)?.Along} {Hop(now)} {(_day.Rain && !_day.Calling ? now / 480 : 0)} {(_win is not null && !_moving && !_day.Calling ? now / TickMs : _day.Off == DayOff.Sick ? now / SteamMs : 0)}";
 
     // ---- drawing ----
 
@@ -296,7 +320,15 @@ public sealed class HeliLife : IDisposable
             if (_home is null) // drawn before he moved in
                 HeliPainter.Stand(sheet, "sit", size / 2, size - 1);
             else if (_home == key && !_away)
-                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size - (_moving ? 0 : 1), _day.Rain ? Otter.RainHat : null, _moving && _left);
+            {
+                var (act, x) = (Winning(now), _x - KeyAt(key.Index % Deck().Columns));
+                if (act is not null && _win is { Jumps: true } win)
+                    Moves.Sparkle(sheet, win.Win, now - win.At, x, size / 2);
+                // On a small key there is little room to jump: his ears may leave it for a moment.
+                HeliPainter.Stand(sheet, Pose(now), x, size - (_moving ? 0 : 1) - (int)Math.Round((act?.Up ?? 0) * Math.Clamp(size - 56, 5, 12)), Hat, _moving && _left);
+                if (_day is { Off: DayOff.Sick, Rain: false } && !_moving && act is null)
+                    Moves.Steam(sheet, now / SteamMs * SteamMs, x, size - 21);
+            }
             HeliPainter.Draw(canvas.Canvas, sheet);
         }
     }
@@ -311,9 +343,9 @@ public sealed class HeliLife : IDisposable
             var (now, size) = (_now(), Pixels);
             var sheet = new PixelSheet(size, size);
             if (_moving)
-                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size, _day.Rain ? Otter.RainHat : null, _left);
+                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size, Hat, _left);
             else
-                HeliPainter.Stand(sheet, "alert", size / 2, size + 27 - Hop(now), _day.Rain ? Otter.RainHat : null);
+                HeliPainter.Stand(sheet, "alert", size / 2, size + 27 - Hop(now), Hat);
             HeliPainter.Draw(canvas.Canvas, sheet);
         }
     }
@@ -327,7 +359,7 @@ public sealed class HeliLife : IDisposable
             if (!_moving || _away || _home is not { } home || home.Index == key || !Covered(home).Contains(key))
                 return null;
             sheet = new PixelSheet(Pixels, Pixels);
-            HeliPainter.Stand(sheet, Pose(_now()), _x - KeyAt(key % Deck().Columns), Pixels, _day.Rain ? Otter.RainHat : null, _left);
+            HeliPainter.Stand(sheet, Pose(_now()), _x - KeyAt(key % Deck().Columns), Pixels, Hat, _left);
         }
         return canvas => HeliPainter.Draw(canvas, sheet);
     }

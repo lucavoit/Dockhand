@@ -595,7 +595,8 @@ others that wait. A press deals with it. A long press means "not now" and sends 
 
 While nothing needs you, the key shows the time, the song, or Heli. Helpmut, Heli for short, is an otter who breathes,
 blinks, looks over when you press another key, and walks behind the keys of his row every few minutes. When something
-comes up he looks in from below. He needs nothing from you. A key is only drawn again when he moved, and nothing is
+comes up he looks in from below. With Feierabend running he cheers when you reach your goal, dresses for your days off
+and leaves the deck to join the reward when you clock out. He needs nothing from you. A key is only drawn again when he moved, and nothing is
 drawn while the deck sleeps, is locked or shows the screensaver.
 
 ### The way home

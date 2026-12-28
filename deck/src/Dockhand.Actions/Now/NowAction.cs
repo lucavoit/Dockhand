@@ -8,6 +8,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Connect;
 using Dockhand.Core.Rendering;
 using Microsoft.Extensions.DependencyInjection;
+using OtterKit;
 using SkiaSharp;
 using static Dockhand.Core.Texts;
 
@@ -124,11 +125,13 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
         {
             null => now.Hour is >= 22 or < 6 ? HeliMood.Asleep : HeliMood.Awake,
             WorkdayStatus.OnBreak => HeliMood.Drinking,
-            WorkdayStatus.Over => now - _over < TimeSpan.FromMinutes(10) ? HeliMood.Waving : HeliMood.Asleep,
+            WorkdayStatus.Over => now - _over < TimeSpan.FromSeconds(20) ? HeliMood.Waving : HeliMood.Asleep,
             WorkdayStatus.NotIn => HeliMood.Asleep,
             _ => HeliMood.Awake,
         };
-        return new HeliDay(mood, Late: late);
+        return new HeliDay(mood, Late: late,
+            Off: day?.DayOff switch { "vacation" => DayOff.Vacation, "sick" => DayOff.Sick, "rest" => DayOff.Rest, _ => null },
+            Win: day?.Cheer switch { "goal" => SmallWin.Goal, "plus" => SmallWin.BackInPlus, _ => null }, Calm: day?.Calm == true);
     }
 
     // ---- pressing ----
@@ -161,7 +164,7 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
         }
         if (call is null)
         {
-            heli.React("giggle");
+            heli.React(together.Day?.DayOff == "sick" ? "blink2" : "giggle");
             return;
         }
         await call.Act(new NowPress(Deck, Control, Settings.LockPc));

@@ -103,6 +103,15 @@ public sealed class HeliTests : IDisposable
         Assert.NotNull(_together.Day);
     }
 
+    [Fact]
+    public void Reads_a_win_the_reward_and_a_day_off()
+    {
+        // As Feierabend sends it (its test Tells_Dockhand_about_a_win_and_the_reward).
+        var day = System.Text.Json.JsonSerializer.Deserialize<WorkdayStatus>("""{"status":"notIn","front":true,"heliLeft":false,"met":true,"inReward":true,"dayOff":"sick","cheer":"plus","calm":true}""", ConnectJson.Options)!;
+        Assert.Equal((true, true, "sick", "plus", true), (day.Front, day.InReward, day.DayOff, day.Cheer, day.Calm));
+        Assert.Equal(new WorkdayStatus(), System.Text.Json.JsonSerializer.Deserialize<WorkdayStatus>("{}", ConnectJson.Options));
+    }
+
     // ---- Heli ----
 
     private sealed class Stage(Together? together)
@@ -194,6 +203,69 @@ public sealed class HeliTests : IDisposable
         stage.Life.Update(new HeliDay());
         stage.Run(10);
         Assert.False(stage.Life.IsAway);
+    }
+
+    [Fact]
+    public async Task He_joins_the_reward_even_when_something_calls_and_comes_back()
+    {
+        await FeierabendStarts();
+        var stage = new Stage(_together).Start();
+        stage.Life.Update(new HeliDay(Calling: true));
+        _together.Update(new WorkdayStatus { Status = WorkdayStatus.Over, Front = true, InReward = true });
+        stage.Run(2);
+        Assert.True(stage.Life.IsAway);
+        Assert.Equal(Together.InApp, _together.Heli);
+        _together.Update(new WorkdayStatus { Status = WorkdayStatus.Over, HeliLeft = true });
+        stage.Run(1);
+        Assert.False(stage.Life.IsAway);
+        Assert.Equal(Together.OnDeck, _together.Heli);
+    }
+
+    [Fact]
+    public void He_cheers_once_for_a_win_and_dresses_for_a_day_off()
+    {
+        var stage = new Stage(null).Start();
+        stage.Run(1);
+        Shoot(stage, "home");
+        stage.Life.Update(new HeliDay(Win: SmallWin.Goal));
+        var before = stage.Drawn;
+        stage.Run(0.8);
+        Assert.InRange(stage.Drawn - before, 5, 8);
+        Shoot(stage, "goal");
+        stage.Run(3);
+        stage.Life.Update(new HeliDay(Win: SmallWin.Goal)); // still told, but over
+        before = stage.Drawn;
+        stage.Run(5);
+        Assert.InRange(stage.Drawn - before, 1, 25);
+        stage.Life.Update(new HeliDay());
+        stage.Life.Update(new HeliDay(Win: SmallWin.BackInPlus));
+        stage.Run(1);
+        Shoot(stage, "plus");
+        stage.Run(4);
+
+        foreach (var off in Enum.GetValues<DayOff>())
+        {
+            stage.Life.Update(new HeliDay(HeliMood.Asleep, Off: off));
+            before = stage.Drawn;
+            stage.Run(10);
+            Assert.InRange(stage.Drawn - before, 1, 25); // about two pictures a second at most
+            Shoot(stage, off.ToString().ToLowerInvariant());
+        }
+    }
+
+    private static void Shoot(Stage stage, string name)
+    {
+        using var bitmap = new SKBitmap(240, 240); // as sharp as four of the deck's pixels each
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Scale(240 / KeyCanvas.Size);
+            stage.Life.DrawHome(new KeyCanvas(canvas), Control.Key(0));
+        }
+        if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is not { Length: > 0 } folder)
+            return;
+        Directory.CreateDirectory(folder);
+        using var file = File.Create(Path.Combine(folder, $"heli-key-{name}.png"));
+        bitmap.Encode(file, SKEncodedImageFormat.Png, 100);
     }
 
     [Fact]
