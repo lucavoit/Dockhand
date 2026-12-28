@@ -128,7 +128,7 @@ The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the ot
 so do key presses, typing and mouse events in other windows, volume and mute, now playing, media keys, menus, the ring
 at the pointer, the on-screen deck, pages that follow the program in front (see below for which desktops), PC stats,
 passwords and tokens, and screenshots. The editor is the same Avalonia app (`Dockhand edit`). It has not been run on a
-real Linux desktop with a deck yet, so expect rough edges.
+real Linux desktop with a deck yet, so expect rough edges. The table below comes from tries in GNOME 50 and KDE 5.27 without a deck.
 
 What still needs Windows: ShareNot (GIFs, videos, its menu) and PowerShell scripts. In the
 Flatpak, keys can't start programs until you allow it (step 4 below); closing them works on KDE without that. The AppImage, .deb and .rpm have no such limit.
@@ -141,7 +141,7 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
    then plug the deck in again. Without it the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
    The deck lights up by itself once the rule works; there is no need to restart Dockhand.
 2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
-   The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension).
+   The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension, and a click there always opens the menu).
    Starting Dockhand again from the application menu opens the editor. After an update that start also ends the old
    version, which a Flatpak or an AppImage leaves running, and the new one takes its place.
 3. Autostart at login: the switch *Start Dockhand when I sign in* in the settings does it, or
@@ -154,15 +154,25 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
 
 What the desktop decides:
 
-| | KDE (Bazzite) | Other desktops on X11 | Other desktops on Wayland (GNOME) |
+| | KDE | GNOME 48 and newer (Bazzite's GNOME edition) | Other desktops on X11 |
 |---|---|---|---|
-| Menus, ring and on-screen deck opened from the deck or the tray | yes | yes | yes, but the ring may open where the pointer was last |
-| Shortcuts for menus, the on-screen deck and extra pads | yes | yes | no |
-| Pages that follow the program in front | yes | yes | no |
+| Menus, ring and on-screen deck | yes | yes | yes |
+| Shortcuts for menus, the on-screen deck and extra pads | yes | yes, after you allow them in a dialog | yes |
+| Arrow keys, Enter and Esc while a menu or the on-screen deck is open | yes | no, use the deck or the mouse | yes |
+| On-screen deck closes when another program comes to the front | yes | no, press its shortcut again | yes |
+| Pages that follow the program in front | yes | no | yes |
+| Closing a program from the Flatpak | yes | only after step 4 | only after step 4 |
+
+GNOME shows all new shortcuts in one dialog, "Add Keyboard Shortcuts". It comes again only when you add or change one.
+After *Cancel*, Dockhand doesn't ask for those again; take the shortcut away and set it again to get the dialog back.
+GNOME before 48 and other Wayland desktops whose portal has no shortcuts go without them. GNOME also doesn't show its
+volume bar when Dockhand changes the volume. On GNOME, allowing key presses means turning on *Allow Remote Interaction*
+and then *Share*. The orange sign in GNOME's top bar says that Dockhand may press keys just now; it goes away ten seconds after the
+last one.
 
 Mouse buttons can't open menus on any of them; use a shortcut. Ctrl+Alt+F1 to F12 belong to Linux itself (it switches
-to a text screen), so pick something else; with Shift added they work. The on-screen deck closes when
-another program comes to the front, not with a click elsewhere. The first shortcut, text or mouse key makes the desktop ask
+to a text screen), so pick something else; with Shift added they work. The on-screen deck doesn't close
+with a click elsewhere. The first shortcut, text or mouse key makes the desktop ask
 whether Dockhand may control the keyboard and mouse; allow it and press again. The answer is remembered if the desktop
 offers that. Text is typed with the keys of your layout, so a character that the layout doesn't have is left out (é on a
 German one): check that for passwords. Tokens and passwords
@@ -908,7 +918,10 @@ Decisions that shape the code, and why. New ones get added here.
 | **Tray icon on Linux over D-Bus** (StatusNotifierItem and dbusmenu, `LinuxTrayIcon`) | As on Windows, the desktop draws icon and menu, and the running deck loads no UI framework. `Tmds.DBus.Protocol` is the library Avalonia already ships for the editor, so there is nothing new to trust. The same connection tells Dockhand about the lock screen and waking up. | Avalonia's tray icon (keeps the whole framework in memory); GTK or Qt. |
 | **Lock file and control pipe in `XDG_RUNTIME_DIR` on Linux** | Every start of a Flatpak has a `/tmp` of its own, where .NET would put both: a second start would not see the first, and the editor could not talk to the deck. | `/tmp`, as .NET does. |
 | **Menus, ring and on-screen deck on Linux are X11 windows** (`X11Screen`, `X11Picture`) | Wayland lets no program put a window at the pointer or in a corner, but every Wayland desktop runs Xwayland, where that works. It is the same idea as the Win32 windows: drawn by the deck itself, no focus, no UI framework, about 300 lines. The libraries are there on every desktop and in Flatpak's runtime. | The layer-shell protocol (not on GNOME, needs a Wayland library); Avalonia windows (keep the framework in memory). |
-| **KDE is asked for shortcuts, the pointer and the program in front** (`LinuxShortcuts`, `LinuxFront`) | Wayland tells a program none of these. KDE's shortcut service reports press and release, and its window manager runs a script of a few lines that says which window came to the front. The arrow keys, Enter and Esc are taken only while a menu is open. | The portal for shortcuts (a dialog for every change, and the user picks the keys, not Dockhand); reading `/dev/input` (sees everything typed). |
+| **KDE is asked for shortcuts, the pointer and the program in front** (`LinuxShortcuts`, `LinuxFront`) | Wayland tells a program none of these. KDE's shortcut service reports press and release, and its window manager runs a script of a few lines that says which window came to the front. The arrow keys, Enter and Esc are taken only while a menu is open. | The portal for shortcuts (a dialog for every change, and the user picks the keys, not Dockhand; other Wayland desktops get it, see below); reading `/dev/input` (sees everything typed). |
+| **GNOME is asked for shortcuts through its portal** (`PortalShortcuts`) | It is the only way GNOME offers, and it works in a Flatpak. All shortcuts go into one dialog, a second after the last change, and what was allowed needs no dialog at the next start. The keys of an open menu are left out, because each opening would be a question. | Writing shortcuts into GNOME's settings (each would start a program, slowly, and the Flatpak can't reach them); reading `/dev/input` (sees everything typed). |
+| **On GNOME the permission to press keys is given back after ten seconds** (`LinuxInput`) | GNOME shows an orange sign for as long as a program holds it, which would be always. Taking it again needs no dialog. | Keeping it (the sign never goes); giving it back after each press (the sign would flicker). |
+| **The pointer is moved from the top edge, not the corner** (`PortalInput`) | The portal only moves it by a distance, so it first goes to the edges of the screen. In the top left corner GNOME opens its overview and holds the pointer. | Recording the screen to get positions (a dialog, and Dockhand would see everything). |
 | **An invisible window follows the mouse while a menu is open** (`LinuxPointer`) | Only a program's own windows hear about the mouse on Wayland. It covers the screen just as long as the menu is there, so clicks choose instead of reaching the program below, as on Windows. | Choosing with the deck and keyboard only. |
 | **Volume and mute on Linux through libpulse** (`LinuxAudio`) | It works with PipeWire and PulseAudio, and one open connection hears about every change, so the mute key follows other programs without asking them again and again. KDE shows its own volume bar when it is there. | Starting `wpctl` or `pactl` for every click of the knob (not in Flatpak's runtime for sure, and slow); sending volume keys (needs the permission to type). |
 | **What's playing on Linux comes from MPRIS over D-Bus** (`LinuxMediaSource`) | Spotify, browsers, VLC and nearly every other player report there, with changes as events, as on Windows. The media keys ask the same player, so they need no permission to type. Covers are fetched from the address the player names, at most 8 MB. | `playerctl` as a program of its own; pressing the keyboard's media keys. |

@@ -95,9 +95,9 @@ public sealed class LinuxInputTests : IDisposable
 
         input.Send([LinuxInput.Press(0x11, true, false), LinuxInput.Press('Z', true, false), LinuxInput.Press('Z', false, false), LinuxInput.Press(0x11, false, false)]);
         input.Send([LinuxInput.Press('Z', true, byPlace: true), new(StepKind.Button, 0x110, Down: true), new(StepKind.Wheel, 2), new(StepKind.MoveTo, 70, 50)]);
-        await Wait.Until(() => portal.Told.Count == 9 + wheel.Length);
+        await Wait.Until(() => portal.Told.Count == 11 + wheel.Length);
         Assert.Equal(["KeyboardKeycode 1d 1", "KeyboardKeysym 7a 1", "KeyboardKeysym 7a 0", "KeyboardKeycode 1d 0", "KeyboardKeycode 2c 1",
-            "PointerButton 110 1", .. wheel, "PointerMotion -100000 -100000", "PointerMotion 69 49", "PointerMotion 1 1"], portal.Told);
+            "PointerButton 110 1", .. wheel, "PointerMotion -100000 0", "PointerMotion 200 0", "PointerMotion 0 -100000", "PointerMotion -129 49", "PointerMotion -1 1"], portal.Told);
 
         // The user ends it in the panel; the next press opens it again with the token.
         portal.Close();
@@ -108,6 +108,39 @@ public sealed class LinuxInputTests : IDisposable
         }));
         Assert.Equal("token 1", portal.Token);
         await Wait.Until(() => File.ReadAllText(token) == "token 2");
+    }
+
+    [Fact]
+    public async Task On_gnome_it_ends_when_idle_but_not_while_a_key_is_down()
+    {
+        using var bus = TestBus.Start();
+        var portal = new FakePortal();
+        portal.Answer.SetResult();
+        await portal.StartAsync(bus);
+        var closed = 0;
+        var input = new LinuxInput(async () => new Counted(await PortalInput.OpenAsync(await bus.ConnectAsync(), Path.Combine(_dir, "permission"), false, TimeSpan.FromMilliseconds(100)), () => closed++));
+        await Task.Run(() => input.Send([LinuxInput.Press('A', true, false)]));
+        await Task.Delay(400);
+        Assert.Equal(0, closed);
+        await Task.Run(() => input.Send([LinuxInput.Press('A', false, false)]));
+        await Wait.Until(() => closed == 1);
+
+        await Task.Run(() => input.Send([LinuxInput.Press('B', true, false), LinuxInput.Press('B', false, false)]));
+        await Wait.Until(() => portal.Told.Count == 4);
+        Assert.Equal((2, "token 1"), (portal.Starts, portal.Token));
+    }
+
+    private sealed class Counted(ILinuxInputTarget target, Action closed) : ILinuxInputTarget
+    {
+        public bool Closed => target.Closed;
+        public TimeSpan? Rest => target.Rest;
+        public Task SendAsync(IReadOnlyList<InputStep> steps) => target.SendAsync(steps);
+
+        public void Dispose()
+        {
+            target.Dispose();
+            closed();
+        }
     }
 
     [Fact]

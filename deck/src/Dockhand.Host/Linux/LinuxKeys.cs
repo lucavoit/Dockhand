@@ -32,6 +32,15 @@ internal static class LinuxKeys
             | ((hotkey.Modifiers & Hotkey.Alt) != 0 ? 0x08000000 : 0) | ((hotkey.Modifiers & Hotkey.Win) != 0 ? 0x10000000 : 0);
     }
 
+    /// <summary>As the desktop's portal writes a shortcut, "CTRL+ALT+d", or null for a key without a name.</summary>
+    public static string? Portal(Hotkey hotkey)
+    {
+        if (X(hotkey.Key) is not (> 0 and var symbol) || X11.NameOf(symbol) is not { } name)
+            return null;
+        return ((hotkey.Modifiers & Hotkey.Ctrl) != 0 ? "CTRL+" : "") + ((hotkey.Modifiers & Hotkey.Alt) != 0 ? "ALT+" : "")
+            + ((hotkey.Modifiers & Hotkey.Shift) != 0 ? "SHIFT+" : "") + ((hotkey.Modifiers & Hotkey.Win) != 0 ? "LOGO+" : "") + name;
+    }
+
     /// <summary>The X11 keysym, or 0.</summary>
     public static uint X(int key) => key switch
     {

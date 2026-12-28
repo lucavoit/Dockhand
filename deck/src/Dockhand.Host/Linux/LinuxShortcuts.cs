@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Dockhand.Core.Configuration;
 using Dockhand.Core.Linux;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -9,14 +10,17 @@ namespace Dockhand.Host.Linux;
 /// <summary>
 /// Shortcuts that work whatever program is in front. KDE keeps them in one place and says when one is pressed
 /// and let go, on X11 and Wayland alike. On other X11 desktops Dockhand asks the screen for the keys itself.
-/// Other Wayland desktops have no way without a dialog for every shortcut, so there they are off.
+/// Other Wayland desktops (GNOME) show the user a dialog with all of them (<see cref="PortalShortcuts"/>).
 /// </summary>
-internal sealed class LinuxShortcuts(X11Screen screen, ILogger<LinuxShortcuts> log) : IHostedService
+internal sealed class LinuxShortcuts(X11Screen screen, DeckPaths paths, ILogger<LinuxShortcuts> log) : IHostedService
 {
     private const string Kde = "org.kde.kglobalaccel", KdePath = "/kglobalaccel", KdeInterface = "org.kde.KGlobalAccel", Component = "dockhand";
 
-    /// <summary>One shortcut. <paramref name="Repeats"/> lets a held key count again and again, as a pad's knob may send it.</summary>
-    internal sealed record Shortcut(string Id, string Text, Hotkey Hotkey, Action Down, Action? Up = null, bool Repeats = false);
+    /// <summary>
+    /// One shortcut. <paramref name="Repeats"/> lets a held key count again and again, as a pad's knob may send it.
+    /// <paramref name="Brief"/> ones exist only while a menu or the on-screen deck is open, too short for a desktop that asks the user first.
+    /// </summary>
+    internal sealed record Shortcut(string Id, string Text, Hotkey Hotkey, Action Down, Action? Up = null, bool Repeats = false, bool Brief = false);
 
     private readonly Channel<Func<Task>> _work = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Lock _gate = new();
@@ -25,6 +29,7 @@ internal sealed class LinuxShortcuts(X11Screen screen, ILogger<LinuxShortcuts> l
     private DBusConnection? _bus;
     private IDisposable? _watch, _pressed, _released;
     private bool _kde, _x11;
+    private PortalShortcuts? _portal;
     private Task? _worker;
 
     /// <summary>Tests use a bus of their own.</summary>
@@ -57,12 +62,31 @@ internal sealed class LinuxShortcuts(X11Screen screen, ILogger<LinuxShortcuts> l
         if (_x11)
             screen.Post(() => screen.ListenToKeys(OnX11));
         else if (!_kde)
-            log.LogWarning("This desktop has no shortcuts Dockhand could use");
+            _work.Writer.TryWrite(StartPortalAsync); // first in line; the portal may take a while after signing in
         _worker = Task.Run(WorkAsync, CancellationToken.None);
+    }
+
+    /// <summary>How long the set must stay the same before the desktop hears of it. Tests don't wait.</summary>
+    internal TimeSpan Settle { get; set; } = TimeSpan.FromSeconds(1);
+
+    private async Task StartPortalAsync()
+    {
+        if (_bus is not null)
+        {
+            var portal = new PortalShortcuts(_bus, Path.Combine(paths.DataDirectory, "shortcuts-allowed.json"), Settle, t => OnPortal(t, Press), t => OnPortal(t, LetGo), log);
+            if (await portal.StartAsync())
+            {
+                _portal = portal;
+                return;
+            }
+            portal.Dispose();
+        }
+        log.LogWarning("This desktop has no shortcuts Dockhand could use");
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        _portal?.Dispose(); // before the shortcuts go, or their removal would count as the user's
         string[] ids;
         lock (_gate)
             ids = [.. _all.Keys];
@@ -87,6 +111,7 @@ internal sealed class LinuxShortcuts(X11Screen screen, ILogger<LinuxShortcuts> l
             foreach (var s in shortcuts)
                 if (IsWanted(s))
                     await RegisterAsync(s);
+            TellPortal(shortcuts);
         });
     }
 
@@ -106,7 +131,29 @@ internal sealed class LinuxShortcuts(X11Screen screen, ILogger<LinuxShortcuts> l
         {
             foreach (var s in gone)
                 await UnregisterAsync(s);
+            TellPortal(gone);
         });
+    }
+
+    // ---- the portal, which always takes all of them together ----
+
+    private void TellPortal(IReadOnlyList<Shortcut> changed)
+    {
+        if (_portal is null || changed.All(s => s.Brief))
+            return;
+        Shortcut[] all;
+        lock (_gate)
+            all = [.. _all.Values];
+        _portal.Want([.. all.Where(s => !s.Brief && LinuxKeys.Portal(s.Hotkey) is not null).Select(s => new PortalShortcuts.Wanted(LinuxKeys.Portal(s.Hotkey)!, s.Text))]);
+    }
+
+    private void OnPortal(string trigger, Action<string> what)
+    {
+        string? id;
+        lock (_gate)
+            id = _all.Values.FirstOrDefault(s => !s.Brief && LinuxKeys.Portal(s.Hotkey) == trigger)?.Id;
+        if (id is not null)
+            what(id);
     }
 
     private bool IsWanted(Shortcut s)
