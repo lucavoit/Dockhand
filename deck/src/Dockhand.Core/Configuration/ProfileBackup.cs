@@ -6,9 +6,9 @@ namespace Dockhand.Core.Configuration;
 /// <summary>
 /// Writes a <c>.dockhand</c> archive into the profile's backup folder (e.g. OneDrive) a few
 /// seconds after each change, skips copies identical to the newest one, and keeps the newest
-/// <see cref="BackupSettings.Keep"/>.
+/// <see cref="BackupSettings.Keep"/>. Without a chosen folder the copies go to <see cref="DeckPaths.BackupsDirectory"/>.
 /// </summary>
-public sealed class ProfileBackup(ProfileStore profiles, ILogger<ProfileBackup> log) : IHostedService, IDisposable
+public sealed class ProfileBackup(ProfileStore profiles, DeckPaths paths, ILogger<ProfileBackup> log) : IHostedService, IDisposable
 {
     private static readonly TimeSpan Delay = TimeSpan.FromSeconds(10);
     private Timer? _timer;
@@ -29,14 +29,13 @@ public sealed class ProfileBackup(ProfileStore profiles, ILogger<ProfileBackup> 
 
     private void OnChanged(Profile profile)
     {
-        if (!string.IsNullOrWhiteSpace(profile.Backup?.Folder))
-            _timer?.Change(Delay, Timeout.InfiniteTimeSpan);
+        _timer?.Change(Delay, Timeout.InfiniteTimeSpan);
     }
 
     private void Run()
     {
-        if (profiles.Current.Backup is not { Folder: { Length: > 0 } folder } settings)
-            return;
+        var settings = profiles.Current.Backup ?? new BackupSettings();
+        var folder = string.IsNullOrWhiteSpace(settings.Folder) ? paths.BackupsDirectory : settings.Folder;
         try
         {
             var written = BackUp(profiles.Path, folder, settings.Keep, DateTime.Now);

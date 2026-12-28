@@ -98,6 +98,45 @@ jobs:
             deck/installer/Dockhand.Installer/bin/installer/Release/*.rpm
           if-no-files-found: error
 
+  installer-test:
+    # Installs, updates (while it runs) and removes the MSI like a person would.
+    name: Installer test (MSI)
+    needs: test
+    runs-on: windows-latest
+    env:
+      BUILD: dotnet build deck/installer/Dockhand.Installer -c Release -p:InstallKitBuildOnBuild=true -p:InstallKitEngine=WixSharp
+      MSI: deck/installer/Dockhand.Installer/bin/installer/Release/*.msi
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: deck/global.json
+      - name: Build two versions
+        shell: bash
+        run: |
+          for v in 0.1.0 0.1.1; do
+            $BUILD -p:Version=$v
+            mv $MSI $v.msi
+          done
+      - name: Install
+        shell: pwsh
+        timeout-minutes: 4
+        run: .github/scripts/installer-test.ps1 install 0.1.0.msi
+      - name: Update
+        shell: pwsh
+        timeout-minutes: 8
+        run: .github/scripts/installer-test.ps1 update 0.1.1.msi -Old 0.1.0.msi -Rounds 3
+      - name: Uninstall
+        shell: pwsh
+        timeout-minutes: 4
+        run: .github/scripts/installer-test.ps1 uninstall 0.1.1.msi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Installer logs
+          path: msi-*.log
+          if-no-files-found: ignore
+
   installer-linux:
     name: Installer (AppImage, Flatpak)
     needs: test

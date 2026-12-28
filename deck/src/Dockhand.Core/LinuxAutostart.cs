@@ -1,4 +1,4 @@
-namespace Dockhand.Host;
+namespace Dockhand.Core;
 
 /// <summary>
 /// Starts Dockhand when you sign in to the desktop, with an XDG autostart entry
@@ -26,6 +26,8 @@ public static class LinuxAutostart
         Console.WriteLine($"Autostart enabled ({file}).");
         return 0;
     }
+
+    public static bool IsEnabled() => File.Exists(EntryPath());
 
     public static int Disable()
     {

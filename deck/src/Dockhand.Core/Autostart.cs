@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 using System.Security;
 using Microsoft.Win32;
 
-namespace Dockhand.Host;
+namespace Dockhand.Core;
 
 /// <summary>
 /// Starts Dockhand at logon through Task Scheduler, which (unlike the Startup folder and the
@@ -73,6 +73,22 @@ public static class Autostart
         finally
         {
             File.Delete(file);
+        }
+    }
+
+    /// <summary>True when Windows will start Dockhand at logon: the task, or the Run key it falls back to.</summary>
+    public static bool IsEnabled()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+        if (key?.GetValue(TaskName) is not null)
+            return true;
+        try
+        {
+            return Schtasks($"/Query /TN \"{TaskName}\"").Code == 0;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
         }
     }
 

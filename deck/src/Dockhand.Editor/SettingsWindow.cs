@@ -18,7 +18,7 @@ using Dockhand.Core.Runtime;
 
 namespace Dockhand.Editor;
 
-internal enum SettingsTab { Popup, Inputs, Remote, Apps, Backup, Usage }
+internal enum SettingsTab { General, Popup, Inputs, Remote, Apps, Backup, Usage }
 
 /// <summary>Everything that isn't about one key or how keys look. Changes apply right away, like in the editor.</summary>
 internal sealed class SettingsWindow : Window
@@ -41,7 +41,7 @@ internal sealed class SettingsWindow : Window
         var nav = new StackPanel { Spacing = 4, Margin = new Thickness(12, 18) };
         foreach (var (tab, name) in new[]
         {
-            (SettingsTab.Popup, "On-screen deck"), (SettingsTab.Inputs, "Other inputs"), (SettingsTab.Remote, "Phone remote"),
+            (SettingsTab.General, "General"), (SettingsTab.Popup, "On-screen deck"), (SettingsTab.Inputs, "Other inputs"), (SettingsTab.Remote, "Phone remote"),
             (SettingsTab.Apps, "Integrations"), (SettingsTab.Backup, "Backups"), (SettingsTab.Usage, "Usage"),
         })
         {
@@ -67,7 +67,7 @@ internal sealed class SettingsWindow : Window
             if (e.Key == Avalonia.Input.Key.Escape)
                 Close();
         };
-        Show(SettingsTab.Popup);
+        Show(SettingsTab.General);
     }
 
     public void Show(SettingsTab tab)
@@ -92,6 +92,7 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
             var profile = _session.Document.Profile;
             switch (tab)
             {
+                case SettingsTab.General: BuildGeneral(); break;
                 case SettingsTab.Popup: BuildPopup(profile); break;
                 case SettingsTab.Inputs: BuildInputs(profile); break;
                 case SettingsTab.Remote: BuildRemote(profile); break;
@@ -104,6 +105,36 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
         {
             _building = false;
         }
+    }
+
+    private void BuildGeneral()
+    {
+        var card = Section("General");
+        if (!AutostartSwitch.Supported)
+            return;
+        var note = new TextBlock { Foreground = Ui.Warn, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
+        var toggle = new ToggleSwitch { IsChecked = AutostartSwitch.IsOn() };
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            if (_building)
+                return;
+            var wanted = toggle.IsChecked == true;
+            if (AutostartSwitch.Set(wanted))
+            {
+                note.IsVisible = false;
+                return;
+            }
+            // The system refused: show what is true, not what was asked for.
+            note.Text = wanted
+                ? "Couldn't turn this on. Your system doesn't let Dockhand start with it."
+                : "Couldn't turn this off. Your system doesn't let Dockhand change it.";
+            note.IsVisible = true;
+            _building = true;
+            toggle.IsChecked = !wanted;
+            _building = false;
+        };
+        card.Children.Add(Field("Start Dockhand when I sign in", toggle, "So the deck lights up as soon as you are at your desk."));
+        card.Children.Add(note);
     }
 
     private void BuildPopup(Profile profile) =>
