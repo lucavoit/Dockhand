@@ -27,7 +27,7 @@ internal sealed class SettingsWindow : Window
     private readonly SettingsPanel _content;
     private readonly List<(SettingsTab Tab, Button Button)> _tabs = [];
 
-    public SettingsWindow(EditorSession session)
+    public SettingsWindow(EditorSession session, Updates? updates = null)
     {
         Title = T("Dockhand settings", "Dockhand-Einstellungen");
         Width = 760;
@@ -37,7 +37,7 @@ internal sealed class SettingsWindow : Window
         Background = Ui.Bg;
         ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _content = new SettingsPanel(session);
+        _content = new SettingsPanel(session, updates);
 
         var nav = new StackPanel { Spacing = 4, Margin = new Thickness(12, 18) };
         foreach (var (tab, name) in new[]
@@ -80,7 +80,7 @@ internal sealed class SettingsWindow : Window
 }
 
 /// <summary>The forms behind the settings window's tabs.</summary>
-internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(session)
+internal sealed partial class SettingsPanel(EditorSession session, Updates? updates = null) : FormPanel(session)
 {
     public void Show(SettingsTab tab)
     {
@@ -111,8 +111,25 @@ internal sealed partial class SettingsPanel(EditorSession session) : FormPanel(s
     private void BuildGeneral(Profile profile)
     {
         SectionCard<AppSettings>(T("Look", "Aussehen"), null, profile.App, (p, v) => p.App = v, v => v.IsDefault);
-        if (!AutostartSwitch.Supported)
-            return;
+        if (AutostartSwitch.Supported)
+            BuildAutostart();
+        if (updates is not null)
+            Section(T("New versions", "Neue Versionen")).Children.Add(new UpdateSetting(updates, UpdateParts.Look, (text, on, set) =>
+            {
+                var check = new CheckBox { Name = "LookForVersions", Content = text, IsChecked = on };
+                check.IsCheckedChanged += (_, _) => set(check.IsChecked == true);
+                return check;
+            }, (name, text, click) =>
+            {
+                var button = Ui.Button(text);
+                button.Name = name;
+                button.Click += (_, _) => click();
+                return button;
+            }));
+    }
+
+    private void BuildAutostart()
+    {
         var card = Section(T("Start", "Start"));
         var note = new TextBlock { Foreground = Ui.AmberInk, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
         var toggle = new ToggleSwitch { IsChecked = AutostartSwitch.IsOn() };

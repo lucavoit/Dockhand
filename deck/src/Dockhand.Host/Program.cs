@@ -91,6 +91,7 @@ static int Run(DeckPaths paths, bool noTray, bool background, bool defaultPaths)
     {
     }
 
+    var updates = NewVersions.For(paths);
     var firstRun = SeedProfile(paths);
 
     var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
@@ -102,6 +103,8 @@ static int Run(DeckPaths paths, bool noTray, bool background, bool defaultPaths)
     builder.Services.AddSingleton<Dockhand.Core.Connect.IConnectApproval, Dockhand.Host.ConnectPrompt>(); // before AddDeckRuntime: it keeps the first registration
     builder.Services.AddDeckRuntime(paths);
     builder.Services.AddBuiltInActions();
+    builder.Services.AddSingleton(updates);
+    builder.Services.AddHostedService<UpdateWatch>();
     builder.Services.AddHostedService<ControlPipe>();
     builder.Services.AddHostedService<Dockhand.Core.Connect.ConnectServer>();
     builder.Services.AddHostedService<Dockhand.Core.Configuration.ProfileBackup>();
@@ -128,8 +131,8 @@ static int Run(DeckPaths paths, bool noTray, bool background, bool defaultPaths)
     }
 
     using var host = builder.Build();
-    // The very first start opens the editor by itself, with the getting-started wizard.
-    if ((firstRun && !noTray && defaultPaths) || (tookOver && show))
+    // The very first start opens the editor by itself, with the getting-started wizard. So does an update that was started there.
+    if ((firstRun && !noTray && defaultPaths) || (tookOver && show) || (!noTray && defaultPaths && updates.OpensWindow()))
         host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStarted.Register(() =>
         {
             if (OperatingSystem.IsWindows())

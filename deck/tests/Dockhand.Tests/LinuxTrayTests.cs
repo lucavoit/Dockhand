@@ -63,6 +63,7 @@ public sealed class LinuxTrayTests : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.Services.AddDeckRuntime(new DeckPaths(profile, Path.Combine(_root, "data")), new FakeDeviceSource(DeviceModels.Find(0x0300, 0x3002)!));
         builder.Services.AddSingleton<RemoteServer>();
+        builder.Services.AddSingleton(NewVersions.For(new DeckPaths(profile, Path.Combine(_root, "data"))));
         builder.Services.AddHostedService(sp => ActivatorUtilities.CreateInstance<LinuxTrayIcon>(sp).With(_bus, trayBus));
         builder.Services.AddHostedService(sp => ActivatorUtilities.CreateInstance<LinuxSession>(sp).With(_bus));
         _host = builder.Build();

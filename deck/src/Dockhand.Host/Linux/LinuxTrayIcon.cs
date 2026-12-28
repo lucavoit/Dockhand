@@ -16,12 +16,12 @@ namespace Dockhand.Host.Linux;
 /// its AppIndicator extension. The desktop draws both, so nothing of a UI framework is loaded here either.
 /// </summary>
 internal sealed class LinuxTrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore profiles, RemoteServer remote, IDeckOverlay overlay,
-    IHostApplicationLifetime lifetime, ILogger<LinuxTrayIcon> log) : IHostedService
+    IHostApplicationLifetime lifetime, Updates updates, ILogger<LinuxTrayIcon> log) : IHostedService
 {
     private const string Watcher = "org.kde.StatusNotifierWatcher", Item = "org.kde.StatusNotifierItem", Menu = "com.canonical.dbusmenu";
     private const string ItemPath = "/StatusNotifierItem", MenuPath = "/MenuBar";
 
-    private readonly TrayMenu _menu = new(runtime, paths, profiles, remote, overlay, lifetime);
+    private readonly TrayMenu _menu = new(runtime, paths, profiles, remote, overlay, lifetime, updates);
     private DBusConnection? _bus;
     private IDisposable? _watch;
     private uint _revision = 1;
@@ -50,6 +50,7 @@ internal sealed class LinuxTrayIcon(DeckRuntime runtime, DeckPaths paths, Profil
                     log.LogInformation("This desktop shows no tray icons at the moment; Dockhand in the application menu opens the editor");
             });
             runtime.StateChanged += OnStateChanged;
+            updates.Changed += OnStateChanged;
         }
         catch (Exception ex) when (ex is DBusExceptionBase or InvalidOperationException)
         {
@@ -60,6 +61,7 @@ internal sealed class LinuxTrayIcon(DeckRuntime runtime, DeckPaths paths, Profil
     public Task StopAsync(CancellationToken cancellationToken)
     {
         runtime.StateChanged -= OnStateChanged;
+        updates.Changed -= OnStateChanged;
         _watch?.Dispose();
         _bus?.Dispose(); // the desktop removes the icon with the connection
         return Task.CompletedTask;

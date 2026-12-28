@@ -1,7 +1,7 @@
 # Installs an old version, updates it while the app runs, and uninstalls it. Runs in CI.
 # An update can run several rounds, because closing the running app depends on timing.
 # Each part is a step of its own in CI, so that it is clear where it stops.
-param([Parameter(Mandatory)] [ValidateSet('install', 'update', 'uninstall')] [string] $Part, [Parameter(Mandatory)] [string] $Msi, [string] $Old, [int] $Rounds = 1)
+param([Parameter(Mandatory)] [ValidateSet('install', 'inside', 'update', 'uninstall')] [string] $Part, [Parameter(Mandatory)] [string] $Msi, [string] $Old, [int] $Rounds = 1)
 $ErrorActionPreference = 'Stop'
 $profile = "$env:APPDATA\Dockhand\profile.json"
 $logs = "$env:LOCALAPPDATA\Dockhand\logs"
@@ -46,9 +46,16 @@ if ($Part -eq 'install') {
     Check "Windows lists it once ($((Entry).DisplayVersion))" (@(Entry).Count -eq 1)
 }
 
+# The way a person updates: with the button in the app
+if ($Part -eq 'inside') {
+    $path = (App).Path
+    & "$PSScriptRoot/../../deck/otter-kit/scripts/update-test.ps1" -Exe $path -Arguments edit -First WizardSkip -Data "$env:LOCALAPPDATA\Dockhand" -Msi (Resolve-Path $Msi).Path -Version ([IO.Path]::GetFileNameWithoutExtension($Msi))
+    Check "only the new version is listed ($((Entry).DisplayVersion))" (@(Entry).Count -eq 1 -and $Msi -like "*$((Entry).DisplayVersion).msi")
+}
+
 if ($Part -eq 'update') {
     foreach ($round in 1..$Rounds) {
-        if ($round -gt 1) {
+        if ($Msi -like "*$((Entry).DisplayVersion).msi") { # the new one is there already, from the round before
             Msi '/x' $Msi 'uninstall'
             Msi '/i' $Old 'install'
             Check "round $round, the old version runs" (Until { App })
