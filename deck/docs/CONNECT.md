@@ -253,7 +253,7 @@ The event `together` comes after `hello` and whenever something changed:
 
 ```json
 { "event": "together", "links": { "end": true, "ride": true, "heli": true },
-  "ride": { "line": "S31", "leave": "2026-12-28T16:44:00+01:00", "departs": "2026-12-28T16:52:00+01:00" },
+  "ride": { "line": "S1", "leave": "2026-12-28T16:44:00+01:00", "departs": "2026-12-28T16:52:00+01:00" },
   "heli": "deck", "met": false }
 ```
 
