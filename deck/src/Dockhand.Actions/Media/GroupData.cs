@@ -1,5 +1,6 @@
 using Dockhand.Actions.Desktop;
 using Dockhand.Core.Configuration;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Media;
 
@@ -24,9 +25,9 @@ public sealed class GroupData(NowPlayingService media) : IGroupData
         Add("CPU", s.Cpu, "%");
         Add("RAM", s.Ram, "%");
         Add("GPU", s.Gpu, "%");
-        Add(OperatingSystem.IsWindows() ? "Disk C" : "Disk", SystemStats.DiskUsed("C:"), "%");
-        Add("Temp", s.TemperatureC, "°");
-        Add("Down MB/s", s.DownBytesPerSecond / 1e6, "MB/s", 12);
+        Add(OperatingSystem.IsWindows() ? T("Disk C", "Platte C") : T("Disk", "Platte"), SystemStats.DiskUsed("C:"), "%");
+        Add(T("Temp", "Temp"), s.TemperatureC, "°");
+        Add(T("Down MB/s", "Down MB/s"), s.DownBytesPerSecond / 1e6, "MB/s", 12);
         return list;
     }
 

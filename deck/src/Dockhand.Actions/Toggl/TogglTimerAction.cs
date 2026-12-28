@@ -3,6 +3,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Toggl;
 
@@ -85,14 +86,14 @@ public sealed class TogglTimerAction(TogglService toggl) : DeckAction<TogglTimer
     {
         if (id is { } p && toggl.Projects.TryGetValue(p, out var project))
             return (project.Name, project.Color is { Length: 7 } c ? KeyCanvas.Color(c) : Theme.Accent);
-        return (id is null ? "No project" : "Project", Theme.Dim);
+        return (id is null ? T("No project", "Kein Projekt") : T("Project", "Projekt"), Theme.Dim);
     }
 
     public override void RenderPlaceholder(KeyCanvas canvas)
     {
         canvas.Surface(Theme.Dim);
         canvas.Text("Toggl", KeyCanvas.Center, 66, 22, Theme.Text, FontWeight.Bold);
-        canvas.Text("connecting…", KeyCanvas.Center, 92, 15, Theme.Dim, FontWeight.SemiBold);
+        canvas.Text(T("connecting…", "verbindet…"), KeyCanvas.Center, 92, 15, Theme.Dim, FontWeight.SemiBold);
     }
 
     public override void Render(KeyCanvas g)
@@ -105,9 +106,9 @@ public sealed class TogglTimerAction(TogglService toggl) : DeckAction<TogglTimer
             var color = pick.Color is { Length: 7 } c ? KeyCanvas.Color(c) : Theme.Accent;
             g.Surface(color, emphasis: 0.4f);
             g.AccentPill(color);
-            g.Text(running?.ProjectId == pick.Id ? "Stop" : "Start", KeyCanvas.Center, 40, 16, Theme.Dim, FontWeight.SemiBold);
+            g.Text(running?.ProjectId == pick.Id ? T("Stop", "Stopp") : T("Start", "Start"), KeyCanvas.Center, 40, 16, Theme.Dim, FontWeight.SemiBold);
             g.TextBlock(pick.Name, 70, 22, Theme.Text, 2, 25, FontWeight.Bold, 128);
-            g.Text("press", KeyCanvas.Center, 130, 14, Theme.Dim, FontWeight.SemiBold);
+            g.Text(T("press", "drücken"), KeyCanvas.Center, 130, 14, Theme.Dim, FontWeight.SemiBold);
             return;
         }
 
@@ -126,17 +127,17 @@ public sealed class TogglTimerAction(TogglService toggl) : DeckAction<TogglTimer
             var clock = Clock(running.Elapsed(now));
             g.Text(clock, KeyCanvas.Center, 82, clock.Length > 5 ? 32 : 38, Theme.Text, FontWeight.Bold);
             var line = Settings.ShowDescription && !string.IsNullOrWhiteSpace(running.Description) ? running.Description!
-                : Settings.ShowToday ? $"today {Short(toggl.Today(now))}" : "";
+                : Settings.ShowToday ? T($"today {Short(toggl.Today(now))}", $"heute {Short(toggl.Today(now))}") : "";
             if (line.Length > 0)
                 g.Text(g.Fit(line, KeyCanvas.Size - 20, 15, FontWeight.SemiBold), KeyCanvas.Center, 110, 15, Theme.Dim, FontWeight.SemiBold);
             if (Settings.ShowDescription && !string.IsNullOrWhiteSpace(running.Description) && Settings.ShowToday)
-                g.Text($"today {Short(toggl.Today(now))}", KeyCanvas.Center, 130, 13, Theme.Dim, FontWeight.SemiBold);
+                g.Text(T($"today {Short(toggl.Today(now))}", $"heute {Short(toggl.Today(now))}"), KeyCanvas.Center, 130, 13, Theme.Dim, FontWeight.SemiBold);
             return;
         }
 
         if (!g.Live("idle", out _))
             g.Surface(Theme.Dim);
-        g.Text("No timer", KeyCanvas.Center, 48, 20, Theme.Text, FontWeight.Bold);
+        g.Text(T("No timer", "Kein Timer"), KeyCanvas.Center, 48, 20, Theme.Text, FontWeight.Bold);
         if (toggl.LastError is { } error)
             g.TextBlock(error, 82, 14, Theme.Error, 2, 16, FontWeight.SemiBold, 128);
         else if (_busy)
@@ -144,11 +145,11 @@ public sealed class TogglTimerAction(TogglService toggl) : DeckAction<TogglTimer
         else if (toggl.Last is { } last)
         {
             var (name, color) = ProjectOf(last.ProjectId);
-            g.Text("press to resume", KeyCanvas.Center, 78, 14, Theme.Dim, FontWeight.SemiBold);
+            g.Text(T("press to resume", "drücken: weiter"), KeyCanvas.Center, 78, 14, Theme.Dim, FontWeight.SemiBold);
             g.Text(g.Fit(name, KeyCanvas.Size - 20, 17, FontWeight.SemiBold), KeyCanvas.Center, 100, 17, color, FontWeight.SemiBold);
         }
         if (Settings.ShowToday)
-            g.Text($"today {Short(toggl.Today(now))}", KeyCanvas.Center, 130, 13, Theme.Dim, FontWeight.SemiBold);
+            g.Text(T($"today {Short(toggl.Today(now))}", $"heute {Short(toggl.Today(now))}"), KeyCanvas.Center, 130, 13, Theme.Dim, FontWeight.SemiBold);
     }
 }
 

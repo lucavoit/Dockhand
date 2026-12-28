@@ -3,6 +3,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Remote;
 using Dockhand.Core.Runtime;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -112,6 +113,6 @@ public sealed partial class EditorSession
     internal static byte[] SaverTilePicture(string kind) => DeckRuntime.ScreensaverKey(new ScreenSettings
     {
         ScreensaverBackground = "#1b2130",
-        Keys = [new SaverTile { Show = kind, Label = "Text", Icon = "type" }],
+        Keys = [new SaverTile { Show = kind, Label = T("Text", "Text"), Icon = "type" }],
     }, 0, 1, DateTime.Now);
 }

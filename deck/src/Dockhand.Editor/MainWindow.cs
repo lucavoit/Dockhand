@@ -12,6 +12,7 @@ using Dockhand.Core.Actions;
 using Avalonia.Controls.Shapes;
 using Avalonia.LogicalTree;
 using DeckControl = Dockhand.Device.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -33,12 +34,12 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer _sceneTimer = new() { Interval = TimeSpan.FromMilliseconds(125) };
     private readonly DispatcherTimer _pollTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly StackPanel _pageTabs = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _deckButton = Ui.Button("", "tab", "Brightness, the look of all keys, and trying them out");
+    private readonly Button _deckButton = Ui.Button("", "tab", T("Brightness, the look of all keys, and trying them out", "Helligkeit, das Aussehen aller Tasten und Ausprobieren"));
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Foreground = Ui.Dim };
-    private readonly Button _saverTab = Ui.Button("", "tab", "What the deck shows when nobody uses it, or while Windows is locked");
+    private readonly Button _saverTab = Ui.Button("", "tab", T("What the deck shows when nobody uses it, or while Windows is locked", "Was das Deck zeigt, wenn es niemand benutzt oder Windows gesperrt ist"));
     private readonly List<Control> _unused = [];
     private readonly Ellipse _statusDot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _startButton = Ui.Button("Start", "primary", "Start Dockhand in the background");
+    private readonly Button _startButton = Ui.Button(T("Start", "Starten"), "primary", T("Start Dockhand in the background", "Dockhand im Hintergrund starten"));
     private readonly TextBlock _saved = new() { Foreground = Ui.Faint, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _hint = new() { Foreground = Ui.Faint, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 0), MaxWidth = 560 };
     private IReadOnlyList<string> _shownTabs = [];
@@ -60,8 +61,8 @@ public sealed partial class MainWindow : Window
     private Point _pressedAt;
     private DeckControl? _dropTarget;
     private Control? _ghost;
-    private readonly Button _undo = IconButton("undo-2", "Undo (Ctrl+Z)");
-    private readonly Button _redo = IconButton("redo-2", "Redo (Ctrl+Y)");
+    private readonly Button _undo = IconButton("undo-2", T("Undo (Ctrl+Z)", "Rückgängig (Strg+Z)"));
+    private readonly Button _redo = IconButton("redo-2", T("Redo (Ctrl+Y)", "Wiederholen (Strg+Y)"));
     private readonly Shelf _shelf;
     private bool _byKeyboard;
     private int _pollCount;
@@ -114,7 +115,7 @@ public sealed partial class MainWindow : Window
         session.Changed += OnSessionChanged;
         session.Notice += ShowNotice;
         _noticeTimer.Tick += (_, _) => HideNotice();
-        session.Saved += () => _saved.Text = $"Saved {DateTime.Now:HH:mm:ss}";
+        session.Saved += () => _saved.Text = T($"Saved {DateTime.Now:HH:mm:ss}", $"Gespeichert {DateTime.Now:HH:mm:ss}");
         _saveTimer.Tick += (_, _) =>
         {
             _saveTimer.Stop();
@@ -124,7 +125,7 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                _saved.Text = "Not saved: " + ex.Message;
+                _saved.Text = T("Not saved: ", "Nicht gespeichert: ") + ex.Message;
             }
         };
         _sceneTimer.Tick += (_, _) => DrawScene();
@@ -183,16 +184,28 @@ public sealed partial class MainWindow : Window
 
     internal Border FrameOf(DeckControl control) => _controls.First(c => c.Control == control).Frame;
 
+    internal async void ShowSettings()
+    {
+        await new SettingsWindow(_session).ShowDialog(this);
+        _inspector.Rebuild();
+    }
+
+    internal void Save() => _session.SaveIfDirty();
+
     internal bool TestMode => _session.TryKeys;
 
     private void OnSessionChanged()
     {
         Ui.Use(_session.Document.Profile.App?.Mode);
+        var german = German;
+        Use(_session.Document.Profile.App?.Language);
+        if (german != German)
+            Dispatcher.UIThread.Post(() => EditorApp.Reopen(this));
         if (_session.Document.Dirty)
         {
             _saveTimer.Stop();
             _saveTimer.Start();
-            _saved.Text = "Saving…";
+            _saved.Text = T("Saving…", "Speichert…");
         }
         if (_noticeEdit != _session.Document.Edits)
             HideNotice(); // its Undo would take back something else now
@@ -216,7 +229,7 @@ public sealed partial class MainWindow : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, MinHeight = 30, Children = { new TextBlock { Name = "NoticeText", Text = text, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, undo ? 0 : 8, 0) } } };
         if (undo)
         {
-            var back = Ui.Link("Undo", "NoticeUndo");
+            var back = Ui.Link(T("Undo", "Rückgängig"), "NoticeUndo");
             back.Click += (_, _) => _session.Undo();
             row.Children.Add(back);
         }
@@ -240,10 +253,10 @@ public sealed partial class MainWindow : Window
         // The logo sits in the title bar above; this keeps the room the tabs start after.
         var title = new Border { Width = 0 };
 
-        var add = Ui.Button("+", "ghost", "Add a page");
+        var add = Ui.Button("+", "ghost", T("Add a page", "Seite hinzufügen"));
         add.Padding = new Thickness(10, 4);
         add.Click += (_, _) => _session.AddPage();
-        var addPad = Ui.Button("+ Pad", "ghost", "Add a pad: another keyboard, macro pad or set of knobs, with a grid of its own");
+        var addPad = Ui.Button("+ Pad", "ghost", T("Add a pad: another keyboard, macro pad or set of knobs, with a grid of its own", "Pad hinzufügen: noch eine Tastatur, ein Makro-Pad oder Regler, mit eigenem Raster"));
         addPad.Name = "AddPad";
         addPad.Padding = new Thickness(10, 4);
         addPad.Click += (_, _) => _session.AddPad();
@@ -259,7 +272,7 @@ public sealed partial class MainWindow : Window
         pageBar.Children.Add(add);
         pageBar.Children.Add(addPad);
         _saverTab.Name = "SaverTab";
-        _saverTab.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { FormPanel.IconView("moon", 14)!, new TextBlock { Text = "Screensaver", VerticalAlignment = VerticalAlignment.Center } } };
+        _saverTab.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { FormPanel.IconView("moon", 14)!, new TextBlock { Text = T("Screensaver", "Bildschirmschoner"), VerticalAlignment = VerticalAlignment.Center } } };
         _saverTab.Padding = new Thickness(12, 5);
         _saverTab.VerticalAlignment = VerticalAlignment.Center;
         _saverTab.Click += (_, _) => _session.SelectSaver();
@@ -282,7 +295,7 @@ public sealed partial class MainWindow : Window
         };
 
         _deckButton.Name = "DeckButton";
-        _deckButton.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { FormPanel.IconView("sliders-horizontal", 15)!, new TextBlock { Text = "Deck", VerticalAlignment = VerticalAlignment.Center } } };
+        _deckButton.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { FormPanel.IconView("sliders-horizontal", 15)!, new TextBlock { Text = T("Deck", "Deck"), VerticalAlignment = VerticalAlignment.Center } } };
         _deckButton.Click += (_, _) =>
         {
             if (_session.EditingDeckStyle)
@@ -293,13 +306,9 @@ public sealed partial class MainWindow : Window
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         right.Children.Add(status);
-        var settings = IconButton("settings", "Settings: on-screen deck, phone remote, backups");
-        settings.Click += async (_, _) =>
-        {
-            await new SettingsWindow(_session).ShowDialog(this);
-            _inspector.Rebuild();
-        };
-        var help = IconButton("circle-question-mark", "Getting started");
+        var settings = IconButton("settings", T("Settings: on-screen deck, phone remote, backups", "Einstellungen: Deck am Bildschirm, Handy-Fernbedienung, Sicherungen"));
+        settings.Click += (_, _) => ShowSettings();
+        var help = IconButton("circle-question-mark", T("Getting started", "Erste Schritte"));
         help.Name = "HelpButton";
         help.Click += (_, _) => ShowWizard();
         right.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _deckButton, settings, help } });
@@ -343,7 +352,7 @@ public sealed partial class MainWindow : Window
             foreach (var page in pages)
             {
                 var home = new ContentControl { Content = FormPanel.IconView("house", 13), Tag = "home", VerticalAlignment = VerticalAlignment.Center };
-                var tab = Ui.Button("", "tab", "Right-click for what you can do with this page");
+                var tab = Ui.Button("", "tab", T("Right-click for what you can do with this page", "Rechtsklick zeigt, was du mit dieser Seite tun kannst"));
                 var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { home } };
                 if (PageOf(page) is { Pad: null } look && (look.Icon ?? look.Color) is { Length: > 0 })
                 {
@@ -360,12 +369,12 @@ public sealed partial class MainWindow : Window
                 tab.Padding = new Thickness(12, 5);
                 tab.Tag = page;
                 Avalonia.Automation.AutomationProperties.SetName(tab, page);
-                var more = Ui.Button("", "tab", "Rename, icon and color, home page, apps, delete");
+                var more = Ui.Button("", "tab", T("Rename, icon and color, home page, apps, delete", "Umbenennen, Symbol und Farbe, Startseite, Apps, Löschen"));
                 more.Name = "PageMenu";
                 more.Content = FormPanel.IconView("chevron-down", 14);
                 more.Padding = new Thickness(6, 5);
                 more.VerticalAlignment = VerticalAlignment.Stretch;
-                Avalonia.Automation.AutomationProperties.SetName(more, $"What you can do with {page}");
+                Avalonia.Automation.AutomationProperties.SetName(more, T($"What you can do with {page}", $"Was du mit {page} tun kannst"));
                 more.Click += (_, _) => PageMenu(tab).ShowAt(tab);
                 tab.Click += (_, _) => _session.SelectPage(page);
                 tab.ContextRequested += (_, e) =>
@@ -406,19 +415,19 @@ public sealed partial class MainWindow : Window
         void Then(Func<Flyout> flyout) => Dispatcher.UIThread.Post(() => flyout().ShowAt(tab));
         var isHome = string.Equals(_session.Page, _session.HomePage, StringComparison.OrdinalIgnoreCase);
         var pad = _session.OnPad;
-        var delete = Item(pad ? "Delete pad" : "Delete page", _session.Document.Pages.Count > 1, _session.DeletePage); // Undo brings it back
+        var delete = Item(pad ? T("Delete pad", "Pad löschen") : T("Delete page", "Seite löschen"), _session.Document.Pages.Count > 1, _session.DeletePage); // Undo brings it back
         delete.Foreground = Ui.Error;
         var menu = new MenuFlyout();
-        menu.Items.Add(Item("Rename\u2026", true, () => Then(RenameFlyout)));
+        menu.Items.Add(Item(T("Rename\u2026", "Umbenennen…"), true, () => Then(RenameFlyout)));
         if (pad)
         {
-            menu.Items.Add(Item("Shape\u2026", true, () => Then(PadShapeFlyout)));
+            menu.Items.Add(Item(T("Shape\u2026", "Form…"), true, () => Then(PadShapeFlyout)));
         }
         else
         {
-            menu.Items.Add(Item("Icon and color\u2026", true, () => Then(PageLookFlyout)));
-            menu.Items.Add(Item(isHome ? "This is the home page" : "Make this the home page", !isHome, _session.SetHomePage));
-            menu.Items.Add(Item("Show for apps\u2026", true, () => Then(PageAppsFlyout)));
+            menu.Items.Add(Item(T("Icon and color\u2026", "Symbol und Farbe…"), true, () => Then(PageLookFlyout)));
+            menu.Items.Add(Item(isHome ? T("This is the home page", "Das ist die Startseite") : T("Make this the home page", "Zur Startseite machen"), !isHome, _session.SetHomePage));
+            menu.Items.Add(Item(T("Show for apps\u2026", "Für Apps zeigen…"), true, () => Then(PageAppsFlyout)));
         }
         menu.Items.Add(new Separator());
         menu.Items.Add(delete);
@@ -443,8 +452,8 @@ public sealed partial class MainWindow : Window
                 Spacing = 10, Margin = new Thickness(4),
                 Children =
                 {
-                    Ui.Label("Rows"), rows, Ui.Label("Keys per row"), columns, Ui.Label("Knobs"), knobs,
-                    new TextBlock { Text = "Keys that no longer fit are dropped. Undo brings them back.", Foreground = Ui.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 220 },
+                    Ui.Label(T("Rows", "Reihen")), rows, Ui.Label(T("Keys per row", "Tasten pro Reihe")), columns, Ui.Label(T("Knobs", "Regler")), knobs,
+                    new TextBlock { Text = T("Keys that no longer fit are dropped. Undo brings them back.", "Tasten, die nicht mehr passen, fallen weg. Rückgängig holt sie zurück."), Foreground = Ui.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 220 },
                 },
             },
         };
@@ -453,9 +462,9 @@ public sealed partial class MainWindow : Window
     internal Flyout RenameFlyout()
     {
         var box = new TextBox { Width = 220, Text = _session.Page, Name = "PageName" };
-        var rename = Ui.Button("Rename", "primary");
+        var rename = Ui.Button(T("Rename", "Umbenennen"), "primary");
         var error = new TextBlock { Foreground = Ui.Error, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 220, IsVisible = false };
-        var flyout = new Flyout { Content = new StackPanel { Spacing = 10, Margin = new Thickness(4), Children = { Ui.Label("Page name"), box, error, rename } } };
+        var flyout = new Flyout { Content = new StackPanel { Spacing = 10, Margin = new Thickness(4), Children = { Ui.Label(T("Page name", "Name der Seite")), box, error, rename } } };
         void Apply()
         {
             try
@@ -486,16 +495,16 @@ public sealed partial class MainWindow : Window
     internal Flyout PageAppsFlyout()
     {
         var panel = new StackPanel { Spacing = 10, Margin = new Thickness(4) };
-        panel.Children.Add(Ui.Label("Show while in front"));
+        panel.Children.Add(Ui.Label(T("Show while in front", "Zeigen, solange vorne ist")));
         var apps = new WrapPanel { MaxWidth = 240 };
-        var pick = new ComboBox { Width = 220, PlaceholderText = "Add an open app…", Name = "PageAppPicker" };
-        var typed = new TextBox { Width = 220, PlaceholderText = "or type it: Code.exe", Name = "PageAppName" };
+        var pick = new ComboBox { Width = 220, PlaceholderText = T("Add an open app…", "Offene App hinzufügen…"), Name = "PageAppPicker" };
+        var typed = new TextBox { Width = 220, PlaceholderText = T("or type it: Code.exe", "oder eintippen: Code.exe"), Name = "PageAppName" };
         panel.Children.Add(apps);
         panel.Children.Add(pick);
         panel.Children.Add(typed);
         panel.Children.Add(new TextBlock
         {
-            Text = "The deck switches to this page when one of these apps comes to the front, and back when you leave it.",
+            Text = T("The deck switches to this page when one of these apps comes to the front, and back when you leave it.", "Das Deck wechselt auf diese Seite, wenn eine dieser Apps nach vorne kommt, und zurück, wenn du sie verlässt."),
             Foreground = Ui.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 220,
         });
         void ShowApps()
@@ -503,7 +512,7 @@ public sealed partial class MainWindow : Window
             apps.Children.Clear();
             foreach (var app in _session.PageApps)
             {
-                var chip = Ui.Button(app + "  ✕", "ghost", "Remove");
+                var chip = Ui.Button(app + "  ✕", "ghost", T("Remove", "Entfernen"));
                 chip.Margin = new Thickness(0, 0, 6, 6);
                 chip.Click += (_, _) =>
                 {
@@ -693,7 +702,7 @@ public sealed partial class MainWindow : Window
     {
         var b = new Button { Content = glyph, FontSize = 14, Padding = new Thickness(10, 2), MinWidth = 0 };
         b.Classes.Add("ondeck");
-        ToolTip.SetTip(b, delta < 0 ? "Turn left" : "Turn right");
+        ToolTip.SetTip(b, delta < 0 ? T("Turn left", "Nach links drehen") : T("Turn right", "Nach rechts drehen"));
         b.Click += async (_, _) => await _session.TurnAsync(knob, delta);
         b.Classes.Add("turn");
         return b;
@@ -852,10 +861,10 @@ public sealed partial class MainWindow : Window
         {
             Items =
             {
-                Item("Cut", Key.X, KeyModifiers.Control, used, () => _session.Cut(control)),
-                Item("Copy", Key.C, KeyModifiers.Control, used, () => _session.Copy(control)),
-                Item("Paste", Key.V, KeyModifiers.Control, _session.CanPaste(control), () => _session.Paste(control)),
-                Item("Clear", Key.Delete, KeyModifiers.None, used, () => _session.Clear(control)),
+                Item(T("Cut", "Ausschneiden"), Key.X, KeyModifiers.Control, used, () => _session.Cut(control)),
+                Item(T("Copy", "Kopieren"), Key.C, KeyModifiers.Control, used, () => _session.Copy(control)),
+                Item(T("Paste", "Einfügen"), Key.V, KeyModifiers.Control, _session.CanPaste(control), () => _session.Paste(control)),
+                Item(T("Clear", "Leeren"), Key.Delete, KeyModifiers.None, used, () => _session.Clear(control)),
             },
         };
     }
@@ -965,13 +974,13 @@ public sealed partial class MainWindow : Window
         if (_session.Live)
         {
             _statusDot.Fill = _session.Device is null ? Warn : Ok;
-            _status.Text = _session.Device is { } d ? Shorten(d) : "Running · no deck";
+            _status.Text = _session.Device is { } d ? Shorten(d) : T("Running · no deck", "Läuft · kein Deck");
             _startButton.IsVisible = false;
         }
         else
         {
             _statusDot.Fill = Faint;
-            _status.Text = "Not running";
+            _status.Text = T("Not running", "Läuft nicht");
             _startButton.IsVisible = true;
         }
         foreach (var (button, enabled) in new[] { (_undo, _session.Document.CanUndo), (_redo, _session.Document.CanRedo) })
@@ -981,13 +990,13 @@ public sealed partial class MainWindow : Window
         }
         foreach (var part in _unused)
             (part.IsEnabled, part.Opacity) = (!_session.OnSaver, _session.OnSaver ? 0.38 : 1);
-        _hint.Text = _session.OnPad ? _session.Recording >= 0 ? "Press the key that is lit on your pad." : "A pad has no screen. Drag a tile onto a key for what it does."
-            : _session.OnSaver ? "Nothing here can be pressed. Any press only ends the screensaver."
+        _hint.Text = _session.OnPad ? _session.Recording >= 0 ? T("Press the key that is lit on your pad.", "Drück auf deinem Pad die Taste, die leuchtet.") : T("A pad has no screen. Drag a tile onto a key for what it does.", "Ein Pad hat keinen Bildschirm. Zieh eine Kachel auf eine Taste für das, was sie tut.")
+            : _session.OnSaver ? T("Nothing here can be pressed. Any press only ends the screensaver.", "Hier kann man nichts drücken. Jeder Druck beendet nur den Bildschirmschoner.")
             : TestMode
-            ? "You are trying the keys: a click presses, and the arrows under a knob turn it. Close Deck to go back."
+            ? T("You are trying the keys: a click presses, and the arrows under a knob turn it. Close Deck to go back.", "Du probierst die Tasten aus: Ein Klick drückt, die Pfeile unter einem Regler drehen ihn. Schließ „Deck“, um zurückzukehren.")
             : _session.Live
-                ? "Drag a tile onto a key: top for its display, bottom for its press, middle for both."
-                : "Drag a tile onto a key: top for its display, bottom for its press, middle for both. Dockhand isn't running, so live values are missing.";
+                ? T("Drag a tile onto a key: top for its display, bottom for its press, middle for both.", "Zieh eine Kachel auf eine Taste: oben für die Anzeige, unten fürs Drücken, in die Mitte für beides.")
+                : T("Drag a tile onto a key: top for its display, bottom for its press, middle for both. Dockhand isn't running, so live values are missing.", "Zieh eine Kachel auf eine Taste: oben für die Anzeige, unten fürs Drücken, in die Mitte für beides. Dockhand läuft nicht, deshalb fehlen aktuelle Werte.");
 
         if (_session.OnPad)
         {
@@ -1065,11 +1074,11 @@ public sealed partial class MainWindow : Window
         var what = Describe(control);
         var chord = slot?.Chord;
         if (_session.Recording >= 0 && control == _session.Selected)
-            return control.Type == Dockhand.Device.ControlType.Knob ? "This one" : "Press it";
+            return control.Type == Dockhand.Device.ControlType.Knob ? T("This one", "Diese") : T("Press it", "Drück sie");
         // Without a shortcut the key can't be heard, whatever it should do.
         if (chord is null && slot is not { TurnLeft: not null } and not { TurnRight: not null })
-            return (slot is null or { Action.Length: 0, Menu: null } ? "" : what + "\n") + "No shortcut";
-        return what.Length > 0 && chord is not null ? what + "\n" + chord : what.Length > 0 ? what : chord ?? "";
+            return (slot is null or { Action.Length: 0, Menu: null } ? "" : what + "\n") + T("No shortcut", "Kein Kürzel");
+        return what.Length > 0 && chord is not null ? what + "\n" + Keys(chord) : what.Length > 0 ? what : Keys(chord ?? "");
     }
 
     /// <summary>Shows the deck for a normal page and a grid of the pad's own shape for a pad's page.</summary>
@@ -1199,7 +1208,7 @@ public sealed partial class MainWindow : Window
     {
         var slot = session.SlotOf(control);
         if (slot is null)
-            return "Empty";
+            return T("Empty", "Leer");
         string? Setting(string key) =>
             slot.Settings is { ValueKind: System.Text.Json.JsonValueKind.Object } s && s.TryGetProperty(key, out var v)
                 && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
@@ -1209,11 +1218,11 @@ public sealed partial class MainWindow : Window
         {
             return (Setting("key") ?? "playPause") switch
             {
-                "playPause" => "Play / pause",
-                "next" => "Next track",
-                "previous" => "Previous track",
-                "volumeUp" => "Volume up",
-                "volumeDown" => "Volume down",
+                "playPause" => T("Play / pause", "Wiedergabe / Pause"),
+                "next" => T("Next track", "Nächster Titel"),
+                "previous" => T("Previous track", "Vorheriger Titel"),
+                "volumeUp" => T("Volume up", "Lauter"),
+                "volumeDown" => T("Volume down", "Leiser"),
                 var k => char.ToUpperInvariant(k[0]) + k[1..],
             };
         }
@@ -1221,15 +1230,15 @@ public sealed partial class MainWindow : Window
         {
             return (Setting("page") ?? "next") switch
             {
-                "next" => "Next page",
-                "previous" => "Previous page",
-                "home" => "Home",
-                "back" => "Back",
+                "next" => T("Next page", "Nächste Seite"),
+                "previous" => T("Previous page", "Vorherige Seite"),
+                "home" => T("Home", "Start"),
+                "back" => T("Back", "Zurück"),
                 var page => page,
             };
         }
         if (slot.Action == "system.screenshot" && Setting("capture") is "gif" or "mp4")
-            return $"Record {Setting("capture")!.ToUpperInvariant()}";
+            return T($"Record {Setting("capture")!.ToUpperInvariant()}", $"{Setting("capture")!.ToUpperInvariant()} aufnehmen");
         if (slot is { Action.Length: 0, Menu: { } menu })
             return menu;
         return session.Catalog.Registry.Get(slot.Action)?.DisplayName ?? slot.Action;

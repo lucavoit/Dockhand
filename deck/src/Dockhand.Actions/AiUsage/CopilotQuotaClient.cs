@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Dockhand.Core.Security;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.AiUsage;
 
@@ -41,7 +42,7 @@ public sealed class CopilotQuotaClient(HttpClient http, ISecretStore secrets)
         if (await TokenFromGhAsync(ct) is { } gh)
             candidates.Add(gh);
         if (candidates.Count == 0)
-            throw new CopilotSignInException("No Copilot token. Run: Dockhand copilot-login");
+            throw new CopilotSignInException(T("No Copilot token. Run: Dockhand copilot-login", "Kein Copilot-Token. Führ aus: Dockhand copilot-login"));
 
         string? lastStatus = null;
         var serverTrouble = false;
@@ -66,11 +67,11 @@ public sealed class CopilotQuotaClient(HttpClient http, ISecretStore secrets)
                     Adopt(token);
                 return quota;
             }
-            lastStatus = "no quota data";
+            lastStatus = T("no quota data", "keine Kontingentdaten");
         }
         if (serverTrouble)
-            throw new HttpRequestException($"GitHub is not answering ({lastStatus})");
-        throw new CopilotSignInException($"Copilot rejected token ({lastStatus}). Run: Dockhand copilot-login");
+            throw new HttpRequestException(T($"GitHub is not answering ({lastStatus})", $"GitHub antwortet nicht ({lastStatus})"));
+        throw new CopilotSignInException(T($"Copilot rejected token ({lastStatus}). Run: Dockhand copilot-login", $"Copilot lehnt den Token ab ({lastStatus}). Führ aus: Dockhand copilot-login"));
     }
 
     private string? LegacyToken()
@@ -168,7 +169,7 @@ public sealed class CopilotQuotaClient(HttpClient http, ISecretStore secrets)
         var start = await PostFormAsync("https://github.com/login/device/code",
             new() { ["client_id"] = ClientId, ["scope"] = "read:user" }, ct);
         if (!start.TryGetProperty("device_code", out var device))
-            throw new InvalidOperationException("GitHub did not start the sign-in" + (start.TryGetProperty("message", out var why) ? $": {why.GetString()}" : "."));
+            throw new InvalidOperationException(T("GitHub did not start the sign-in", "GitHub hat die Anmeldung nicht gestartet") + (start.TryGetProperty("message", out var why) ? $": {why.GetString()}" : "."));
         var deviceCode = device.GetString()!;
         var page = start.GetProperty("verification_uri").GetString()!;
         prompt($"Open {page} and enter the code: {start.GetProperty("user_code").GetString()}");
@@ -197,7 +198,7 @@ public sealed class CopilotQuotaClient(HttpClient http, ISecretStore secrets)
             else if (error is not null and not "authorization_pending")
                 throw new InvalidOperationException(error);
         }
-        throw new TimeoutException("Login timed out");
+        throw new TimeoutException(T("Login timed out", "Zeit für die Anmeldung abgelaufen"));
     }
 
     private async Task<JsonElement> PostFormAsync(string url, Dictionary<string, string> form, CancellationToken ct)

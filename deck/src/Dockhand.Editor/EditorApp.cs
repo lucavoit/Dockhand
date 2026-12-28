@@ -23,8 +23,26 @@ public sealed class EditorApp : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow(new EditorSession(Paths, new ActionCatalogView(secrets: Dockhand.Core.Security.SecretStore.CreateDefault(), connectDirectory: Paths.ConnectAppsDirectory, paths: Paths)));
+            desktop.MainWindow = NewWindow();
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static MainWindow NewWindow() =>
+        new(new EditorSession(Paths, new ActionCatalogView(secrets: Dockhand.Core.Security.SecretStore.CreateDefault(), connectDirectory: Paths.ConnectAppsDirectory, paths: Paths)));
+
+    /// <summary>The windows are built in one language. For another one the editor opens again in the same place, back in the settings.</summary>
+    internal static void Reopen(MainWindow old)
+    {
+        if (Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop || desktop.MainWindow != old)
+            return;
+        old.Save();
+        var window = NewWindow();
+        (window.Width, window.Height, window.WindowState) = (old.Width, old.Height, old.WindowState);
+        (window.WindowStartupLocation, window.Position) = (Avalonia.Controls.WindowStartupLocation.Manual, old.Position);
+        desktop.MainWindow = window;
+        window.Show();
+        old.Close();
+        window.ShowSettings();
     }
 
     // Drawn window decorations are what lets the title bar be our own on Linux. Without them the desktop's bar stays.

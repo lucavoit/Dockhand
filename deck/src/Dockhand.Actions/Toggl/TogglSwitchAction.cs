@@ -3,6 +3,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Toggl;
 
@@ -84,7 +85,7 @@ public sealed class TogglSwitchAction(TogglService toggl) : DeckAction<TogglSett
     public override PressPolicy WhenNotReady => PressPolicy.Reject;
 
     public override ActionFace Face => new(
-        Settings.Label ?? Title ?? (IsStopKey ? "Stop timer" : Settings.ProjectName ?? "Toggl project"),
+        Settings.Label ?? Title ?? (IsStopKey ? T("Stop timer", "Timer stoppen") : Settings.ProjectName ?? T("Toggl project", "Toggl-Projekt")),
         Settings.ProjectColor is { } c ? KeyCanvas.Color(c) : IsStopKey ? Theme.Error : Theme.Accent,
         IconLibrary.Contains(Settings.Icon) ? (canvas, x, y, size) => canvas.Icon(Settings.Icon!, x, y, size, KeyCanvas.Color(Settings.ProjectColor ?? "#f59e0b")) : null);
 
@@ -98,7 +99,7 @@ public sealed class TogglSwitchAction(TogglService toggl) : DeckAction<TogglSett
     private void Draw(KeyCanvas g, bool live)
     {
         var accent = Settings.ProjectColor is { } hex && hex.Length == 7 ? KeyCanvas.Color(hex) : Theme.Dim;
-        var name = Settings.Label ?? (IsStopKey ? "Stop" : Settings.ProjectName ?? "Pick a project");
+        var name = Settings.Label ?? (IsStopKey ? T("Stop", "Stopp") : Settings.ProjectName ?? T("Pick a project", "Projekt wählen"));
         var running = live && IsRunning;
 
         g.Surface(IsStopKey ? Theme.Error : accent, emphasis: running ? 1 : 0);

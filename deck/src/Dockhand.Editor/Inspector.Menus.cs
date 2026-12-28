@@ -9,6 +9,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using DeckControl = Dockhand.Device.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -31,11 +32,11 @@ internal sealed partial class Inspector
             (_openEntryOf, _openEntry, _addingApps, _openOpener) = (name, null, false, -1);
         var kinds = _session.Catalog.MenuKinds;
         var kind = kinds.FirstOrDefault(k => k.Id == menu.Show);
-        var back = Ui.Button("", "ghost", "Leave this menu");
+        var back = Ui.Button("", "ghost", T("Leave this menu", "Dieses Menü verlassen"));
         back.Name = "AllMenus";
-        back.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { IconView("arrow-left", 15)!, new TextBlock { Text = "All menus" } } };
+        back.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { IconView("arrow-left", 15)!, new TextBlock { Text = T("All menus", "Alle Menüs") } } };
         back.Click += (_, _) => _session.CloseMenu();
-        var delete = Ui.Button("Delete menu", "ghost", "Controls that open it get their normal press back");
+        var delete = Ui.Button(T("Delete menu", "Menü löschen"), "ghost", T("Controls that open it get their normal press back", "Was es öffnet, bekommt seinen normalen Druck zurück"));
         delete.Foreground = Ui.Error;
         delete.HorizontalAlignment = HorizontalAlignment.Right;
         delete.Name = "DeleteMenu";
@@ -47,7 +48,7 @@ internal sealed partial class Inspector
             if (armed)
                 _session.DeleteMenu(name); // Undo brings it back
             armed = true;
-            delete.Content = "Click again to delete";
+            delete.Content = T("Click again to delete", "Zum Löschen noch einmal klicken");
         };
         Grid.SetColumn(delete, 1);
         _panel.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(-10, -8, -8, -6), Children = { back, delete } });
@@ -70,11 +71,11 @@ internal sealed partial class Inspector
         box.LostFocus += (_, _) => Rename();
         box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Rename(); };
         box.VerticalAlignment = VerticalAlignment.Center;
-        Avalonia.Automation.AutomationProperties.SetName(box, "Menu name");
-        var face = Ui.Button("", "ghost", "Icon and color");
+        Avalonia.Automation.AutomationProperties.SetName(box, T("Menu name", "Name des Menüs"));
+        var face = Ui.Button("", "ghost", T("Icon and color", "Symbol und Farbe"));
         face.Name = "MenuFace";
         face.Padding = new Thickness(4);
-        Avalonia.Automation.AutomationProperties.SetName(face, "Icon and color");
+        Avalonia.Automation.AutomationProperties.SetName(face, T("Icon and color", "Symbol und Farbe"));
         void ShowFace() => face.Content = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = new Image { Source = new Bitmap(new MemoryStream(Icon(new ExtraPress { Menu = name }))) } };
         ShowFace();
         Grid.SetColumn(box, 2);
@@ -85,7 +86,7 @@ internal sealed partial class Inspector
         });
 
         _refreshPreview = null;
-        AddOffNote(_session.OffOf(null, name), "this menu doesn't open");
+        AddOffNote(_session.OffOf(null, name), T("this menu doesn't open", "dieses Menü öffnet sich nicht"));
         if (menu.Show == DeckMenu.Own)
             BuildEntries(name);
         else if (menu.Show == DeckMenu.Keys)
@@ -96,10 +97,10 @@ internal sealed partial class Inspector
         {
             var lists = _session.Catalog.AppLists.ToList();
             if (menu.Source is { Length: > 0 } now && lists.All(l => l.Source != now))
-                lists.Add((now, $"{now} (not offered now)"));
-            lists.Insert(0, ("", "None picked"));
-            var listCard = Section("List", "A list that a connected app serves. What you pick is sent to the app. Apps appear here once they have connected.");
-            listCard.Children.Add(Dropdown("Shows", "MenuSource", lists, menu.Source ?? "",
+                lists.Add((now, T($"{now} (not offered now)", $"{now} (gerade nicht angeboten)")));
+            lists.Insert(0, ("", T("None picked", "Nichts gewählt")));
+            var listCard = Section(T("List", "Liste"), T("A list that a connected app serves. What you pick is sent to the app. Apps appear here once they have connected.", "Eine Liste, die eine verbundene App liefert. Was du wählst, geht an die App. Apps erscheinen hier, sobald sie sich verbunden haben."));
+            listCard.Children.Add(Dropdown(T("Shows", "Zeigt"), "MenuSource", lists, menu.Source ?? "",
                 id => _session.ChangeMenu(name, m => m with { Source = id.Length == 0 ? null : id })));
         }
         else if (kind is not null && _session.Catalog.Options(kind) is { } source)
@@ -107,7 +108,7 @@ internal sealed partial class Inspector
         else if (kind is not null && _session.Catalog.Entries(kind, _session.Document.Profile) is { } fixedEntries)
             BuildArranged(name, fixedEntries);
         else if (menu.Show == "media")
-            Section("Entries", "This menu has no list. A turn to the right plays the next song, to the left the previous one.");
+            Section(T("Entries", "Einträge"), T("This menu has no list. A turn to the right plays the next song, to the left the previous one.", "Dieses Menü hat keine Liste. Nach rechts drehen spielt den nächsten Song, nach links den vorherigen."));
 
         var looks = kind?.Looks.Count > 1;
         var ring = looks && menu.Look == DeckMenu.Ring;
@@ -116,9 +117,9 @@ internal sealed partial class Inspector
         // One place for how it looks and behaves. The line under the title says what is set.
         var shape = looks ? kind!.Looks.FirstOrDefault(l => l.Id == menu.Look) is { Name: { } own } ? own : kind.Looks[0].Name : null;
         var knobName = Heading(DeckControl.Knob(menu.Knob));
-        var says = ring ? $"{shape}, {(menu.At == DeckMenu.AtCenter ? "in the middle of the screen" : "at the mouse pointer")}"
-            : $"{(shape is null ? "Turned" : shape + ", turned")} with the {knobName.ToLowerInvariant()}, {(menu.Seconds == 0 ? "stays open" : $"closes after {menu.Seconds} s")}";
-        var card = Folded("menu-look", "Look", null, says);
+        var says = ring ? $"{shape}, {(menu.At == DeckMenu.AtCenter ? T("in the middle of the screen", "in der Mitte des Bildschirms") : T("at the mouse pointer", "beim Mauszeiger"))}"
+            : T($"{(shape is null ? "Turned" : shape + ", turned")} with the {knobName.ToLowerInvariant()}, {(menu.Seconds == 0 ? "stays open" : $"closes after {menu.Seconds} s")}", $"{(shape is null ? "Gedreht" : shape + ", gedreht")} mit: {knobName}, {(menu.Seconds == 0 ? "bleibt offen" : $"schließt nach {menu.Seconds} s")}");
+        var card = Folded("menu-look", T("Look", "Aussehen"), null, says);
         face.Click += (_, _) =>
         {
             Unfold("menu-look");
@@ -128,25 +129,25 @@ internal sealed partial class Inspector
         // Afterwards: a change fills the form again, while the button still handles its click.
         void Later(Action change) => Avalonia.Threading.Dispatcher.UIThread.Post(change);
         if (looks && kind!.Looks.Any(l => l.Name.Length > 14)) // too long to stand side by side
-            card.Children.Add(Dropdown("Shape", "MenuLook", kind.Looks.Select(l => (l.Id, l.Name)), menu.Look ?? kind.Looks[0].Id, id => _session.ChangeMenu(name, m => m with { Look = id })));
+            card.Children.Add(Dropdown(T("Shape", "Form"), "MenuLook", kind.Looks.Select(l => (l.Id, l.Name)), menu.Look ?? kind.Looks[0].Id, id => _session.ChangeMenu(name, m => m with { Look = id })));
         else if (looks)
-            card.Children.Add(Field("Shape", Choice("MenuLook", [.. kind!.Looks.Select(l => (l.Id, l.Name))], menu.Look ?? kind.Looks[0].Id,
+            card.Children.Add(Field(T("Shape", "Form"), Choice("MenuLook", [.. kind!.Looks.Select(l => (l.Id, l.Name))], menu.Look ?? kind.Looks[0].Id,
                 id => Later(() => _session.ChangeMenu(name, m => m with { Look = id }))), null));
         if (ring)
-            card.Children.Add(Field("Opens", Choice("MenuAt", [("", "At the mouse"), (DeckMenu.AtCenter, "In the middle")], menu.At ?? "",
-                at => Later(() => _session.ChangeMenu(name, m => m with { At = at.Length == 0 ? null : at }))), "Point at an entry, or turn any knob and press it."));
+            card.Children.Add(Field(T("Opens", "Öffnet sich"), Choice("MenuAt", [("", T("At the mouse", "Bei der Maus")), (DeckMenu.AtCenter, T("In the middle", "In der Mitte"))], menu.At ?? "",
+                at => Later(() => _session.ChangeMenu(name, m => m with { At = at.Length == 0 ? null : at }))), T("Point at an entry, or turn any knob and press it.", "Zeig auf einen Eintrag, oder dreh einen Regler und drück ihn.")));
         else
         {
             var reads = menu.Show == DeckMenu.Glance; // nothing to choose
-            card.Children.Add(Dropdown("Turned with", "MenuKnob", new[] { 1, 0, 2 }.Append(menu.Knob).Distinct().Select(k => (k, Heading(DeckControl.Knob(k)))), menu.Knob,
-                knob => _session.ChangeMenu(name, m => m with { Knob = knob }), reads ? "Pressing it closes the menu." : "Pressing it chooses."));
-            card.Children.Add(Dropdown("Closes after", "MenuSeconds",
-                new[] { 2, 3, 4, 6, 10 }.Append(menu.Seconds).Where(s => s > 0).Distinct().Order().Append(0).Select(s => (s, s == 0 ? "Never by itself" : s == 1 ? "1 second" : $"{s} seconds")), menu.Seconds,
+            card.Children.Add(Dropdown(T("Turned with", "Gedreht mit"), "MenuKnob", new[] { 1, 0, 2 }.Append(menu.Knob).Distinct().Select(k => (k, Heading(DeckControl.Knob(k)))), menu.Knob,
+                knob => _session.ChangeMenu(name, m => m with { Knob = knob }), reads ? T("Pressing it closes the menu.", "Drücken schließt das Menü.") : T("Pressing it chooses.", "Drücken wählt aus.")));
+            card.Children.Add(Dropdown(T("Closes after", "Schließt nach"), "MenuSeconds",
+                new[] { 2, 3, 4, 6, 10 }.Append(menu.Seconds).Where(s => s > 0).Distinct().Order().Append(0).Select(s => (s, s == 0 ? T("Never by itself", "Nie von selbst") : s == 1 ? T("1 second", "1 Sekunde") : T($"{s} seconds", $"{s} Sekunden"))), menu.Seconds,
                 seconds => _session.ChangeMenu(name, m => m with { Seconds = seconds }),
-                reads ? menu.Seconds == 0 ? "Only a press closes it." : "Counted from the last turn."
-                    : menu.Seconds == 0 ? "Only a press of the knob chooses."
-                    : menu.Show == "media" ? "Counted from the last turn."
-                    : "Counted from the last turn, and then it takes your choice. Without a turn it only closes."));
+                reads ? menu.Seconds == 0 ? T("Only a press closes it.", "Nur ein Druck schließt es.") : T("Counted from the last turn.", "Gezählt ab dem letzten Drehen.")
+                    : menu.Seconds == 0 ? T("Only a press of the knob chooses.", "Nur ein Druck auf den Regler wählt aus.")
+                    : menu.Show == "media" ? T("Counted from the last turn.", "Gezählt ab dem letzten Drehen.")
+                    : T("Counted from the last turn, and then it takes your choice. Without a turn it only closes.", "Gezählt ab dem letzten Drehen, dann gilt deine Auswahl. Ohne Drehen schließt es nur.")));
         }
 
         var faceFields = new StackPanel { Name = "MenuFaceFields", Spacing = 12 };
@@ -161,11 +162,11 @@ internal sealed partial class Inspector
         card.Children.Add(faceFields);
 
         var fixedKind = readyMade && menu.Preset is null; // another kind would be as good as deleting it
-        var (fold, more) = Fold("menu-more", "More", "What you leave empty follows the key that opens the menu, and then the look of all keys.",
-            fixedKind ? "Font, text size and background" : "What it shows, font, text size and background");
+        var (fold, more) = Fold("menu-more", T("More", "Mehr"), T("What you leave empty follows the key that opens the menu, and then the look of all keys.", "Was du leer lässt, folgt der Taste, die das Menü öffnet, und dann dem Aussehen aller Tasten."),
+            fixedKind ? T("Font, text size and background", "Schrift, Textgröße und Hintergrund") : T("What it shows, font, text size and background", "Was es zeigt, Schrift, Textgröße und Hintergrund"));
         card.Children.Add(fold);
         if (!fixedKind)
-            more.Children.Insert(0, Dropdown("Shows", "MenuShow", kinds.Select(k => (k.Id, k.Name)), menu.Show,
+            more.Children.Insert(0, Dropdown(T("Shows", "Zeigt"), "MenuShow", kinds.Select(k => (k.Id, k.Name)), menu.Show,
                 id => _session.ChangeMenu(name, m => m with { Show = id, Source = null, Look = kinds.First(k => k.Id == id).Looks.Any(l => l.Id == m.Look) ? m.Look : null }), kind?.Description));
         var style = new SettingsEditor(_session.Catalog.MenuStyleFields, EditorSession.StyleValues(menu.Style));
         foreach (var field in _session.Catalog.MenuStyleFields)
@@ -223,15 +224,15 @@ internal sealed partial class Inspector
         var key = name ?? $"{_session.Page} {_session.Selected}";
         if (_openEntryOf != key)
             (_openEntryOf, _openEntry) = (key, null);
-        var card = Section("Entries");
+        var card = Section(T("Entries", "Einträge"));
         var preview = new Image { MaxWidth = 290, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -8, 0, -14), Name = "MenuPreview" };
         var rows = new StackPanel { Spacing = 4, Name = "MenuEntries" };
         var hint = new Border
         {
             Name = "MenuEntryHint", Padding = new Thickness(12, 10), CornerRadius = new CornerRadius(10), BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
-            Child = new TextBlock { Text = "Drag tiles from below into this list, or click one to add it at the end.", Foreground = Ui.Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+            Child = new TextBlock { Text = T("Drag tiles from below into this list, or click one to add it at the end.", "Zieh Kacheln von unten in diese Liste, oder klick auf eine, um sie ans Ende zu setzen."), Foreground = Ui.Dim, FontSize = 12, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
         };
-        var full = Note($"A ring has {Dockhand.Core.Rings.ActionRing.MaxSlices} places. The last one becomes \u201CMore\u201D and holds up to {Dockhand.Core.Rings.ActionRing.MaxFan} of the rest.");
+        var full = Note(T($"A ring has {Dockhand.Core.Rings.ActionRing.MaxSlices} places. The last one becomes \u201CMore\u201D and holds up to {Dockhand.Core.Rings.ActionRing.MaxFan} of the rest.", $"Ein Ring hat {Dockhand.Core.Rings.ActionRing.MaxSlices} Plätze. Der letzte wird zu „Mehr“ und fasst bis zu {Dockhand.Core.Rings.ActionRing.MaxFan} der übrigen."));
         full.Name = "MenuOverflow";
         DeckMenu? Menu() => name is null ? null : _session.MenuOf(name);
         IReadOnlyList<Slot> Entries() => _session.EntriesOf(name);
@@ -290,7 +291,7 @@ internal sealed partial class Inspector
                     Swap(place, place.Index + step);
                     return _places.IndexOf(place with { Index = place.Index + step });
                 });
-                var head = Ui.Button("", "ghost", "Change this entry's name and settings");
+                var head = Ui.Button("", "ghost", T("Change this entry's name and settings", "Name und Einstellungen dieses Eintrags ändern"));
                 head.Name = $"Entry_{flat}";
                 head.HorizontalAlignment = HorizontalAlignment.Stretch;
                 head.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -304,14 +305,14 @@ internal sealed partial class Inspector
                         _session.ShowFan(place.Index);
                     Show();
                 };
-                var hide = Ui.Button("", "ghost", entry.Hidden ? "Show in the menu" : "Hide from the menu");
+                var hide = Ui.Button("", "ghost", entry.Hidden ? T("Show in the menu", "Im Menü zeigen") : T("Hide from the menu", "Im Menü ausblenden"));
                 hide.Name = $"Hide_{flat}";
                 hide.Content = IconView(entry.Hidden ? "eye-off" : "eye", 16);
                 hide.Padding = new Thickness(7, 6);
                 hide.VerticalAlignment = VerticalAlignment.Center;
                 hide.IsVisible = name is not null;
                 hide.Click += (_, _) => Change(l => (place.Fan < 0 ? l : l[place.Fan].Fan!)[place.Index].Hidden = !entry.Hidden);
-                var remove = Ui.Button("\u2715", "ghost", entry.Fan is null ? "Remove" : "Remove this fan and what is in it");
+                var remove = Ui.Button("\u2715", "ghost", entry.Fan is null ? T("Remove", "Entfernen") : T("Remove this fan and what is in it", "Diesen Fächer samt Inhalt entfernen"));
                 remove.Name = $"Remove_{flat}";
                 remove.Padding = new Thickness(8, 4);
                 remove.VerticalAlignment = VerticalAlignment.Center;
@@ -332,7 +333,7 @@ internal sealed partial class Inspector
                 if (entry.Fan is not null)
                 {
                     var open = _session.OpenFan == place.Index;
-                    var fold = Ui.Button("", "ghost", open ? "Hide the entries in this fan" : "Show the entries in this fan");
+                    var fold = Ui.Button("", "ghost", open ? T("Hide the entries in this fan", "Einträge in diesem Fächer ausblenden") : T("Show the entries in this fan", "Einträge in diesem Fächer zeigen"));
                     fold.Name = $"Fan_{place.Index}";
                     fold.Content = IconView(open ? "chevron-up" : "chevron-down", 16);
                     fold.Padding = new Thickness(7, 6);
@@ -400,9 +401,9 @@ internal sealed partial class Inspector
         }
         // The tiles below work too; here it is enough to say so.
         (hint.Padding, hint.BorderThickness) = (new Thickness(0), new Thickness(0));
-        hint.Child = Note("Or drag tiles from below the deck into this list. A click adds one at the end.");
+        hint.Child = Note(T("Or drag tiles from below the deck into this list. A click adds one at the end.", "Oder zieh Kacheln von unter dem Deck in diese Liste. Ein Klick setzt eine ans Ende."));
 
-        var addAction = Way("AddAction", "zap", "An action", "Or click or drag a tile below the deck");
+        var addAction = Way("AddAction", "zap", T("An action", "Eine Aktion"), T("Or click or drag a tile below the deck", "Oder klick oder zieh eine Kachel unter dem Deck"));
         var actions = new MenuFlyout();
         foreach (var action in _session.Catalog.ForMenus.Where(a => _session.CanBeEntry(a.Id)).OrderBy(a => a.DisplayName, StringComparer.CurrentCultureIgnoreCase))
         {
@@ -411,14 +412,14 @@ internal sealed partial class Inspector
             actions.Items.Add(item);
         }
         addAction.Flyout = actions;
-        var addFan = Way("AddFan", "git-branch", "A fan with more entries");
+        var addFan = Way("AddFan", "git-branch", T("A fan with more entries", "Ein Fächer mit weiteren Einträgen"));
         addFan.Click += (_, _) =>
         {
             _openEntry = _session.AddEntry(name, new EntryPlace(int.MaxValue), new Slot { Fan = [] });
             _session.FillFan(_openEntry.Value.Index);
             Show();
         };
-        var addMenu = Way("AddMenuEntry", "list", "Another menu");
+        var addMenu = Way("AddMenuEntry", "list", T("Another menu", "Ein anderes Menü"));
         var list = new MenuFlyout();
         foreach (var other in _session.OfferedMenus.Where(m => !string.Equals(m, name, StringComparison.OrdinalIgnoreCase)))
         {
@@ -427,10 +428,10 @@ internal sealed partial class Inspector
             list.Items.Add(item);
         }
         addMenu.Flyout = list;
-        var more = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Offer("Add an entry", "AddEntry", [addAction, addFan, addMenu]) } };
+        var more = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Offer(T("Add an entry", "Eintrag hinzufügen"), "AddEntry", [addAction, addFan, addMenu]) } };
         if (_session.MenuOf(name)?.Preset is { } preset && ReadyMadeMenus.Get(preset) is { Entries: { } original })
         {
-            var reset = Ui.Button("Original entries", "ghost", "Brings back the entries this menu came with. Undo brings yours back.");
+            var reset = Ui.Button(T("Original entries", "Ursprüngliche Einträge"), "ghost", T("Brings back the entries this menu came with. Undo brings yours back.", "Holt die Einträge zurück, mit denen dieses Menü kam. Rückgängig holt deine zurück."));
             reset.Name = "ResetEntries";
             reset.Padding = new Thickness(8, 5);
             reset.HorizontalAlignment = HorizontalAlignment.Right;
@@ -458,9 +459,9 @@ internal sealed partial class Inspector
     private Grid FanEnd(int fan, Action show)
     {
         var filling = _session.FillingFan == fan;
-        var add = Ui.Button("", "ghost", filling ? "Click again to add to the menu itself" : "Click, then pick tiles below. Or drag them here.");
+        var add = Ui.Button("", "ghost", filling ? T("Click again to add to the menu itself", "Klick noch einmal, um wieder im Menü selbst hinzuzufügen") : T("Click, then pick tiles below. Or drag them here.", "Klick hier und wähl dann Kacheln darunter. Oder zieh sie hierher."));
         add.Name = $"FillFan_{fan}";
-        add.Content = new TextBlock { Text = filling ? "Tiles you click go into this fan" : "+ Add to this fan", FontSize = 12, Foreground = filling ? Ui.AmberInk : Ui.Dim };
+        add.Content = new TextBlock { Text = filling ? T("Tiles you click go into this fan", "Kacheln, die du anklickst, kommen in diesen Fächer") : T("+ Add to this fan", "+ In diesen Fächer"), FontSize = 12, Foreground = filling ? Ui.AmberInk : Ui.Dim };
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         add.HorizontalContentAlignment = HorizontalAlignment.Left;
         add.Padding = new Thickness(8, 5);
@@ -547,7 +548,7 @@ internal sealed partial class Inspector
         var (face, kind) = _session.Catalog.FaceOf(entry, accent, _session.Document.Profile);
         var off = entry.Fan is null ? _session.OffOf(entry.Action, entry.Menu) : null;
         if (off is not null)
-            kind = $"Left out, {_session.IntegrationName(off)} is off";
+            kind = T($"Left out, {_session.IntegrationName(off)} is off", $"Ausgelassen, {_session.IntegrationName(off)} ist aus");
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = entry.Hidden || off is not null ? 0.45 : 1 };
         row.Children.Add(Ui.EntryPicture(_session.Catalog.EntryIcon(face)));
         var text = new StackPanel();
@@ -567,13 +568,13 @@ internal sealed partial class Inspector
         var fields = _session.Catalog.Fields(slot.Action);
         if (fields.All(f => f.Key != "label"))
         {
-            var title = new TextBox { Text = slot.Title ?? "", PlaceholderText = "Optional" };
+            var title = new TextBox { Text = slot.Title ?? "", PlaceholderText = T("Optional", "Optional") };
             title.TextChanged += (_, _) =>
             {
                 if (!_building)
                     set(s => s.Title = string.IsNullOrWhiteSpace(title.Text) ? null : title.Text, "title");
             };
-            form.Children.Add(Field("Name", title, null));
+            form.Children.Add(Field(T("Name", "Name"), title, null));
         }
         var editor = new SettingsEditor(fields, slot.Settings);
         Avalonia.Controls.Control Editor(SettingField field) => FieldEditor(editor, field, v => set(s => s.Settings = v, "settings"));
@@ -621,11 +622,11 @@ internal sealed partial class Inspector
         }));
         AddLook(f => f.Key == "label");
         if (entry.Fan is not null)
-            form.Children.Add(Note("Opens the entries below it: on a ring outside its slice, in a list or on a dial with a press."));
+            form.Children.Add(Note(T("Opens the entries below it: on a ring outside its slice, in a list or on a dial with a press.", "Öffnet die Einträge darunter: im Ring außerhalb seines Stücks, in einer Liste oder auf der Drehscheibe mit einem Druck.")));
         else if (entry.Menu is { } menu)
         {
-            form.Children.Add(Note(_session.MenuOf(menu)?.Show == DeckMenu.Own ? "Opens the entries of this menu like a fan." : "Opens this menu."));
-            var edit = Ui.Link("Edit this menu", "EditEntryMenu");
+            form.Children.Add(Note(_session.MenuOf(menu)?.Show == DeckMenu.Own ? T("Opens the entries of this menu like a fan.", "Öffnet die Einträge dieses Menüs wie einen Fächer.") : T("Opens this menu.", "Öffnet dieses Menü.")));
+            var edit = Ui.Link(T("Edit this menu", "Dieses Menü bearbeiten"), "EditEntryMenu");
             edit.Click += (_, _) => _session.EditMenu(menu);
             form.Children.Add(edit);
         }
@@ -653,8 +654,8 @@ internal sealed partial class Inspector
     /// <summary>The page whose keys a menu offers.</summary>
     private void BuildKeysOf(string name, DeckMenu menu)
     {
-        var card = Section("Entries", "The keys of this page, in their order. Change them on the page.");
-        card.Children.Add(Dropdown("Page", "MenuSource", _session.Document.Profile.Pages.Where(p => p.Value.Pad is null).Select(p => (p.Key, p.Key)).Prepend(("", "None picked")), menu.Source ?? "",
+        var card = Section(T("Entries", "Einträge"), T("The keys of this page, in their order. Change them on the page.", "Die Tasten dieser Seite in ihrer Reihenfolge. Ändere sie auf der Seite."));
+        card.Children.Add(Dropdown(T("Page", "Seite"), "MenuSource", _session.Document.Profile.Pages.Where(p => p.Value.Pad is null).Select(p => (p.Key, p.Key)).Prepend(("", T("None picked", "Nichts gewählt"))), menu.Source ?? "",
             page => _session.ChangeMenu(name, m => m with { Source = page.Length == 0 ? null : page })));
         var preview = new Image { MaxWidth = 290, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -8, 0, -14), Name = "MenuPreview" };
         void ShowPreview()
@@ -691,7 +692,7 @@ internal sealed partial class Inspector
     /// </summary>
     private Button Grip(string menu, int index, StackPanel rows, Func<int, int?> move)
     {
-        var grip = Ui.Button("", "ghost", "Drag to sort. Or use the up and down arrow keys.");
+        var grip = Ui.Button("", "ghost", T("Drag to sort. Or use the up and down arrow keys.", "Zieh, um zu sortieren. Oder nimm die Pfeiltasten hinauf und hinunter."));
         grip.Name = $"Grip_{index}";
         grip.Content = IconView("grip-vertical", 15);
         grip.Padding = new Thickness(4, 8);
@@ -733,7 +734,7 @@ internal sealed partial class Inspector
             if (read().ElementAtOrDefault(index) is not { } item)
                 return;
             var box = new TextBox { Name = "PickLabel", Text = item.Shown, PlaceholderText = item.Original, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0) };
-            ToolTip.SetTip(box, "Enter to keep it, Esc to go back. Empty means the original name.");
+            ToolTip.SetTip(box, T("Enter to keep it, Esc to go back. Empty means the original name.", "Enter übernimmt, Esc geht zurück. Leer heißt: der ursprüngliche Name."));
             Grid.SetColumn(box, 1);
             void Set(string? label)
             {
@@ -779,14 +780,14 @@ internal sealed partial class Inspector
             {
                 var (index, item) = (i, items[i]);
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto") };
-                var head = Ui.Button("", "ghost", "Give it a name of your own");
+                var head = Ui.Button("", "ghost", T("Give it a name of your own", "Gib ihm einen eigenen Namen"));
                 head.Name = $"Pick_{index}";
                 head.HorizontalAlignment = HorizontalAlignment.Stretch;
                 head.HorizontalContentAlignment = HorizontalAlignment.Left;
                 head.Padding = new Thickness(6, 5);
                 head.Content = PickView(item);
                 head.Click += (_, _) => Rename(row, head, index);
-                var hide = Ui.Button("", "ghost", item.Pick.Hidden ? "Show in the menu" : "Hide from the menu");
+                var hide = Ui.Button("", "ghost", item.Pick.Hidden ? T("Show in the menu", "Im Menü zeigen") : T("Hide from the menu", "Im Menü ausblenden"));
                 hide.Name = $"Hide_{index}";
                 hide.Content = IconView(item.Pick.Hidden ? "eye-off" : "eye", 16);
                 hide.Padding = new Thickness(8, 6);
@@ -806,7 +807,7 @@ internal sealed partial class Inspector
                 row.Children.Add(hide);
                 if (item.CanRemove)
                 {
-                    var remove = Ui.Button("\u2715", "ghost", "Remove");
+                    var remove = Ui.Button("\u2715", "ghost", T("Remove", "Entfernen"));
                     remove.Name = $"Remove_{index}";
                     remove.Padding = new Thickness(9, 4);
                     remove.VerticalAlignment = VerticalAlignment.Center;
@@ -847,10 +848,10 @@ internal sealed partial class Inspector
     /// <summary>The fixed entries of a ready-made menu.</summary>
     private void BuildArranged(string name, IReadOnlyList<MenuEntry> all)
     {
-        var card = Section("Entries");
+        var card = Section(T("Entries", "Einträge"));
         var rows = new StackPanel { Spacing = 4, Name = "MenuPicks" };
-        var hint = SortHint("Drag the grips to sort. Click a name to change it, or its eye to hide it.");
-        var reset = Ui.Button("Back to the original list", "ghost", "Original order and names, nothing hidden");
+        var hint = SortHint(T("Drag the grips to sort. Click a name to change it, or its eye to hide it.", "Zieh an den Griffen, um zu sortieren. Klick auf einen Namen, um ihn zu ändern, oder auf sein Auge, um ihn auszublenden."));
+        var reset = Ui.Button(T("Back to the original list", "Zurück zur ursprünglichen Liste"), "ghost", T("Original order and names, nothing hidden", "Ursprüngliche Reihenfolge und Namen, nichts ausgeblendet"));
         reset.Name = "ResetPicks";
         reset.HorizontalAlignment = HorizontalAlignment.Left;
 
@@ -861,7 +862,7 @@ internal sealed partial class Inspector
             var rest = all.Where(e => picks.All(p => p.Id != e.Id)).Select(e => new MenuPick(e.Id, e.Name));
             return [.. picks.DistinctBy(p => p.Id).Concat(rest).Select(p => all.FirstOrDefault(e => e.Id == p.Id) is { } entry
                 ? new PickRow(p with { Name = entry.Name }, () => Image(entry), false)
-                : new PickRow(p, () => null, true, "Not available now"))];
+                : new PickRow(p, () => null, true, T("Not available now", "Gerade nicht verfügbar")))];
         }
         Avalonia.Controls.Control Image(MenuEntry entry) => Ui.EntryPicture(_session.Catalog.EntryIcon(new ActionFace(entry.Name, entry.Color, entry.Icon.Length == 0 ? null : ActionFaces.IconOf(entry.Icon, entry.Color))));
         void Save(List<MenuPick> picks, string? field)
@@ -887,14 +888,14 @@ internal sealed partial class Inspector
     /// <summary>Picked projects of an account, with a dropdown to add more.</summary>
     private void BuildProjects(string name, ISettingOptions source)
     {
-        var card = Section("Projects", "Without any here, the menu shows all, the ones used today first.");
+        var card = Section(T("Projects", "Projekte"), T("Without any here, the menu shows all, the ones used today first.", "Ohne Auswahl zeigt das Menü alle, die heute verwendeten zuerst."));
         var rows = new StackPanel { Spacing = 4, Name = "MenuPicks" };
-        var hint = SortHint("Drag the grips to sort. Click a name to change it, or its eye to hide it.");
-        var others = new ToggleSwitch { Name = "PickOthers", OnContent = "Then all other projects", OffContent = "Only the projects above" };
+        var hint = SortHint(T("Drag the grips to sort. Click a name to change it, or its eye to hide it.", "Zieh an den Griffen, um zu sortieren. Klick auf einen Namen, um ihn zu ändern, oder auf sein Auge, um ihn auszublenden."));
+        var others = new ToggleSwitch { Name = "PickOthers", OnContent = T("Then all other projects", "Danach alle anderen Projekte"), OffContent = T("Only the projects above", "Nur die Projekte oben") };
         var add = new ComboBox
         {
             Name = "MenuPickAdd",
-            PlaceholderText = "Add\u2026",
+            PlaceholderText = T("Add\u2026", "Hinzufügen…"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemTemplate = new FuncDataTemplate<SettingOption>((option, _) => OptionView(option)),
         };

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dockhand.Core.Configuration;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -83,7 +84,7 @@ public sealed partial class EditorSession
         OpenPicture(group, group.Pictures.Count - 1);
     }
 
-    internal static Slot TaskManager() => new() { Action = "system.launch", Title = "Task Manager", Settings = JsonSerializer.SerializeToElement(new { path = "taskmgr.exe", label = "Tasks" }) };
+    internal static Slot TaskManager() => new() { Action = "system.launch", Title = T("Task Manager", "Task-Manager"), Settings = JsonSerializer.SerializeToElement(new { path = "taskmgr.exe", label = T("Tasks", "Tasks") }) };
 
     public void MovePicture(KeyGroup group, int from, int to)
     {

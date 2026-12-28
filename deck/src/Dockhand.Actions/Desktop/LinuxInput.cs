@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading.Channels;
 using Dockhand.Core.Linux;
 using Tmds.DBus.Protocol;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Desktop;
 
@@ -76,7 +77,7 @@ internal sealed class LinuxInput(Func<Task<ILinuxInputTarget>> open)
         try
         {
             if (!opening.Wait(OpenMs))
-                throw new InvalidOperationException("The desktop asks whether Dockhand may control the keyboard and mouse. Allow it, then press again.");
+                throw new InvalidOperationException(T("The desktop asks whether Dockhand may control the keyboard and mouse. Allow it, then press again.", "Der Desktop fragt, ob Dockhand Tastatur und Maus steuern darf. Erlaub es und drück dann noch einmal."));
         }
         catch (AggregateException ex)
         {
@@ -129,7 +130,7 @@ internal sealed class LinuxInput(Func<Task<ILinuxInputTarget>> open)
     public static InputStep Press(int key, bool down, bool byPlace) =>
         !byPlace && key is >= 'A' and <= 'Z' ? new(StepKind.Symbol, key + 32, Down: down)
         : Place(key) is { } place ? new(StepKind.Key, place, Down: down)
-        : throw new InvalidOperationException("Linux has no such key.");
+        : throw new InvalidOperationException(T("Linux has no such key.", "Linux hat keine solche Taste."));
 
     public static IEnumerable<InputStep> Write(string text)
     {
@@ -191,7 +192,7 @@ internal sealed class PortalInput : ILinuxInputTarget
     public static async Task<ILinuxInputTarget> OpenAsync(DBusConnection? bus, string tokenFile, bool isKde)
     {
         if (bus is null)
-            throw new InvalidOperationException("No desktop session to press keys in.");
+            throw new InvalidOperationException(T("No desktop session to press keys in.", "Es gibt keine Desktop-Sitzung, in der Tasten gedrückt werden können."));
         var input = new PortalInput(bus, isKde);
         try
         {
@@ -201,7 +202,7 @@ internal sealed class PortalInput : ILinuxInputTarget
         catch (Exception ex)
         {
             input.Dispose();
-            throw ex is DBusErrorReplyException ? new InvalidOperationException($"This desktop doesn't let programs press keys ({ex.Message}).", ex) : ex;
+            throw ex is DBusErrorReplyException ? new InvalidOperationException(T($"This desktop doesn't let programs press keys ({ex.Message}).", $"Dieser Desktop lässt Programme keine Tasten drücken ({ex.Message})."), ex) : ex;
         }
     }
 
@@ -222,7 +223,7 @@ internal sealed class PortalInput : ILinuxInputTarget
             w.WriteString("");
         }, []);
         if (!started.TryGetValue("devices", out var allowed) || (allowed.GetUInt32() & Keyboard) == 0)
-            throw new InvalidOperationException("The desktop didn't let Dockhand use the keyboard.");
+            throw new InvalidOperationException(T("The desktop didn't let Dockhand use the keyboard.", "Der Desktop hat Dockhand die Tastatur nicht erlaubt."));
         // Each token works once and comes with the next one.
         if (started.TryGetValue("restore_token", out var next))
             Save(tokenFile, next.GetString());
@@ -245,7 +246,7 @@ internal sealed class PortalInput : ILinuxInputTarget
 
     private async Task<Dictionary<string, VariantValue>> AskAsync(string method, string signature, LinuxBus.WriteBody arguments, Dictionary<string, VariantValue> options) =>
         await _bus.AskAsync(Remote, method, signature, arguments, options)
-            ?? throw new InvalidOperationException("The desktop didn't let Dockhand press keys. Press again to be asked again.");
+            ?? throw new InvalidOperationException(T("The desktop didn't let Dockhand press keys. Press again to be asked again.", "Der Desktop hat Dockhand keine Tasten drücken lassen. Drück noch einmal, dann fragt er wieder."));
 
     public async Task SendAsync(IReadOnlyList<InputStep> steps)
     {
@@ -332,7 +333,7 @@ internal sealed class X11Input : ILinuxInputTarget
     {
         _display = XOpenDisplay(display);
         if (_display == 0)
-            throw new InvalidOperationException("No screen to press keys on.");
+            throw new InvalidOperationException(T("No screen to press keys on.", "Kein Bildschirm, auf dem Tasten gedrückt werden können."));
         _ = XDisplayKeycodes(_display, out _, out var last);
         _lastKey = (byte)last;
     }

@@ -1,6 +1,8 @@
+using Dockhand.Core;
 using System.ComponentModel;
 using System.Globalization;
 using Dockhand.Core.Actions;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Weather;
 
@@ -55,7 +57,7 @@ internal static class WeatherText
     public static DayWeather? Day(this Forecast forecast, Place place, DateTimeOffset now, int ahead) =>
         forecast.Days.FirstOrDefault(d => d.Date == DateOnly.FromDateTime(place.LocalTime(now).DateTime).AddDays(ahead));
 
-    public static string DayName(DayWeather day, int ahead) => ahead switch { 0 => "Today", 1 => "Tomorrow", _ => day.Date.DayOfWeek.ToString() };
+    public static string DayName(DayWeather day, int ahead) => ahead switch { 0 => T("Today", "Heute"), 1 => T("Tomorrow", "Morgen"), _ => day.Date.ToString("dddd", Texts.Culture) };
 
     public static string Clock(Place place, DateTimeOffset time) => place.LocalTime(time).ToString("HH:mm", CultureInfo.InvariantCulture);
 
@@ -64,20 +66,20 @@ internal static class WeatherText
 
     public static string Words(Sky sky) => sky switch
     {
-        Sky.Clear => "clear",
-        Sky.PartlyCloudy => "partly cloudy",
-        Sky.Cloudy => "cloudy",
-        Sky.Fog => "fog",
-        Sky.LightRain => "light rain",
-        Sky.Rain => "rain",
-        Sky.Showers => "showers",
-        Sky.Sleet => "sleet",
-        Sky.Snow => "snow",
-        _ => "thunderstorms",
+        Sky.Clear => T("clear", "klar"),
+        Sky.PartlyCloudy => T("partly cloudy", "teils bewölkt"),
+        Sky.Cloudy => T("cloudy", "bewölkt"),
+        Sky.Fog => T("fog", "Nebel"),
+        Sky.LightRain => T("light rain", "leichter Regen"),
+        Sky.Rain => T("rain", "Regen"),
+        Sky.Showers => T("showers", "Schauer"),
+        Sky.Sleet => T("sleet", "Schneeregen"),
+        Sky.Snow => T("snow", "Schnee"),
+        _ => T("thunderstorms", "Gewitter"),
     };
 
     /// <summary>What the chance of rain is about when it is cold.</summary>
-    public static string Falls(Sky sky) => sky == Sky.Snow ? "Snow" : "Rain";
+    public static string Falls(Sky sky) => sky == Sky.Snow ? T("Snow", "Schnee") : T("Rain", "Regen");
 
     public static string Icon(Sky sky, bool daylight = true) => sky switch
     {
@@ -93,7 +95,7 @@ internal static class WeatherText
         _ => "cloud-lightning",
     };
 
-    public static string UvWords(double uv) => uv switch { < 3 => "low", < 6 => "moderate", < 8 => "high", < 11 => "very high", _ => "extreme" };
+    public static string UvWords(double uv) => uv switch { < 3 => T("low", "niedrig"), < 6 => T("moderate", "mäßig"), < 8 => T("high", "hoch"), < 11 => T("very high", "sehr hoch"), _ => T("extreme", "extrem") };
 }
 
 /// <summary>Sunrise and sunset from the place and the date (NOAA's short formula, good to a few minutes).</summary>

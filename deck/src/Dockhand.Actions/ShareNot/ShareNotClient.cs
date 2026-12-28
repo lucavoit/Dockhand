@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Dockhand.Core.Configuration;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.ShareNot;
 
@@ -95,7 +96,7 @@ public sealed class ShareNotClient : IDisposable
     /// <summary>Runs a command, e.g. "RectangleRegion", or "OCR" with a file. Starts ShareNot in the tray if needed.</summary>
     public void Run(string command, string? value = null)
     {
-        var program = FindProgram() ?? throw new InvalidOperationException(IsOff ? "ShareNot is turned off in Dockhand's settings" : "ShareNot was not found on this PC");
+        var program = FindProgram() ?? throw new InvalidOperationException(IsOff ? T("ShareNot is turned off in Dockhand's settings", "ShareNot ist in den Einstellungen von Dockhand ausgeschaltet") : T("ShareNot was not found on this PC", "ShareNot wurde auf diesem PC nicht gefunden"));
         // "silent" keeps the main window closed on a cold start; a running ShareNot ignores it.
         Launch(program, value is null ? ["-" + command, "-silent"] : ["-" + command, value, "-silent"]);
     }

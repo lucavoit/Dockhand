@@ -1,4 +1,5 @@
 using Tmds.DBus.Protocol;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Linux;
 
@@ -21,7 +22,7 @@ public static class LinuxPortal
         using var gone = await bus.WatchServiceAsync(Name, there =>
         {
             if (!there && Volatile.Read(ref asked))
-                answer.TrySetException(new InvalidOperationException("The desktop closed the question."));
+                answer.TrySetException(new InvalidOperationException(T("The desktop closed the question.", "Der Desktop hat die Frage geschlossen.")));
         });
         using var watch = await bus.OnAsync(Name, request, "org.freedesktop.portal.Request", "Response", static (m, _) =>
         {

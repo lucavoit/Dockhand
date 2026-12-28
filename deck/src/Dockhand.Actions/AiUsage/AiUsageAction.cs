@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.AiUsage;
 
@@ -102,8 +103,8 @@ public sealed class AiUsageAction(AiUsageService usage) : DeckAction<AiUsageSett
         if (NeedsSignIn(snapshot))
         {
             canvas.Text("Copilot", KeyCanvas.Center, 28, 20, t.Dim, FontWeight.SemiBold);
-            canvas.Text("Sign in", KeyCanvas.Center, 80, 30, C("#f59e0b"), FontWeight.Bold);
-            canvas.Text("press here", KeyCanvas.Center, 114, 16, t.Text);
+            canvas.Text(T("Sign in", "Anmelden"), KeyCanvas.Center, 80, 30, C("#f59e0b"), FontWeight.Bold);
+            canvas.Text(T("press here", "hier drücken"), KeyCanvas.Center, 114, 16, t.Text);
             return;
         }
         if (error is not null)
@@ -115,7 +116,7 @@ public sealed class AiUsageAction(AiUsageService usage) : DeckAction<AiUsageSett
         var pct = limit > 0 ? Math.Min(999, used * 100.0 / limit) : 0;
         var v = new Values(pct,
             limit > 0 ? $"{Math.Round(pct)}%" : Fmt(used),
-            limit > 0 ? $"{Fmt(used)} / {Fmt(limit)}" : "unlimited",
+            limit > 0 ? $"{Fmt(used)} / {Fmt(limit)}" : T("unlimited", "unbegrenzt"),
             label, UntilReset(resets), t.Color(pct));
 
         switch (Settings.Style)
@@ -131,12 +132,12 @@ public sealed class AiUsageAction(AiUsageService usage) : DeckAction<AiUsageSett
     private (long Used, long Limit, string Label, DateTimeOffset? Resets, string? Error) Claude(UsageSnapshot s)
     {
         if (s.Claude is not { } c)
-            return (0, 0, "Claude", null, s.ClaudeError ?? "No data");
+            return (0, 0, "Claude", null, s.ClaudeError ?? T("No data", "Keine Daten"));
         var (window, label) = Settings.ClaudeMetric switch
         {
-            "today" => (c.Today, "Claude day"),
-            "week" => (c.Week, "Claude 7d"),
-            _ => (c.Block, "Claude 5h"),
+            "today" => (c.Today, T("Claude day", "Claude Tag")),
+            "week" => (c.Week, T("Claude 7d", "Claude 7 T")),
+            _ => (c.Block, T("Claude 5h", "Claude 5 h")),
         };
         var custom = (long)(Settings.ClaudeLimit * 1000);
         return (window.Used, custom > 0 ? custom : window.AutoLimit, label, window.ResetsAt, null);
@@ -145,7 +146,7 @@ public sealed class AiUsageAction(AiUsageService usage) : DeckAction<AiUsageSett
     private static (long Used, long Limit, string Label, DateTimeOffset? Resets, string? Error) Copilot(UsageSnapshot s) =>
         s.Copilot is { } q
             ? (q.Used, q.Unlimited ? 0 : q.Limit, "Copilot", q.ResetsAt, null)
-            : (0, 0, "Copilot", null, s.CopilotError ?? "No data");
+            : (0, 0, "Copilot", null, s.CopilotError ?? T("No data", "Keine Daten"));
 
     internal static string Fmt(double v) => v switch
     {
@@ -176,7 +177,7 @@ public sealed class AiUsageAction(AiUsageService usage) : DeckAction<AiUsageSett
             g.RoundRect(16, 82, (float)Math.Max(10, 112 * Math.Min(1, v.Pct / 100)), 10, 5, v.Col);
         g.Text(v.Amount, 72, 114, 17, t.Text);
         if (v.Reset.Length > 0)
-            g.Text("resets " + v.Reset, 72, 136, 14, t.Dim);
+            g.Text(T("resets ", "neu ") + v.Reset, 72, 136, 14, t.Dim);
     }
 
     private static void Ring(KeyCanvas g, Palette t, Values v)
@@ -207,9 +208,9 @@ public sealed class AiUsageAction(AiUsageService usage) : DeckAction<AiUsageSett
         if (left > 0)
             g.RoundRect(x + 6, y + 6, (float)Math.Max(8, (w - 12) * left), h - 12, 4, v.Col);
         g.Text(v.Label, 72, 20, 16, t.Dim, FontWeight.SemiBold);
-        g.Text($"{Math.Max(0, Math.Round(100 - v.Pct))}% left", 72, 114, 24, t.Text, FontWeight.Bold);
+        g.Text(T($"{Math.Max(0, Math.Round(100 - v.Pct))}% left", $"{Math.Max(0, Math.Round(100 - v.Pct))}% übrig"), 72, 114, 24, t.Text, FontWeight.Bold);
         if (v.Reset.Length > 0)
-            g.Text("resets " + v.Reset, 72, 135, 14, t.Dim);
+            g.Text(T("resets ", "neu ") + v.Reset, 72, 135, 14, t.Dim);
     }
 
     private static void Segments(KeyCanvas g, Palette t, Values v)

@@ -4,6 +4,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Services;
 using Microsoft.Extensions.Logging;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Departures;
 
@@ -78,7 +79,7 @@ public sealed class DepartureService(IEnumerable<IDepartureSource> sources, Time
         DepartureBoard board;
         try
         {
-            var source = Source(settings.Source) ?? throw new DepartureException($"No data source \u201C{settings.Source}\u201D");
+            var source = Source(settings.Source) ?? throw new DepartureException(T($"No data source \u201C{settings.Source}\u201D", $"Keine Datenquelle „{settings.Source}“"));
             board = new DepartureBoard(await FindAsync(source, settings, route, now, Stopping), now);
         }
         catch (Exception ex)
@@ -86,7 +87,7 @@ public sealed class DepartureService(IEnumerable<IDepartureSource> sources, Time
             if (ex is not (DepartureException or OperationCanceledException))
                 Log.LogWarning(ex, "Departures from {Source} failed", settings.Source);
             lock (_entries)
-                board = entry.Board with { Error = ex is DepartureException ? ex.Message : "Departures failed" }; // the last answer is better than none
+                board = entry.Board with { Error = ex is DepartureException ? ex.Message : T("Departures failed", "Abfahrten laden hat nicht geklappt") }; // the last answer is better than none
         }
         lock (_entries)
         {
@@ -126,7 +127,7 @@ public sealed class DepartureService(IEnumerable<IDepartureSource> sources, Time
 /// <summary>The search field for stops, in whatever source the form has picked.</summary>
 public sealed class StopSearch(IEnumerable<IDepartureSource> sources) : ISettingSearch
 {
-    public string Hint => "Type a stop or station";
+    public string Hint => T("Type a stop or station", "Tipp eine Haltestelle ein");
 
     public async Task<IReadOnlyList<SearchResult>> FindAsync(string text, Func<string, string?> setting, CancellationToken ct = default)
     {

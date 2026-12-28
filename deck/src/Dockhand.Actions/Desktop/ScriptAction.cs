@@ -5,6 +5,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Desktop;
 
@@ -51,9 +52,9 @@ public sealed class ScriptAction : LabelledAction<ScriptSettings>
     private string? _output;
 
     protected override string DefaultIcon => "terminal";
-    protected override string DefaultLabel => _running ? "Running…"
+    protected override string DefaultLabel => _running ? T("Running…", "Läuft…")
         : Settings.ShowOutput && _output is { Length: > 0 } o ? o
-        : Settings.File is { Length: > 0 } f ? Path.GetFileNameWithoutExtension(f.Split('\\', '/')[^1]) : "Script";
+        : Settings.File is { Length: > 0 } f ? Path.GetFileNameWithoutExtension(f.Split('\\', '/')[^1]) : T("Script", "Skript");
     protected override SKColor DefaultAccent => KeyCanvas.Color("#a78bfa");
 
     public bool IsRunning => _running;
@@ -117,7 +118,7 @@ public sealed class ScriptAction : LabelledAction<ScriptSettings>
         var ok = false;
         try
         {
-            using var process = Process.Start(StartInfo(Settings)) ?? throw new InvalidOperationException("Could not start PowerShell.");
+            using var process = Process.Start(StartInfo(Settings)) ?? throw new InvalidOperationException(T("Could not start PowerShell.", "PowerShell ließ sich nicht starten."));
             if (!Settings.Hidden)
             {
                 ok = true; // the window shows the result

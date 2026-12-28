@@ -3,7 +3,18 @@ namespace Dockhand.Core.Remote;
 /// <summary>The phone remote: one self-contained page, no external scripts, fonts or images.</summary>
 internal static class RemotePage
 {
-    public const string Html = """
+    /// <summary>The page in the language in use. Every text on it is replaced here, so a new one needs a line too.</summary>
+    public static string Html => Texts.German ? English
+        .Replace("lang=\"en\"", "lang=\"de\"", StringComparison.Ordinal)
+        .Replace("connecting…", "verbindet…", StringComparison.Ordinal)
+        .Replace(">Buttons<", ">Knöpfe<", StringComparison.Ordinal)
+        .Replace(">Knobs<", ">Regler<", StringComparison.Ordinal)
+        .Replace("\"on-screen\"", "\"am Bildschirm\"", StringComparison.Ordinal)
+        .Replace("\"link incomplete\"", "\"Link unvollständig\"", StringComparison.Ordinal)
+        .Replace("This link is missing its secret part. Open the link from Dockhand's tray menu or editor again.",
+            "Diesem Link fehlt der geheime Teil. Öffne ihn noch einmal aus dem Editor oder dem Menü des Dockhand-Symbols.", StringComparison.Ordinal) : English;
+
+    private const string English = """
 <!DOCTYPE html>
 <html lang="en">
 <head>

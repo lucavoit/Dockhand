@@ -110,6 +110,9 @@ public sealed record MenuChoice(string Name, SKColor Color, Func<string> Note, A
 /// <summary>A kind of menu, by the id used as "show" in profile.json.</summary>
 public sealed record PopupMenuRegistration(string Id, Type Type, string Name, string Description, IReadOnlyList<PopupMenuLook> Looks)
 {
+    public string Name { get => Texts.Of(field); init; } = Name;
+    public string Description { get => Texts.Of(field); init; } = Description;
+
     /// <summary>An <see cref="Actions.ISettingOptions"/> with everything the menu can offer, if the list can be picked in the editor.</summary>
     public Type? Options { get; init; }
 
@@ -153,7 +156,10 @@ public interface IMenuKeyState
 }
 
 /// <summary>One way to draw a menu.</summary>
-public sealed record PopupMenuLook(string Id, string Name);
+public sealed record PopupMenuLook(string Id, string Name)
+{
+    public string Name { get => Texts.Of(field); init; } = Name;
+}
 
 /// <summary>Puts popups on the screen.</summary>
 public interface IPopupDisplay

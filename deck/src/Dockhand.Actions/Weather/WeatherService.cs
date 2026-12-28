@@ -4,6 +4,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Services;
 using Microsoft.Extensions.Logging;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Weather;
 
@@ -51,7 +52,7 @@ public sealed class WeatherService(IEnumerable<IWeatherSource> sources, DeckPath
         if (settings.Place is not { } place)
             return WeatherBoard.Empty;
         if (Source(settings.Source) is not { } source)
-            return new WeatherBoard(null, Error: $"No data source \u201C{settings.Source}\u201D");
+            return new WeatherBoard(null, Error: T($"No data source \u201C{settings.Source}\u201D", $"Keine Datenquelle „{settings.Source}“"));
         var now = Now;
         lock (_gate)
         {
@@ -93,7 +94,7 @@ public sealed class WeatherService(IEnumerable<IWeatherSource> sources, DeckPath
             if (ex is not (WeatherException or OperationCanceledException))
                 Log.LogWarning(ex, "Weather from {Source} failed", source.Name);
             lock (_gate)
-                board = entry.Board with { Error = ex is WeatherException ? ex.Message : "Weather failed" }; // the last forecast still covers days
+                board = entry.Board with { Error = ex is WeatherException ? ex.Message : T("Weather failed", "Wetter laden hat nicht geklappt") }; // the last forecast still covers days
             pause = wait;
         }
         lock (_gate)
@@ -143,7 +144,7 @@ public sealed class WeatherService(IEnumerable<IWeatherSource> sources, DeckPath
 /// <summary>The search field for places, in whatever source the form has picked.</summary>
 public sealed class PlaceSearch(IEnumerable<IWeatherSource> sources) : ISettingSearch
 {
-    public string Hint => "Type a town";
+    public string Hint => T("Type a town", "Tipp einen Ort ein");
 
     private IWeatherSource? Source(Func<string, string?> setting)
     {

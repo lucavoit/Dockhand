@@ -4,6 +4,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using Dockhand.Core.Security;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Desktop;
 
@@ -24,7 +25,7 @@ public sealed class CloseSettings : LabelSettings
 public sealed class CloseAction : LabelledAction<CloseSettings>
 {
     protected override string DefaultIcon => "circle-x";
-    protected override string DefaultLabel => string.IsNullOrWhiteSpace(Settings.Process) ? "Close" : $"Close {ProcessName(Settings.Process)}";
+    protected override string DefaultLabel => string.IsNullOrWhiteSpace(Settings.Process) ? T("Close", "Schließen") : T($"Close {ProcessName(Settings.Process)}", $"{ProcessName(Settings.Process)} schließen");
     protected override SKColor DefaultAccent => KeyCanvas.Color("#fb7185");
 
     /// <summary>SIGTERM: Linux programs save and end on it, as they do when the user signs out.</summary>
@@ -115,16 +116,16 @@ public sealed class MouseAction : LabelledAction<MouseSettings>
     };
     protected override string DefaultLabel => Settings.Action switch
     {
-        "rightClick" => "Right click",
-        "middleClick" => "Middle click",
-        "doubleClick" => "Double click",
-        "scrollUp" => "Scroll up",
-        "scrollDown" => "Scroll down",
-        "scrollLeft" => "Scroll left",
-        "scrollRight" => "Scroll right",
-        "moveTo" => "Move pointer",
-        "moveBy" => "Nudge pointer",
-        _ => "Click",
+        "rightClick" => T("Right click", "Rechtsklick"),
+        "middleClick" => T("Middle click", "Mittelklick"),
+        "doubleClick" => T("Double click", "Doppelklick"),
+        "scrollUp" => T("Scroll up", "Hinauf scrollen"),
+        "scrollDown" => T("Scroll down", "Hinunter scrollen"),
+        "scrollLeft" => T("Scroll left", "Nach links scrollen"),
+        "scrollRight" => T("Scroll right", "Nach rechts scrollen"),
+        "moveTo" => T("Move pointer", "Zeiger bewegen"),
+        "moveBy" => T("Nudge pointer", "Zeiger stupsen"),
+        _ => T("Click", "Klick"),
     };
     protected override SKColor DefaultAccent => KeyCanvas.Color("#38bdf8");
 
@@ -176,7 +177,7 @@ public sealed class PasswordSettings : LabelSettings
 public sealed class PasswordAction(ISecretStore secrets) : LabelledAction<PasswordSettings>
 {
     protected override string DefaultIcon => "key-round";
-    protected override string DefaultLabel => string.IsNullOrWhiteSpace(Settings.Secret) ? "Password" : Settings.Secret;
+    protected override string DefaultLabel => string.IsNullOrWhiteSpace(Settings.Secret) ? T("Password", "Passwort") : Settings.Secret;
     protected override SKColor DefaultAccent => KeyCanvas.Color("#f472b6");
 
     public override Task OnKeyDownAsync()

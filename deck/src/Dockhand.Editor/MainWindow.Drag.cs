@@ -11,6 +11,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Device;
 using Control = Avalonia.Controls.Control;
 using DeckControl = Dockhand.Device.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -94,7 +95,7 @@ public sealed partial class MainWindow
         }
         else if (item.Kind is DragKind.Action or DragKind.Menu && _inspector.RowAt(at, this) is { } onRow)
         {
-            var no = item.Kind == DragKind.Menu ? onRow.Row == ControlRow.Picture ? "A menu goes on a press" : onRow.Row == ControlRow.Press && _session.CarouselOf(_session.Selected) is not null ? "Has a carousel" : null
+            var no = item.Kind == DragKind.Menu ? onRow.Row == ControlRow.Picture ? T("A menu goes on a press", "Ein Menü gehört aufs Drücken") : onRow.Row == ControlRow.Press && _session.CarouselOf(_session.Selected) is not null ? T("Has a carousel", "Hat ein Karussell") : null
                 : onRow.Row is ControlRow.Double or ControlRow.Long ? _session.WhyNotExtra(item.Id)
                 : _session.CarouselOf(_session.Selected) is not null ? _session.WhyNotInCarousel(_session.Selected, item.Id)
                 : _session.WhyNot(item.Id, _session.Selected, onRow.Row == ControlRow.Picture ? KeyPart.Picture : KeyPart.Both);
@@ -128,20 +129,20 @@ public sealed partial class MainWindow
     private (IReadOnlyList<(KeyPart Part, string Text)> Parts, string? No) PartsOf(DragItem item, DeckControl control)
     {
         if (item.Kind == DragKind.Saver)
-            return _session.HasScreen(control) ? ([(KeyPart.Picture, "Show here")], null) : ([(KeyPart.Picture, "No screen here")], "No screen here");
+            return _session.HasScreen(control) ? ([(KeyPart.Picture, T("Show here", "Hier zeigen"))], null) : ([(KeyPart.Picture, T("No screen here", "Hier ist kein Bildschirm"))], T("No screen here", "Hier ist kein Bildschirm"));
         if (item.Kind != DragKind.Action)
-            return _session.CarouselOf(control) is null ? ([(KeyPart.Press, "Open with press")], null) : ([(KeyPart.Press, "Has a carousel")], "Has a carousel");
+            return _session.CarouselOf(control) is null ? ([(KeyPart.Press, T("Open with press", "Beim Drücken öffnen"))], null) : ([(KeyPart.Press, T("Has a carousel", "Hat ein Karussell"))], T("Has a carousel", "Hat ein Karussell"));
         if (_session.WhyNot(item.Id, control) is { } no)
             return ([(KeyPart.Both, no)], no);
         if (!_session.HasScreen(control))
-            return ([(KeyPart.Both, "Put here")], null);
+            return ([(KeyPart.Both, T("Put here", "Hier ablegen"))], null);
         if (_session.CarouselOf(control) is not null)
-            return _session.WhyNotInCarousel(control, item.Id) is { } full ? ([(KeyPart.Both, full)], full) : ([(KeyPart.Carousel, "Add"), (KeyPart.Both, "Replace")], null);
+            return _session.WhyNotInCarousel(control, item.Id) is { } full ? ([(KeyPart.Both, full)], full) : ([(KeyPart.Carousel, T("Add", "Hinzufügen")), (KeyPart.Both, T("Replace", "Ersetzen"))], null);
         if (item.Id == Dockhand.Core.Configuration.KeyCarousel.ActionId)
-            return ([(KeyPart.Both, "Put here")], null);
+            return ([(KeyPart.Both, T("Put here", "Hier ablegen"))], null);
         if (_session.Catalog.Registry.Get(item.Id) is { CanPress: false })
-            return ([(KeyPart.Picture, "Display only")], null);
-        return ([(KeyPart.Picture, "Display"), (KeyPart.Both, "Both"), (KeyPart.Press, "Press")], null);
+            return ([(KeyPart.Picture, T("Display only", "Nur Anzeige"))], null);
+        return ([(KeyPart.Picture, T("Display", "Anzeige")), (KeyPart.Both, T("Both", "Beides")), (KeyPart.Press, T("Press", "Drücken"))], null);
     }
 
     private (DeckControl Control, Rect Area)? ControlAt(Point at)
@@ -232,7 +233,7 @@ public sealed partial class MainWindow
             if (item.Kind == DragKind.Entry)
                 _inspector.MoveEntry(item.Index, entry);
             else if (!_inspector.AddEntry(entry, item.Id))
-                _shelf.Note(_session.FillingCarousel ? $"{_session.WhyNotInCarousel(_session.Selected, item.Id)}." : "This one needs a key of its own.");
+                _shelf.Note(_session.FillingCarousel ? $"{_session.WhyNotInCarousel(_session.Selected, item.Id)}." : T("This one needs a key of its own.", "Das braucht eine eigene Taste."));
             return;
         }
         if (target is not var (control, part))
@@ -278,7 +279,7 @@ public sealed partial class MainWindow
                 break;
             case DragKind.Action when _session.OnExtra:
                 if (_session.WhyNotExtra(item.Id) is { } not)
-                    _shelf.Note($"{not}, so it can't be a double or long press.");
+                    _shelf.Note(T($"{not}, so it can't be a double or long press.", $"{not}, deshalb geht es nicht beim doppelten oder langen Drücken."));
                 else
                     _session.AssignExtra(_session.Selected, _session.Row, item.Id);
                 break;
@@ -289,7 +290,7 @@ public sealed partial class MainWindow
                 var (control, part) = (_session.Selected, _session.ActivePart);
                 if (_session.WhyNot(item.Id, control, part) is { } no)
                 {
-                    _shelf.Note($"{no}. Drag it onto one.");
+                    _shelf.Note(T($"{no}. Drag it onto one.", $"{no}. Zieh es auf einen passenden Platz."));
                     return;
                 }
                 if (_session.EditingDeckStyle || _session.EditingMenu is not null)

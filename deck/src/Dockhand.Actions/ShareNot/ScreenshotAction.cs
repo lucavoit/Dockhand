@@ -3,6 +3,7 @@ using Dockhand.Actions.Desktop;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.ShareNot;
 
@@ -29,7 +30,7 @@ public sealed class ScreenshotSettings : LabelSettings
 /// </summary>
 public sealed class ScreenshotAction(ShareNotClient client) : LabelledAction<ScreenshotSettings>
 {
-    private readonly RecordingKeyState _recording = new(client) { Caption = "Stop" };
+    private readonly RecordingKeyState _recording = new(client) { Caption = T("Stop", "Stopp") };
     private IDisposable? _watch;
 
     private bool Records => IsRecording(Settings.Capture);
@@ -50,11 +51,11 @@ public sealed class ScreenshotAction(ShareNotClient client) : LabelledAction<Scr
         "mp4" => "MP4",
         _ => Settings.Mode switch
         {
-            "screen" => "Screenshot",
-            "window" => "Window shot",
-            "clipboard" => Settings.Tool == "sharenot" ? "All screens" : "Copy screen",
-            "last" => "Same area",
-            _ => "Snip",
+            "screen" => T("Screenshot", "Screenshot"),
+            "window" => T("Window shot", "Fensterbild"),
+            "clipboard" => Settings.Tool == "sharenot" ? T("All screens", "Alle Schirme") : T("Copy screen", "Schirm kopieren"),
+            "last" => T("Same area", "Gleicher Bereich"),
+            _ => T("Snip", "Ausschnitt"),
         },
     };
 

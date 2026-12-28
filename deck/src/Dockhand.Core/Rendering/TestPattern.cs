@@ -1,4 +1,5 @@
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Rendering;
 
@@ -11,6 +12,6 @@ public static class TestPattern
     {
         canvas.Clear(Colors[key % Colors.Length]);
         canvas.Text((key + 1).ToString(), KeyCanvas.Center, 92, 72, SKColors.White, FontWeight.Bold);
-        canvas.Text("▲ top", KeyCanvas.Center, 26, 18, SKColors.White, FontWeight.SemiBold); // shows if rotation is right
+        canvas.Text(T("▲ top", "▲ oben"), KeyCanvas.Center, 26, 18, SKColors.White, FontWeight.SemiBold); // shows if rotation is right
     }
 }

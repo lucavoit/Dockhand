@@ -3,6 +3,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Weather;
 
@@ -51,7 +52,7 @@ public sealed class WeatherAction(WeatherService weather) : DeckAction<WeatherKe
             canvas.Surface(state == "rain" ? Theme.Warn : state == "none" ? Theme.Dim : Accent);
     }
 
-    public override void RenderPlaceholder(KeyCanvas canvas) => Message(canvas, Settings.Place is null ? "Pick a place" : "\u2026");
+    public override void RenderPlaceholder(KeyCanvas canvas) => Message(canvas, Settings.Place is null ? T("Pick a place", "Wähl einen Ort") : "\u2026");
 
     private void Message(KeyCanvas canvas, string text)
     {
@@ -96,15 +97,15 @@ public sealed class WeatherAction(WeatherService weather) : DeckAction<WeatherKe
         switch (Settings.Show)
         {
             case "rain":
-                Head(canvas, label ?? "Rain");
+                Head(canvas, label ?? T("Rain", "Regen"));
                 DrawRain(canvas, forecast, now);
-                Foot(canvas, rain is null ? "next 6 hours" : $"{WeatherText.Falls(rain.Sky)} soon", rain is null ? null : Theme.Text);
+                Foot(canvas, rain is null ? T("next 6 hours", "nächste 6 h") : T($"{WeatherText.Falls(rain.Sky)} soon", $"bald {WeatherText.Falls(rain.Sky)}"), rain is null ? null : Theme.Text);
                 break;
             case "today" or "tomorrow" or "in 2 days":
                 var ahead = Settings.Show switch { "today" => 0, "tomorrow" => 1, _ => 2 };
                 if (forecast.Day(place, now, ahead) is not { } day)
                 {
-                    Message(canvas, "No forecast for that day");
+                    Message(canvas, T("No forecast for that day", "Keine Vorhersage für diesen Tag"));
                     return;
                 }
                 Head(canvas, label ?? WeatherText.DayName(day, ahead));
@@ -114,29 +115,29 @@ public sealed class WeatherAction(WeatherService weather) : DeckAction<WeatherKe
                 break;
             case "wind":
                 var (speed, unit) = Settings.Speed(hour.Wind);
-                Detail(canvas, label ?? "Wind", "wind", speed, unit, ink);
+                Detail(canvas, label ?? T("Wind", "Wind"), "wind", speed, unit, ink);
                 break;
             case "uv":
-                Detail(canvas, label ?? "UV index", "sun", hour.Uv.ToString("0", CultureInfo.InvariantCulture), WeatherText.UvWords(hour.Uv), ink);
+                Detail(canvas, label ?? T("UV index", "UV-Index"), "sun", hour.Uv.ToString("0", CultureInfo.InvariantCulture), WeatherText.UvWords(hour.Uv), ink);
                 break;
             case "humidity":
-                Detail(canvas, label ?? "Humidity", "droplets", hour.Humidity.ToString(CultureInfo.InvariantCulture), "%", ink);
+                Detail(canvas, label ?? T("Humidity", "Feuchte"), "droplets", hour.Humidity.ToString(CultureInfo.InvariantCulture), "%", ink);
                 break;
             case "sun":
                 if (Sun.On(DateOnly.FromDateTime(place.LocalTime(now).DateTime), place.Lat, place.Lon) is not { } sun)
                 {
-                    Message(canvas, "The sun doesn't rise or set today");
+                    Message(canvas, T("The sun doesn't rise or set today", "Die Sonne geht heute nicht auf oder unter"));
                     return;
                 }
                 var next = now < sun.Rise;
-                Detail(canvas, label ?? (next ? "Sunrise" : "Sunset"), next ? "sunrise" : "sunset", WeatherText.Clock(place, next ? sun.Rise : sun.Set),
-                    next ? $"sets {WeatherText.Clock(place, sun.Set)}" : $"rose {WeatherText.Clock(place, sun.Rise)}", ink);
+                Detail(canvas, label ?? (next ? T("Sunrise", "Aufgang") : T("Sunset", "Untergang")), next ? "sunrise" : "sunset", WeatherText.Clock(place, next ? sun.Rise : sun.Set),
+                    next ? T($"sets {WeatherText.Clock(place, sun.Set)}", $"unter {WeatherText.Clock(place, sun.Set)}") : T($"rose {WeatherText.Clock(place, sun.Rise)}", $"auf {WeatherText.Clock(place, sun.Rise)}"), ink);
                 break;
             default:
                 Head(canvas, label ?? place.Name);
                 canvas.Icon(WeatherText.Icon(hour.Sky, hour.Daylight), KeyCanvas.Center, 56, 38, Accent);
                 Big(canvas, Settings.Degrees(hour.Temperature), 108, 40, ink);
-                Foot(canvas, rain is null ? WeatherText.Words(hour.Sky) : $"{WeatherText.Falls(rain.Sky)} soon", rain is null ? null : Theme.Text);
+                Foot(canvas, rain is null ? WeatherText.Words(hour.Sky) : T($"{WeatherText.Falls(rain.Sky)} soon", $"bald {WeatherText.Falls(rain.Sky)}"), rain is null ? null : Theme.Text);
                 break;
         }
     }

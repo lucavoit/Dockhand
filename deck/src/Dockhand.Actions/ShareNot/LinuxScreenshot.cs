@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using Dockhand.Core.Linux;
 using Tmds.DBus.Protocol;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.ShareNot;
 
@@ -16,7 +17,7 @@ internal static class LinuxScreenshot
     internal static async Task TakeAsync(string mode, DBusConnection? bus)
     {
         if (bus is null)
-            throw new InvalidOperationException("No desktop to take a picture of.");
+            throw new InvalidOperationException(T("No desktop to take a picture of.", "Kein Desktop, von dem es ein Bild geben könnte."));
         try
         {
             await SpectacleAsync(bus, mode);

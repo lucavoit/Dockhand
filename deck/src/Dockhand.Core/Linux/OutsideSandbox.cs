@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Tmds.DBus.Protocol;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Linux;
 
@@ -36,7 +37,7 @@ public static class OutsideSandbox
         {
             if (Interlocked.Exchange(ref _told, 1) == 0)
                 _ = TellAsync();
-            throw new InvalidOperationException($"The Flatpak may not start other programs. To allow it, run this once and start Dockhand again: {HowToAllow}");
+            throw new InvalidOperationException(T($"The Flatpak may not start other programs. To allow it, run this once and start Dockhand again: {HowToAllow}", $"Das Flatpak darf keine anderen Programme starten. Um es zu erlauben, führ das einmal aus und starte Dockhand neu: {HowToAllow}"));
         }
         return Process.Start(Wrap(info));
     }
@@ -85,8 +86,8 @@ public static class OutsideSandbox
                 w.WriteString("Dockhand");
                 w.WriteUInt32(0);
                 w.WriteString(App!);
-                w.WriteString("Dockhand can't start programs yet");
-                w.WriteString($"To allow it, run this once in a terminal, then start Dockhand again:\n{HowToAllow}");
+                w.WriteString(T("Dockhand can't start programs yet", "Dockhand kann noch keine Programme starten"));
+                w.WriteString(T($"To allow it, run this once in a terminal, then start Dockhand again:\n{HowToAllow}", $"Um es zu erlauben, führ das einmal in einem Terminal aus und starte Dockhand dann neu:\n{HowToAllow}"));
                 w.WriteArray(Array.Empty<string>());
                 w.WriteDictionary(new Dictionary<string, VariantValue> { ["desktop-entry"] = App! });
                 w.WriteInt32(0);
@@ -145,7 +146,7 @@ public static class OutsideSandbox
         }
         catch (Exception ex) when (ex is DBusExceptionBase or TimeoutException)
         {
-            throw new InvalidOperationException($"KDE didn't close {program}: {ex.Message}", ex);
+            throw new InvalidOperationException(T($"KDE didn't close {program}: {ex.Message}", $"KDE hat {program} nicht geschlossen: {ex.Message}"), ex);
         }
         finally
         {

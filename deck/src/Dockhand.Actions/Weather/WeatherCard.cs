@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Dockhand.Actions.Glance;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Weather;
 
@@ -32,24 +33,24 @@ public sealed class WeatherCard(WeatherService weather) : GlanceCard<WeatherCard
     private List<GlanceRow> Rows(bool rain, int days, bool full)
     {
         if (Settings.Place is not { } place)
-            return [new GlanceRow("Pick a place in the editor") { Faded = true }];
+            return [new GlanceRow(T("Pick a place in the editor", "Wähl einen Ort im Editor")) { Faded = true }];
         var now = weather.Now;
         var board = weather.Board(Settings);
         if (board.Forecast is not { } forecast || forecast.Current(now) is not { } hour)
-            return [new GlanceRow(board.Error ?? "Loading\u2026") { Faded = true }];
+            return [new GlanceRow(board.Error ?? T("Loading\u2026", "Lädt…")) { Faded = true }];
         var old = WeatherText.IsOld(board, now);
         string Range(DayWeather d) => $"{Settings.Degrees(d.High)} / {Settings.Degrees(d.Low)}";
         var (speed, unit) = Settings.Speed(hour.Wind);
         List<GlanceRow> rows =
         [
-            new(Settings.Degrees(hour.Temperature), full ? $"{WeatherText.Words(hour.Sky)} \u00B7 feels like {Settings.Degrees(hour.FeelsLike)} \u00B7 wind {speed} {unit}" : WeatherText.Words(hour.Sky),
-                forecast.Day(place, now, 0) is { } today ? Range(today) : "", full ? "today" : "") { Icon = WeatherText.Icon(hour.Sky, hour.Daylight), Faded = old },
+            new(Settings.Degrees(hour.Temperature), full ? T($"{WeatherText.Words(hour.Sky)} \u00B7 feels like {Settings.Degrees(hour.FeelsLike)} \u00B7 wind {speed} {unit}", $"{WeatherText.Words(hour.Sky)} · gefühlt {Settings.Degrees(hour.FeelsLike)} · Wind {speed} {unit}") : WeatherText.Words(hour.Sky),
+                forecast.Day(place, now, 0) is { } today ? Range(today) : "", full ? T("today", "heute") : "") { Icon = WeatherText.Icon(hour.Sky, hour.Daylight), Faded = old },
         ];
         if (rain)
         {
             var next = Settings.NextRain(forecast, now, 12);
-            rows.Add(next is null ? new GlanceRow("No rain in the next 12 hours") { Icon = "umbrella", Faded = true }
-                : new GlanceRow(next.Start <= now ? $"{WeatherText.Falls(next.Sky)} now" : $"{WeatherText.Falls(next.Sky)} from {WeatherText.Clock(place, next.Start)}", "", $"{next.RainChance} %")
+            rows.Add(next is null ? new GlanceRow(T("No rain in the next 12 hours", "Kein Regen in den nächsten 12 Stunden")) { Icon = "umbrella", Faded = true }
+                : new GlanceRow(next.Start <= now ? T($"{WeatherText.Falls(next.Sky)} now", $"Jetzt {WeatherText.Falls(next.Sky)}") : T($"{WeatherText.Falls(next.Sky)} from {WeatherText.Clock(place, next.Start)}", $"{WeatherText.Falls(next.Sky)} ab {WeatherText.Clock(place, next.Start)}"), "", $"{next.RainChance} %")
                 {
                     Icon = "umbrella", Faded = old, ValueColor = !old && next.Start < now.AddHours(1) ? Theme.Warn : null,
                 });

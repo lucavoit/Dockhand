@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -45,9 +46,9 @@ internal sealed class ColorPicker : StackPanel
         // The arrow keys do the same without a mouse.
         _field.KeyDown += (_, e) => Nudge(e, (x, y) => (_s, _v) = (Math.Clamp(_s + x * 0.02, 0, 1), Math.Clamp(_v + y * 0.02, 0, 1)));
         _hue.KeyDown += (_, e) => Nudge(e, (x, y) => _h = Math.Clamp(_h + (x + y) * 4, 0, 359.9));
-        Avalonia.Automation.AutomationProperties.SetName(_field, name + ", light and strong");
-        Avalonia.Automation.AutomationProperties.SetName(_hue, name + ", hue");
-        Avalonia.Automation.AutomationProperties.SetName(_hex, name + " as #rrggbb");
+        Avalonia.Automation.AutomationProperties.SetName(_field, name + T(", light and strong", ", hell und kräftig"));
+        Avalonia.Automation.AutomationProperties.SetName(_hue, name + T(", hue", ", Farbton"));
+        Avalonia.Automation.AutomationProperties.SetName(_hex, name + T(" as #rrggbb", " als #rrggbb"));
         _hex.TextChanged += (_, _) =>
         {
             var text = (_hex.Text ?? "").Trim();

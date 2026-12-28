@@ -173,7 +173,10 @@ public static class GroupLayouts
     public const string Off = "off", IconOnly = "icon", TextOnly = "text", Both = "both";
     public const int DefaultGap = 14;
 
-    public sealed record Layout(string Id, string Show, string Label, Func<int, int, bool> Fits);
+    public sealed record Layout(string Id, string Show, string Label, Func<int, int, bool> Fits)
+    {
+        public string Label { get => Texts.Of(field); init; } = Label;
+    }
 
     public static readonly IReadOnlyList<Layout> All =
     [

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Connect;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -14,15 +15,15 @@ internal sealed partial class SettingsPanel
 {
     private void BuildIntegrations(Profile profile)
     {
-        var builtIn = Section("Built in", "Turn off what you don't use. Its actions, menus and Glance cards disappear, and it stops connecting. Turn it on again and everything is back.");
+        var builtIn = Section(T("Built in", "Eingebaut"), T("Turn off what you don't use. Its actions, menus and Glance cards disappear, and it stops connecting. Turn it on again and everything is back.", "Schalt aus, was du nicht verwendest. Aktionen, Menüs und Glance-Karten verschwinden, und es verbindet sich nicht mehr. Schalt es wieder ein, und alles ist zurück."));
         foreach (var integration in _session.Integrations.BuiltIn)
             builtIn.Children.Add(SwitchRow(integration.Id, integration.Name, integration.About, IconBadge(integration), null));
 
-        var list = Section("Apps on this PC", "Other programs can offer keys for your deck too. An app that is off keeps its permission, and its keys do nothing. The keys of an app you remove stay where they are.");
-        list.Children.Add(new TextBlock { Text = "Asking Dockhand\u2026", Foreground = Ui.Dim });
+        var list = Section(T("Apps on this PC", "Apps auf diesem PC"), T("Other programs can offer keys for your deck too. An app that is off keeps its permission, and its keys do nothing. The keys of an app you remove stay where they are.", "Auch andere Programme können Tasten für dein Deck anbieten. Eine ausgeschaltete App behält ihre Erlaubnis, ihre Tasten tun nichts. Die Tasten einer entfernten App bleiben, wo sie sind."));
+        list.Children.Add(new TextBlock { Text = T("Asking Dockhand\u2026", "Fragt Dockhand…"), Foreground = Ui.Dim });
         _ = FillAppsAsync(list);
-        SectionCard<ConnectSettings>("Let apps connect",
-            "You find their keys under the app's own name, next to the other actions.",
+        SectionCard<ConnectSettings>(T("Let apps connect", "Apps dürfen sich verbinden"),
+            T("You find their keys under the app's own name, next to the other actions.", "Ihre Tasten findest du unter dem Namen der App, neben den anderen Aktionen."),
             profile.Connect, (p, v) => p.Connect = v, v => v.IsDefault);
     }
 
@@ -53,8 +54,8 @@ internal sealed partial class SettingsPanel
             _building = before;
             badge.Opacity = title.Opacity = off ? 0.45 : 1;
             status.Foreground = off ? Ui.AmberInk : Ui.Dim;
-            status.Text = off ? uses == 0 ? "Off" : $"Off. {Places(uses)} {(uses == 1 ? "does" : "do")} nothing until you turn it on."
-                : uses == 0 ? about : $"{about} Used in {Places(uses)}.";
+            status.Text = off ? uses == 0 ? T("Off", "Aus") : T($"Off. {Places(uses)} {(uses == 1 ? "does" : "do")} nothing until you turn it on.", $"Aus. {Places(uses)} {(uses == 1 ? "tut" : "tun")} nichts, bis du es einschaltest.")
+                : uses == 0 ? about : T($"{about} Used in {Places(uses)}.", $"{about} Verwendet an {Places(uses)}.");
         }
         Refresh();
         toggle.IsCheckedChanged += (_, _) =>
@@ -88,7 +89,7 @@ internal sealed partial class SettingsPanel
         return row;
     }
 
-    private static string Places(int count) => count == 1 ? "1 place" : $"{count} places";
+    private static string Places(int count) => count == 1 ? T("1 place", "1 Stelle") : T($"{count} places", $"{count} Stellen");
 
     /// <summary>Turns it off; asks first what happens to the controls that use it, if any do.</summary>
     private async Task AskTurnOffAsync(string id, string name)
@@ -117,18 +118,18 @@ internal sealed partial class SettingsPanel
             if (apps is null)
             {
                 foreach (var file in files)
-                    list.Children.Add(SwitchRow(Integrations.OfApp(file.Id), file.Name, $"{file.Actions.Count} action{(file.Actions.Count == 1 ? "" : "s")}.", Shelf.Badge(file, 34), null));
+                    list.Children.Add(SwitchRow(Integrations.OfApp(file.Id), file.Name, T($"{file.Actions.Count} action{(file.Actions.Count == 1 ? "" : "s")}.", $"{file.Actions.Count} Aktion{(file.Actions.Count == 1 ? "" : "en")}."), Shelf.Badge(file, 34), null));
                 list.Children.Add(new TextBlock
                 {
-                    Text = files.Count == 0 ? "Dockhand is not running, so its allowed apps can't be shown. Start it and open this page again."
-                        : "Dockhand is not running, so apps can't be removed now. Start it and open this page again.",
+                    Text = files.Count == 0 ? T("Dockhand is not running, so its allowed apps can't be shown. Start it and open this page again.", "Dockhand läuft nicht, deshalb lassen sich die erlaubten Apps nicht zeigen. Starte es und öffne diese Seite noch einmal.")
+                        : T("Dockhand is not running, so apps can't be removed now. Start it and open this page again.", "Dockhand läuft nicht, deshalb lassen sich Apps jetzt nicht entfernen. Starte es und öffne diese Seite noch einmal."),
                     Foreground = Ui.AmberInk, FontSize = 12, TextWrapping = TextWrapping.Wrap,
                 });
                 return;
             }
             if (apps.Count == 0)
             {
-                list.Children.Add(new TextBlock { Text = "No app is allowed to connect yet. When one asks, a window shows what it wants.", Foreground = Ui.Dim, TextWrapping = TextWrapping.Wrap });
+                list.Children.Add(new TextBlock { Text = T("No app is allowed to connect yet. When one asks, a window shows what it wants.", "Noch darf sich keine App verbinden. Wenn eine fragt, zeigt ein Fenster, was sie will."), Foreground = Ui.Dim, TextWrapping = TextWrapping.Wrap });
                 return;
             }
             foreach (var app in apps)
@@ -138,7 +139,7 @@ internal sealed partial class SettingsPanel
 
     private Grid AppRow(ConnectAppInfo app, ConnectAppFile? file, StackPanel list)
     {
-        var remove = Ui.Button("Remove", "ghost", "Take away this app's permission");
+        var remove = Ui.Button(T("Remove", "Entfernen"), "ghost", T("Take away this app's permission", "Dieser App die Erlaubnis entziehen"));
         remove.Name = "Remove_" + app.App;
         var armed = false;
         remove.Click += async (_, _) =>
@@ -146,7 +147,7 @@ internal sealed partial class SettingsPanel
             if (!armed)
             {
                 armed = true; // a second click confirms
-                remove.Content = "Click again to remove";
+                remove.Content = T("Click again to remove", "Zum Entfernen noch einmal klicken");
                 return;
             }
             remove.IsEnabled = false;
@@ -156,10 +157,10 @@ internal sealed partial class SettingsPanel
             if (revoked)
                 _session.TurnOn(Integrations.OfApp(app.App)); // allowed again later, it starts afresh
             list.Children.RemoveRange(1, list.Children.Count - 1);
-            list.Children.Add(new TextBlock { Text = "Asking Dockhand\u2026", Foreground = Ui.Dim });
+            list.Children.Add(new TextBlock { Text = T("Asking Dockhand\u2026", "Fragt Dockhand…"), Foreground = Ui.Dim });
             await FillAppsAsync(list);
         };
-        return SwitchRow(Integrations.OfApp(app.App), app.Name, $"{(app.Online ? "Connected" : "Not running")}, {app.Actions} action{(app.Actions == 1 ? "" : "s")}.",
+        return SwitchRow(Integrations.OfApp(app.App), app.Name, T($"{(app.Online ? "Connected" : "Not running")}, {app.Actions} action{(app.Actions == 1 ? "" : "s")}.", $"{(app.Online ? "Verbunden" : "Läuft nicht")}, {app.Actions} Aktion{(app.Actions == 1 ? "" : "en")}."),
             file is null ? new Border { Width = 34 } : Shelf.Badge(file, 34), remove);
     }
 }

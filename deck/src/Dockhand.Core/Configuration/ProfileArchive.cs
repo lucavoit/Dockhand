@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Configuration;
 
@@ -35,7 +36,7 @@ public static class ProfileArchive
     public static int Export(string profileJson, string archivePath)
     {
         var root = JsonNode.Parse(profileJson, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })
-            ?? throw new JsonException("Empty profile");
+            ?? throw new JsonException(T("Empty profile", "Leeres Profil"));
         var assets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // local path -> entry name
         Rewrite(root, value =>
         {
@@ -71,12 +72,12 @@ public static class ProfileArchive
     public static string Import(string archivePath, string assetsDirectory)
     {
         using var zip = ZipFile.OpenRead(archivePath);
-        var profileEntry = zip.GetEntry(ProfileEntry) ?? throw new InvalidDataException($"{Path.GetFileName(archivePath)} has no {ProfileEntry}.");
+        var profileEntry = zip.GetEntry(ProfileEntry) ?? throw new InvalidDataException(T($"{Path.GetFileName(archivePath)} has no {ProfileEntry}.", $"{Path.GetFileName(archivePath)} enthält kein {ProfileEntry}."));
         string json;
         using (var reader = new StreamReader(profileEntry.Open()))
             json = reader.ReadToEnd();
         var root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })
-            ?? throw new InvalidDataException("Empty profile");
+            ?? throw new InvalidDataException(T("Empty profile", "Leeres Profil"));
         _ = ProfileJson.Parse(json); // must be a valid profile before anything is written
 
         var target = Path.Combine(assetsDirectory, $"{Path.GetFileNameWithoutExtension(archivePath)}-{DateTime.Now:yyyyMMdd-HHmmss}");
@@ -85,9 +86,9 @@ public static class ProfileArchive
         {
             var destination = Path.GetFullPath(Path.Combine(target, entry.FullName[AssetPrefix.Length..]));
             if (!destination.StartsWith(targetFull, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Unsafe path in archive: {entry.FullName}"); // zip-slip
+                throw new InvalidDataException(T($"Unsafe path in archive: {entry.FullName}", $"Unsicherer Pfad im Archiv: {entry.FullName}")); // zip-slip
             if (!IsPicture(destination) || entry.Length > MaxAssetBytes)
-                throw new InvalidDataException($"Not a picture, or too large: {entry.FullName}");
+                throw new InvalidDataException(T($"Not a picture, or too large: {entry.FullName}", $"Kein Bild, oder zu groß: {entry.FullName}"));
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             entry.ExtractToFile(destination, overwrite: true);
         }

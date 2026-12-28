@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Security;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Toggl;
 
@@ -15,9 +16,9 @@ public sealed class TogglProjectOptions(TogglApi api, ISecretStore secrets) : IS
     public IReadOnlyList<string> Keys { get; } = ["projectId", "workspaceId", "projectName", "projectColor"];
     public string NameKey => "projectName";
     public string? ColorKey => "projectColor";
-    public string NoneLabel => "Stop only (no project)";
-    public string TokenLabel => "Toggl API token";
-    public string TokenHelp => $"Copy it from the bottom of track.toggl.com/profile. It is kept in {Dockhand.Core.Security.SecretStore.Place} and shared by all Toggl keys.";
+    public string NoneLabel => T("Stop only (no project)", "Nur stoppen (kein Projekt)");
+    public string TokenLabel => T("Toggl API token", "Toggl-API-Token");
+    public string TokenHelp => T($"Copy it from the bottom of track.toggl.com/profile. It is kept in {Dockhand.Core.Security.SecretStore.Place} and shared by all Toggl keys.", $"Kopier ihn ganz unten auf track.toggl.com/profile. Er liegt in {Dockhand.Core.Security.SecretStore.Place}, und alle Toggl-Tasten verwenden ihn.");
     public bool Connected => api.HasToken;
 
     public Task<IReadOnlyList<SettingOption>> LoadAsync(bool refresh = false, CancellationToken ct = default)

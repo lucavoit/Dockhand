@@ -1,3 +1,4 @@
+using Dockhand.Core;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -5,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Dockhand.Core.Security;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Toggl;
 
@@ -76,7 +78,7 @@ public sealed class TogglApi(HttpClient http, ISecretStore secrets)
     {
         var token = secrets.Get(SecretName);
         if (string.IsNullOrEmpty(token))
-            throw new InvalidOperationException("No Toggl token. Run: Dockhand secret set toggl");
+            throw new InvalidOperationException(Texts.T("No Toggl token. Run: Dockhand secret set toggl", "Kein Toggl-Token. Führ aus: Dockhand secret set toggl"));
 
         using var request = new HttpRequestMessage(method, Base + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(token + ":api_token")));
@@ -90,16 +92,16 @@ public sealed class TogglApi(HttpClient http, ISecretStore secrets)
         }
         catch (HttpRequestException)
         {
-            throw new InvalidOperationException("Toggl unreachable");
+            throw new InvalidOperationException(Texts.T("Toggl unreachable", "Toggl nicht erreichbar"));
         }
         using (response)
         {
             switch (response.StatusCode)
             {
                 case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
-                    throw new InvalidOperationException("Invalid API token");
+                    throw new InvalidOperationException(Texts.T("Invalid API token", "Ungültiger API-Token"));
                 case HttpStatusCode.PaymentRequired or HttpStatusCode.TooManyRequests:
-                    throw new InvalidOperationException("Toggl quota reached");
+                    throw new InvalidOperationException(Texts.T("Toggl quota reached", "Toggl-Kontingent erreicht"));
             }
             if (!response.IsSuccessStatusCode)
                 throw new InvalidOperationException($"Toggl {(int)response.StatusCode}");

@@ -5,6 +5,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Rendering;
 using Dockhand.Device;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Connect;
 
@@ -218,7 +219,7 @@ public sealed class ExternalAction(ConnectHub? hub = null) : DeckAction
         if (state?.Badge is { Length: > 0 } badge)
             c.Badge(badge, 6, accent, KeyCanvas.Ink, 14);
         if (needsSetup)
-            c.Status("set up", 130, Theme.Warn, Theme.Warn);
+            c.Status(T("set up", "einrichten"), 130, Theme.Warn, Theme.Warn);
         else if (offline)
             c.Status("offline", 130, Theme.Dim, Theme.Dim);
     }

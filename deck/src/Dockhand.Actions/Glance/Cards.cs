@@ -1,3 +1,4 @@
+using Dockhand.Core;
 using System.ComponentModel;
 using System.Globalization;
 using Dockhand.Actions.AiUsage;
@@ -7,6 +8,7 @@ using Dockhand.Actions.Toggl;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Glance;
 
@@ -29,7 +31,7 @@ public sealed class DeparturesCard(DepartureService departures) : GlanceCard<Dep
             var now = departures.Now;
             if (!Settings.RouteAt(now).IsSet || departures.Board(Settings).At is not { } at)
                 return "";
-            return $"To {Settings.Destination(now)}. {Settings.Source}, {DepartureText.Clock(at)}";
+            return T($"To {Settings.Destination(now)}. {Settings.Source}, {DepartureText.Clock(at)}", $"Nach {Settings.Destination(now)}. {Settings.Source}, {DepartureText.Clock(at)}");
         }
     }
 
@@ -42,11 +44,11 @@ public sealed class DeparturesCard(DepartureService departures) : GlanceCard<Dep
         var now = departures.Now;
         var route = Settings.RouteAt(now);
         if (!route.IsSet)
-            return [new GlanceRow("Pick your stops in the editor") { Faded = true }];
+            return [new GlanceRow(T("Pick your stops in the editor", "Wähl deine Haltestellen im Editor")) { Faded = true }];
         var board = departures.Board(Settings);
         var next = Settings.Next(board, now);
         if (next.Count == 0)
-            return [new GlanceRow(board.Error ?? (board.At is null ? "Loading\u2026" : "Nothing leaves soon")) { Faded = true }];
+            return [new GlanceRow(board.Error ?? (board.At is null ? T("Loading\u2026", "Lädt…") : T("Nothing leaves soon", "Bald fährt nichts"))) { Faded = true }];
         var old = DepartureText.IsOld(board, now);
         return [.. next.Take(full ? 8 : OverviewRows).Select(r => Row(r, full, old, route.From.Count > 1, now))];
     }
@@ -54,16 +56,16 @@ public sealed class DeparturesCard(DepartureService departures) : GlanceCard<Dep
     private static GlanceRow Row(Reachable r, bool full, bool old, bool severalStops, DateTimeOffset now)
     {
         var d = r.Departure;
-        var delay = old ? "no connection" : DepartureText.Delay(d);
+        var delay = old ? T("no connection", "keine Verbindung") : DepartureText.Delay(d);
         var stop = severalStops ? d.From.Name : "";
-        var leave = d.Cancelled || old ? "" : r.TimeToGo ? "go now" : r.LeaveIn < r.LeavesIn && r.LeaveIn < TimeSpan.FromHours(1) ? $"go in {DepartureText.In(r.LeaveIn)}" : "";
+        var leave = d.Cancelled || old ? "" : r.TimeToGo ? T("go now", "jetzt los") : r.LeaveIn < r.LeavesIn && r.LeaveIn < TimeSpan.FromHours(1) ? T($"go in {DepartureText.In(r.LeaveIn)}", $"los in {DepartureText.In(r.LeaveIn)}") : "";
         string Join(params string[] parts) => string.Join(" \u00B7 ", parts.Where(p => p.Length > 0));
-        var day = d.Leaves.ToLocalTime().Date != now.ToLocalTime().Date ? "tomorrow" : "";
+        var day = d.Leaves.ToLocalTime().Date != now.ToLocalTime().Date ? T("tomorrow", "morgen") : "";
         if (d.Cancelled)
             delay = ""; // the value says so
         return new GlanceRow(full ? $"{DepartureText.Clock(d.Leaves)} \u2013 {DepartureText.Clock(d.Arrives)}" : DepartureText.Clock(d.Leaves),
-            Join(delay, day, full && d.Platform is { Length: > 0 } platform ? $"platform {platform}" : "", stop),
-            d.Cancelled ? "cancelled" : DepartureText.In(r.LeavesIn), leave)
+            Join(delay, day, full && d.Platform is { Length: > 0 } platform ? T($"platform {platform}", $"Gleis {platform}") : "", stop),
+            d.Cancelled ? T("cancelled", "fällt aus") : DepartureText.In(r.LeavesIn), leave)
         {
             Badge = d.Line, Faded = old || d.Cancelled,
             ValueColor = d.Cancelled ? Theme.Error : !old && r.TimeToGo ? Theme.Warn : null,
@@ -93,20 +95,20 @@ public sealed class TogglCard(TogglService toggl) : GlanceCard<TogglCardSettings
     private List<GlanceRow> Rows(bool full)
     {
         if (toggl.LastError is { } error && toggl.Running is null)
-            return [new GlanceRow(toggl.State == Dockhand.Core.Services.ServiceState.Ready ? error : "Toggl isn't connected") { Faded = true }];
+            return [new GlanceRow(toggl.State == Dockhand.Core.Services.ServiceState.Ready ? error : T("Toggl isn't connected", "Toggl ist nicht verbunden")) { Faded = true }];
         var now = DateTimeOffset.Now;
         var today = toggl.Today(now);
         float? level = Settings.Goal > 0 ? (float)(today.TotalHours / Settings.Goal) : null;
         var project = toggl.Running?.ProjectId is { } id ? toggl.Projects.GetValueOrDefault(id) : null;
         var color = project?.Color is { } c ? KeyCanvas.Color(c) : (SKColor?)null;
-        var what = toggl.Running is not { } running ? "Not tracking"
-            : project?.Name ?? (running.Description is { Length: > 0 } said ? said : "No project");
+        var what = toggl.Running is not { } running ? T("Not tracking", "Keine Zeit läuft")
+            : project?.Name ?? (running.Description is { Length: > 0 } said ? said : T("No project", "Kein Projekt"));
         var time = toggl.Running?.Elapsed(now) is { } elapsed ? Hours(elapsed) : "";
         if (!full)
-            return [new GlanceRow(what, time, Settings.Today ? $"{Hours(today)} today" : "") { Color = color, Level = level, Faded = toggl.Running is null }];
+            return [new GlanceRow(what, time, Settings.Today ? T($"{Hours(today)} today", $"{Hours(today)} heute") : "") { Color = color, Level = level, Faded = toggl.Running is null }];
         List<GlanceRow> rows = [new GlanceRow(what, toggl.Running?.Description is { Length: > 0 } description && description != what ? description : "", time) { Color = color, Faded = toggl.Running is null }];
         if (Settings.Today)
-            rows.Add(new GlanceRow("Today", "", Settings.Goal > 0 ? $"{Hours(today)} of {Hours(TimeSpan.FromHours(Settings.Goal))}" : Hours(today)) { Level = level });
+            rows.Add(new GlanceRow(T("Today", "Heute"), "", Settings.Goal > 0 ? T($"{Hours(today)} of {Hours(TimeSpan.FromHours(Settings.Goal))}", $"{Hours(today)} von {Hours(TimeSpan.FromHours(Settings.Goal))}") : Hours(today)) { Level = level });
         foreach (var p in toggl.RecentProjects.Select(p => (p.Name, p.Color, Time: toggl.Today(p.Id, now))).Where(p => p.Time > TimeSpan.Zero).OrderByDescending(p => p.Time).Take(5))
             rows.Add(new GlanceRow(p.Name, "", Hours(p.Time)) { Level = (float)(p.Time / today), Color = p.Color is { } own ? KeyCanvas.Color(own) : null });
         return rows;
@@ -127,7 +129,7 @@ public sealed class PcCard : GlanceCard<PcCardSettings>
     {
         // One line for all of them: "CPU 23 %   RAM 41 %".
         var shown = Readings(all: false).Select(r => $"{r.Short} {r.Text}").ToList();
-        return [new GlanceRow(shown.Count == 0 ? "Nothing picked" : string.Join("    ", shown)) { Faded = shown.Count == 0 }];
+        return [new GlanceRow(shown.Count == 0 ? T("Nothing picked", "Nichts gewählt") : string.Join("    ", shown)) { Faded = shown.Count == 0 }];
     }
 
     public override IReadOnlyList<GlanceRow> Details() => [.. Readings(all: true).Select(r => new GlanceRow(r.Name, "", r.Text)
@@ -140,13 +142,13 @@ public sealed class PcCard : GlanceCard<PcCardSettings>
         var s = SystemStats.Read(); // reads at most once a second
         static string Percent(double? v) => v is { } p ? $"{p:0} %" : "n/a";
         if (all || Settings.Processor)
-            yield return ("Processor", "CPU", s.Cpu, Percent(s.Cpu));
+            yield return (T("Processor", "Prozessor"), "CPU", s.Cpu, Percent(s.Cpu));
         if (all || Settings.Memory)
-            yield return ("Memory", "RAM", s.Ram, Percent(s.Ram));
+            yield return (T("Memory", "Speicher"), "RAM", s.Ram, Percent(s.Ram));
         if (all || Settings.Graphics)
-            yield return ("Graphics", "GPU", s.Gpu, Percent(s.Gpu));
+            yield return (T("Graphics", "Grafik"), "GPU", s.Gpu, Percent(s.Gpu));
         if (all || Settings.Temperature)
-            yield return ("Temperature", "Temp", s.TemperatureC, s.TemperatureC is { } t ? $"{t:0} °C" : "n/a");
+            yield return (T("Temperature", "Temperatur"), T("Temp", "Temp"), s.TemperatureC, s.TemperatureC is { } t ? $"{t:0} °C" : "n/a");
     }
 }
 
@@ -177,12 +179,12 @@ public sealed class AiUsageCard(AiUsageService usage) : GlanceCard<AiUsageCardSe
         if (IsClaude)
         {
             if (s.Claude is not { } c)
-                return [new GlanceRow(s.ClaudeError ?? "No data") { Faded = true }];
+                return [new GlanceRow(s.ClaudeError ?? T("No data", "Keine Daten")) { Faded = true }];
             var own = (long)(Settings.ClaudeLimit * 1000);
-            return [Row("Claude, 5 hours", c.Block.Used, own > 0 ? own : c.Block.AutoLimit, c.Block.ResetsAt), Row("Claude, today", c.Today.Used, c.Today.AutoLimit, c.Today.ResetsAt), Row("Claude, 7 days", c.Week.Used, c.Week.AutoLimit, c.Week.ResetsAt)];
+            return [Row(T("Claude, 5 hours", "Claude, 5 Stunden"), c.Block.Used, own > 0 ? own : c.Block.AutoLimit, c.Block.ResetsAt), Row(T("Claude, today", "Claude, heute"), c.Today.Used, c.Today.AutoLimit, c.Today.ResetsAt), Row(T("Claude, 7 days", "Claude, 7 Tage"), c.Week.Used, c.Week.AutoLimit, c.Week.ResetsAt)];
         }
         if (s.Copilot is not { } q)
-            return [new GlanceRow(s.CopilotNeedsSignIn ? "Copilot needs a sign-in: press its key" : s.CopilotError ?? "No data") { Faded = true }];
+            return [new GlanceRow(s.CopilotNeedsSignIn ? T("Copilot needs a sign-in: press its key", "Copilot braucht eine Anmeldung: Drück seine Taste") : s.CopilotError ?? T("No data", "Keine Daten")) { Faded = true }];
         return [Row("Copilot", q.Used, q.Unlimited ? 0 : q.Limit, q.ResetsAt)];
     }
 
@@ -190,8 +192,8 @@ public sealed class AiUsageCard(AiUsageService usage) : GlanceCard<AiUsageCardSe
     {
         var share = limit > 0 ? used / (double)limit : 0;
         var until = AiUsageAction.UntilReset(resets);
-        return new GlanceRow(name, until.Length > 0 ? $"resets in {until}" : "", limit > 0 ? $"{share * 100:0} %" : AiUsageAction.Fmt(used),
-            limit > 0 ? $"{AiUsageAction.Fmt(used)} of {AiUsageAction.Fmt(limit)}" : "")
+        return new GlanceRow(name, until.Length > 0 ? T($"resets in {until}", $"neu in {until}") : "", limit > 0 ? $"{share * 100:0} %" : AiUsageAction.Fmt(used),
+            limit > 0 ? T($"{AiUsageAction.Fmt(used)} of {AiUsageAction.Fmt(limit)}", $"{AiUsageAction.Fmt(used)} von {AiUsageAction.Fmt(limit)}") : "")
         {
             Level = limit > 0 ? (float)share : null, Color = share >= 0.9 ? Theme.Error : share >= 0.7 ? Theme.Warn : null,
         };
@@ -218,7 +220,7 @@ public sealed class CountdownCard : GlanceCard<CountdownCardSettings>
     public override IReadOnlyList<GlanceRow> Overview()
     {
         if (!DateOnly.TryParseExact(Settings.Date.Trim(), "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-            return [new GlanceRow("Set a date in the editor") { Faded = true }];
+            return [new GlanceRow(T("Set a date in the editor", "Leg im Editor ein Datum fest")) { Faded = true }];
         var today = Today();
         var first = date;
         if (Settings.EveryYear)
@@ -227,7 +229,7 @@ public sealed class CountdownCard : GlanceCard<CountdownCardSettings>
                 date = first.AddYears(years); // from the first one, so 29 February stays that
         }
         var days = date.DayNumber - today.DayNumber;
-        return [new GlanceRow(date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture), date.DayOfWeek.ToString(),
-            days switch { 0 => "today", 1 => "tomorrow", -1 => "yesterday", > 1 => $"{days} days", _ => $"{-days} days ago" }) { ValueColor = days == 0 ? Theme.Warn : null }];
+        return [new GlanceRow(date.ToString(T("d MMMM yyyy", "d. MMMM yyyy"), Texts.Culture), date.ToString("dddd", Texts.Culture),
+            days switch { 0 => T("today", "heute"), 1 => T("tomorrow", "morgen"), -1 => T("yesterday", "gestern"), > 1 => T($"{days} days", $"{days} Tage"), _ => T($"{-days} days ago", $"vor {-days} Tagen") }) { ValueColor = days == 0 ? Theme.Warn : null }];
     }
 }

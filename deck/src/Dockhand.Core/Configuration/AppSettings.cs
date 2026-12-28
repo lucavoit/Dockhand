@@ -4,10 +4,14 @@ using Dockhand.Core.Actions;
 
 namespace Dockhand.Core.Configuration;
 
-/// <summary>profile.json <c>"app"</c>: how the windows of Dockhand look. The deck has its themes.</summary>
+/// <summary>profile.json <c>"app"</c>: the language, and how the windows of Dockhand look. The deck has its themes.</summary>
 public sealed class AppSettings
 {
-    public const string System = "system", Light = "light", Dark = "dark";
+    public const string System = "system", Light = "light", Dark = "dark", InEnglish = "en", InGerman = "de";
+
+    [Description("For the windows, the menus and the texts on your keys. Names you gave stay as they are.")]
+    [Choices(System + "|Like the system", InEnglish + "|English", InGerman + "|Deutsch")]
+    public string Language { get; set; } = System;
 
     [DisplayName("Light or dark")]
     [Description("For the windows of Dockhand. The keys on your deck have their own theme.")]
@@ -15,7 +19,7 @@ public sealed class AppSettings
     public string Mode { get; set; } = System;
 
     [JsonIgnore]
-    public bool IsDefault => Mode == System;
+    public bool IsDefault => Mode == System && Language == System;
 }
 
 /// <summary>profile.json <c>"popup"</c>: the on-screen deck for when the hardware isn't at hand.</summary>

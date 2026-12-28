@@ -3,6 +3,7 @@ using Dockhand.Core.Rendering;
 using Dockhand.Core.Runtime;
 using SkiaSharp;
 using Control = Dockhand.Device.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -90,6 +91,9 @@ public sealed partial class EditorSession
     /// <summary>The theme that the Deck panel is about.</summary>
     internal string ThemeName => Themes.NameFor(Document.Profile, ThemePage, HolidayOn);
 
+    /// <summary>As it is shown. Built-in themes keep their English name in the profile.</summary>
+    internal string ThemeTitle => Themes.Title(ThemeName);
+
     internal DeckTheme Theme => Themes.Find(Document.Profile, ThemeName)!;
 
     /// <summary>The page's own theme, or null if it shows the deck's.</summary>
@@ -162,12 +166,12 @@ public sealed partial class EditorSession
             EditThemes(p => p.Themes[name] = changed, mergeKey: "theme " + name);
             return;
         }
-        var copy = Themes.NewName(Document.Profile, $"My {name.ToLowerInvariant()}");
+        var copy = Themes.NewName(Document.Profile, T($"My {name.ToLowerInvariant()}", $"Mein {name}"));
         EditThemes(p =>
         {
             p.Themes[copy] = changed;
             Use(p, ThemePage is { } page && ThemeOf(page) is not null ? page : null, copy);
-        }, $"Saved as {copy}. {name} is unchanged.", "theme " + copy);
+        }, T($"Saved as {copy}. {name} is unchanged.", $"Gespeichert als {copy}. {name} bleibt unverändert."), "theme " + copy);
     }
 
     /// <summary>Adds a theme, uses it, and opens it.</summary>
@@ -180,7 +184,7 @@ public sealed partial class EditorSession
         {
             p.Themes[name] = theme;
             Use(p, ThemePage, name);
-        }, $"{name} added");
+        }, T($"{name} added", $"{name} hinzugefügt"));
         OpenScreen(DeckScreen.EditTheme);
     }
 
@@ -214,7 +218,7 @@ public sealed partial class EditorSession
             foreach (var key in p.Themes.Keys.Where(k => Themes.Same(k, name)).ToList())
                 p.Themes.Remove(key);
             Replace(p, name, null);
-        }, $"{name} deleted");
+        }, T($"{name} deleted", $"{name} gelöscht"));
     }
 
     private static void Replace(Profile profile, string from, string? to)
@@ -247,7 +251,7 @@ public sealed partial class EditorSession
         {
             foreach (var slot in only is { } control ? [p.Pages[Page].Get(control)!] : WithOwnLook(p).ToList())
                 slot.Style = null;
-        }, only is null ? "All keys follow the theme" : "This key follows the theme");
+        }, only is null ? T("All keys follow the theme", "Alle Tasten folgen dem Design") : T("This key follows the theme", "Diese Taste folgt dem Design"));
     }
 
     // ---- pictures of themes ----

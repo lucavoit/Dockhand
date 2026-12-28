@@ -1,4 +1,5 @@
 using Dockhand.Core.Rendering;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Actions;
 
@@ -17,7 +18,7 @@ public sealed class CarouselAction : DeckAction
     public override void Render(KeyCanvas canvas)
     {
         canvas.Surface();
-        canvas.IconAndLabel((x, y, size) => canvas.Icon("gallery-horizontal", x, y, size, canvas.IconColor(Theme.Accent)), Title ?? "Carousel", Theme.Text);
+        canvas.IconAndLabel((x, y, size) => canvas.Icon("gallery-horizontal", x, y, size, canvas.IconColor(Theme.Accent)), Title ?? T("Carousel", "Karussell"), Theme.Text);
     }
 
     public override void RenderPlaceholder(KeyCanvas canvas) => Render(canvas);

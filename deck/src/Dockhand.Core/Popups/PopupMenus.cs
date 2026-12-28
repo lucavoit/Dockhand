@@ -8,6 +8,7 @@ using Dockhand.Device;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Popups;
 
@@ -227,7 +228,7 @@ public sealed class PopupMenus : IDisposable
         if (opens is null || kind is null || !_display.IsAvailable)
         {
             _log.LogWarning("{Control} can't open menu '{Menu}': {Reason}", opener == DeckRuntime.NoControl ? "The PC" : opener, name,
-                opens is null ? "there is no menu with that name" : kind is null ? $"unknown kind '{opens.Show}'" : "menus can't be shown here");
+                opens is null ? T("there is no menu with that name", "es gibt kein Menü mit diesem Namen") : kind is null ? T($"unknown kind '{opens.Show}'", $"unbekannte Art „{opens.Show}“") : T("menus can't be shown here", "Menüs lassen sich hier nicht zeigen"));
             return false;
         }
         if (_provider.GetService<Integrations>()?.IsMenuOff(opens) == true)

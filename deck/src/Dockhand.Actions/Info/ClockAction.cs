@@ -1,3 +1,4 @@
+using Dockhand.Core;
 using System.ComponentModel;
 using System.Globalization;
 using Dockhand.Core.Actions;
@@ -21,6 +22,10 @@ public sealed class ClockSettings
 /// <summary>info.clock: time and date, redrawn every few seconds (uploaded only when it changes).</summary>
 public sealed class ClockAction : DeckAction<ClockSettings>
 {
+    /// <summary>The day with the dot it has in German. What is written in the profile stays the same in both languages.</summary>
+    internal static string DateText(DateTime now, string format) =>
+        now.ToString(Texts.German ? format.Replace("d MMM", "d. MMM", StringComparison.Ordinal) : format, Texts.ClockCulture);
+
     public override Task OnAppearAsync()
     {
         RedrawEvery(TimeSpan.FromSeconds(5));
@@ -31,9 +36,9 @@ public sealed class ClockAction : DeckAction<ClockSettings>
     {
         var now = DateTime.Now;
         canvas.Surface(Theme.Accent);
-        canvas.Text(now.ToString(Settings.Format, CultureInfo.CurrentCulture), KeyCanvas.Center, Settings.DateFormat is null or "" or ClockSettings.NoDate ? 86 : 76, 44, Theme.Text, FontWeight.Bold);
+        canvas.Text(now.ToString(Settings.Format, Texts.ClockCulture), KeyCanvas.Center, Settings.DateFormat is null or "" or ClockSettings.NoDate ? 86 : 76, 44, Theme.Text, FontWeight.Bold);
         if (Settings.DateFormat is { Length: > 0 } date and not ClockSettings.NoDate)
-            canvas.Text(now.ToString(date, CultureInfo.CurrentCulture), KeyCanvas.Center, 112, 20, Theme.Dim, FontWeight.SemiBold);
+            canvas.Text(DateText(now, date), KeyCanvas.Center, 112, 20, Theme.Dim, FontWeight.SemiBold);
     }
 
     public override void RenderPlaceholder(KeyCanvas canvas) => Render(canvas);

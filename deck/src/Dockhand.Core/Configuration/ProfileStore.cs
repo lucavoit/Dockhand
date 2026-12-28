@@ -40,7 +40,9 @@ public sealed class ProfileStore : IDisposable
     {
         try
         {
-            var profile = ProfileJson.Parse(File.ReadAllText(Path));
+            var json = File.ReadAllText(Path);
+            Texts.Use(ProfileJson.LanguageOf(json));
+            var profile = ProfileJson.Parse(json);
             Current = profile;
             _log.LogInformation("Profile reloaded: {Pages} page(s)", profile.Pages.Count);
             Changed?.Invoke(profile);
@@ -56,13 +58,18 @@ public sealed class ProfileStore : IDisposable
         try
         {
             if (File.Exists(Path))
-                return ProfileJson.Parse(File.ReadAllText(Path));
+            {
+                var json = File.ReadAllText(Path);
+                Texts.Use(ProfileJson.LanguageOf(json));
+                return ProfileJson.Parse(json);
+            }
             _log.LogWarning("No profile at {Path}; starting with an empty deck. See profile.example.json.", Path);
         }
         catch (Exception ex)
         {
             _log.LogError("Could not read {Path}: {Message}", Path, ex.Message);
         }
+        Texts.Use(null);
         return ProfileJson.Parse("{}");
     }
 

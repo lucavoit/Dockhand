@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Rings;
 
@@ -49,5 +50,9 @@ public readonly record struct RingInput(RingModifiers Modifiers, RingButton? But
     public override string ToString() => string.Join('+', Parts(Button is { } b ? b + Click : Key ?? ""));
 
     /// <summary>For people: "Ctrl + Right mouse button".</summary>
-    public string Describe() => string.Join(" + ", Parts(Button is { } b ? $"{b} mouse button" : Key ?? ""));
+    public string Describe() => Texts.Keys(string.Join(" + ", Parts(Button is { } b ? T($"{b} mouse button", b switch
+    {
+        RingButton.Left => "Linke Maustaste", RingButton.Right => "Rechte Maustaste", RingButton.Middle => "Mittlere Maustaste",
+        RingButton.Back => "Maustaste Zurück", _ => "Maustaste Vorwärts",
+    }) : Key ?? "")));
 }

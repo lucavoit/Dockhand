@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Dockhand.Core.Actions;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Departures;
 
@@ -50,7 +51,7 @@ public sealed class NextDepartureAction(DepartureService departures) : DeckActio
     public override void RenderPlaceholder(KeyCanvas canvas)
     {
         var now = DateTimeOffset.Now;
-        Message(canvas, Settings.RouteAt(now).IsSet ? "\u2026" : "Pick your stops", now);
+        Message(canvas, Settings.RouteAt(now).IsSet ? "\u2026" : T("Pick your stops", "Wähl deine Haltestellen"), now);
     }
 
     private void Message(KeyCanvas canvas, string text, DateTimeOffset now)
@@ -75,7 +76,7 @@ public sealed class NextDepartureAction(DepartureService departures) : DeckActio
         var board = departures.Board(Settings);
         if (Settings.Next(board, now).FirstOrDefault(r => !r.Departure.Cancelled) is not { } next)
         {
-            Message(canvas, board.Error ?? (board.At is null ? "\u2026" : "Nothing leaves soon"), now);
+            Message(canvas, board.Error ?? (board.At is null ? "\u2026" : T("Nothing leaves soon", "Bald fährt nichts")), now);
             return;
         }
         var d = next.Departure;
@@ -103,7 +104,7 @@ public sealed class NextDepartureAction(DepartureService departures) : DeckActio
         }
         var name = Name(now);
         // Late or leaving is more important than where it goes.
-        var note = old ? "no connection" : next.TimeToGo ? "go now" : d is { Live: true, DelayMinutes: not 0 } ? DepartureText.Delay(d) : name is null ? "" : canvas.Fit(name, 120, 16, FontWeight.SemiBold);
+        var note = old ? T("no connection", "keine Verbindung") : next.TimeToGo ? T("go now", "jetzt los") : d is { Live: true, DelayMinutes: not 0 } ? DepartureText.Delay(d) : name is null ? "" : canvas.Fit(name, 120, 16, FontWeight.SemiBold);
         canvas.Text(note, KeyCanvas.Center, 126, 16, !old && (next.TimeToGo || d is { Live: true, DelayMinutes: > 0 }) ? Theme.Warn : Theme.Dim, FontWeight.SemiBold);
     }
 }

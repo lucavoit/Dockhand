@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rings;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -23,13 +24,13 @@ internal sealed partial class Inspector
     /// <summary>All ways to open a menu in one list, each with a cross, and one place to add another.</summary>
     private void BuildOpening(string name, DeckMenu menu, bool ring)
     {
-        var card = Section("How it opens");
+        var card = Section(T("How it opens", "So öffnet es sich"));
         var everywhere = menu.Preset == ReadyMadeMenus.Everywhere;
         var openers = _session.Document.OpenersOf(name);
         var triggers = menu.OpenWith ?? [];
         var hasApps = menu.Apps is { Count: > 0 };
         if (openers.Count == 0 && triggers.Count == 0 && !hasApps)
-            card.Children.Add(new TextBlock { Text = "Nothing opens this menu yet.", Foreground = Ui.AmberInk, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            card.Children.Add(new TextBlock { Text = T("Nothing opens this menu yet.", "Dieses Menü lässt sich noch nicht öffnen."), Foreground = Ui.AmberInk, FontSize = 12, TextWrapping = TextWrapping.Wrap });
 
         var list = new StackPanel { Spacing = 6, Name = "MenuOpeners" };
         for (var i = 0; i < triggers.Count; i++)
@@ -42,8 +43,8 @@ internal sealed partial class Inspector
             var (page, control) = openers[i];
             var slot = _session.Document.Get(page, control);
             bool Opens(string? other) => string.Equals(other, name, StringComparison.OrdinalIgnoreCase);
-            var press = Opens(slot?.Menu) ? "" : Opens(slot?.Double?.Menu) ? ", double press" : ", long press";
-            var link = Ui.Button($"{Heading(control)} on {page}{press}", "ghost", "Go there");
+            var press = Opens(slot?.Menu) ? "" : Opens(slot?.Double?.Menu) ? T(", double press", ", doppelt drücken") : T(", long press", ", lang drücken");
+            var link = Ui.Button(T($"{Heading(control)} on {page}{press}", $"{Heading(control)} auf {page}{press}"), "ghost", T("Go there", "Dorthin"));
             link.Name = $"OpenedBy_{i}";
             link.HorizontalAlignment = HorizontalAlignment.Stretch;
             link.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -64,12 +65,12 @@ internal sealed partial class Inspector
         card.Children.Add(list);
 
         var ways = new List<Button>();
-        var shortcut = Way("AddOpener", "keyboard", "Shortcut or mouse button");
+        var shortcut = Way("AddOpener", "keyboard", T("Shortcut or mouse button", "Tastenkürzel oder Maustaste"));
         ways.Add(shortcut);
         var target = _session.Selected;
         if (!string.Equals(_session.SlotOf(target)?.Menu, name, StringComparison.OrdinalIgnoreCase))
         {
-            var open = Way("OpenWithSelected", "grid-2x2", $"{Heading(target)} on {_session.Page}", "The control you selected last. Or drag the menu from below onto any other.");
+            var open = Way("OpenWithSelected", "grid-2x2", T($"{Heading(target)} on {_session.Page}", $"{Heading(target)} auf {_session.Page}"), T("The control you selected last. Or drag the menu from below onto any other.", "Was du zuletzt ausgewählt hast. Oder zieh das Menü von unten auf etwas anderes."));
             open.Click += (_, _) =>
             {
                 _session.SetMenu(target, name);
@@ -79,7 +80,7 @@ internal sealed partial class Inspector
         }
         if (!everywhere && !hasApps && !_addingApps)
         {
-            var some = Way("AddMenuApps", "app-window", $"In certain programs, instead of \u201C{_session.EverywhereMenu}\u201D");
+            var some = Way("AddMenuApps", "app-window", T($"In certain programs, instead of \u201C{_session.EverywhereMenu}\u201D", $"In bestimmten Programmen, statt „{_session.EverywhereMenu}“"));
             some.Click += (_, _) =>
             {
                 _addingApps = true;
@@ -87,7 +88,7 @@ internal sealed partial class Inspector
             };
             ways.Add(some);
         }
-        var add = Offer("Add a way to open it", "AddOpening", ways);
+        var add = Offer(T("Add a way to open it", "Weg zum Öffnen hinzufügen"), "AddOpening", ways);
         shortcut.Click += (_, _) => card.Children[card.Children.IndexOf(add)] = OpenerRecorder(name, -1);
         card.Children.Add(add);
 
@@ -96,7 +97,7 @@ internal sealed partial class Inspector
         var own = _session.Document.Profile.Menus.Where(m => m.Value.Apps is { Count: > 0 }).Select(m => m.Key).ToList();
         if (own.Count == 0)
             return;
-        card.Children.Add(Note("In some programs another menu opens in its place, with the same shortcuts, mouse buttons and keys:"));
+        card.Children.Add(Note(T("In some programs another menu opens in its place, with the same shortcuts, mouse buttons and keys:", "In manchen Programmen öffnet sich stattdessen ein anderes Menü, mit denselben Tastenkürzeln, Maustasten und Tasten:")));
         var links = new WrapPanel { Name = "MenusInPlace" };
         foreach (var other in own)
         {
@@ -122,7 +123,7 @@ internal sealed partial class Inspector
             Grid.SetColumn(how, 2);
             row.Children.Add(how);
         }
-        var cross = Ui.Button("", "ghost", "Remove");
+        var cross = Ui.Button("", "ghost", T("Remove", "Entfernen"));
         cross.Name = removeName;
         cross.Content = IconView("x", 14);
         cross.Padding = new Thickness(7);
@@ -137,13 +138,13 @@ internal sealed partial class Inspector
     private StackPanel AppsRow(string name, IReadOnlyList<string> apps)
     {
         var shared = (_session.MenuOf(_session.EverywhereMenu)?.OpenWith ?? []).Select(t => RingInput.TryParse(t.Input, out var input) ? Way(t.How, input.Value) : null).OfType<string>().ToList();
-        var row = WayRow("app-window", new TextBlock { Text = "In these programs", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 6) }, null, "RemoveMenuApps", () =>
+        var row = WayRow("app-window", new TextBlock { Text = T("In these programs", "In diesen Programmen"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 6) }, null, "RemoveMenuApps", () =>
         {
             _addingApps = false;
             _session.SetMenuApps(name, []);
             Rebuild();
         });
-        var change = Ui.Link($"Change that in \u201C{_session.EverywhereMenu}\u201D", "EditEverywhere");
+        var change = Ui.Link(T($"Change that in \u201C{_session.EverywhereMenu}\u201D", $"Das änderst du in „{_session.EverywhereMenu}“"), "EditEverywhere");
         change.Margin = new Thickness(-8, -4, 0, 0);
         change.Click += (_, _) => _session.EditMenu(_session.EverywhereMenu);
         return new StackPanel
@@ -155,7 +156,7 @@ internal sealed partial class Inspector
                 new StackPanel
                 {
                     Spacing = 6, Margin = new Thickness(26, 0, 0, 0),
-                    Children = { MenuApps(name, apps), Note($"It opens in place of \u201C{_session.EverywhereMenu}\u201D" + (shared.Count == 0 ? "." : $": {string.Join(", or ", shared)}.")), change },
+                    Children = { MenuApps(name, apps), Note(T($"It opens in place of \u201C{_session.EverywhereMenu}\u201D", $"Es öffnet sich statt „{_session.EverywhereMenu}“") + (shared.Count == 0 ? "." : $": {string.Join(T(", or ", " oder "), shared)}.")), change },
                 },
             },
         };
@@ -164,6 +165,8 @@ internal sealed partial class Inspector
     /// <summary>"hold the middle mouse button", "press Ctrl + Alt + Space".</summary>
     private static string Way(string how, RingInput input)
     {
+        if (German)
+            return input.Describe() + how switch { MenuTrigger.Hold => " halten", MenuTrigger.Double => input.IsMouse ? " doppelt klicken" : " zweimal drücken", _ => input.IsMouse ? " klicken" : " drücken" };
         var name = input.IsMouse ? input.Describe().Replace("Middle", "middle").Replace("Right", "right").Replace("Left", "left").Replace("Back", "back").Replace("Forward", "forward") : input.Describe();
         name = input is { IsMouse: true, Modifiers: RingModifiers.None } ? "the " + name : name;
         return how switch { MenuTrigger.Hold => "hold ", MenuTrigger.Double => input.IsMouse ? "double-click " : "press ", _ => input.IsMouse ? "click " : "press " } + name
@@ -176,7 +179,7 @@ internal sealed partial class Inspector
         var chips = new WrapPanel { Name = "MenuApps" };
         foreach (var app in apps)
         {
-            var chip = Ui.Button(app + "  \u2715", "ghost", "Remove");
+            var chip = Ui.Button(app + "  \u2715", "ghost", T("Remove", "Entfernen"));
             chip.Margin = new Thickness(0, 0, 6, 6);
             chip.Click += (_, _) => _session.SetMenuApps(name, apps.Where(a => a != app));
             chips.Children.Add(chip);
@@ -184,7 +187,7 @@ internal sealed partial class Inspector
         chips.IsVisible = apps.Count > 0;
         var pick = new ComboBox
         {
-            Name = "MenuAppPicker", PlaceholderText = "Add an open app\u2026", HorizontalAlignment = HorizontalAlignment.Stretch,
+            Name = "MenuAppPicker", PlaceholderText = T("Add an open app\u2026", "Offene App hinzufügen…"), HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemsSource = EditorSession.OpenPrograms().Except(apps, StringComparer.OrdinalIgnoreCase).ToList(),
         };
         // Afterwards: adding one replaces this form, while the list still closes.
@@ -193,7 +196,7 @@ internal sealed partial class Inspector
             if (!_building && pick.SelectedItem is string app)
                 Dispatcher.UIThread.Post(() => _session.SetMenuApps(name, apps.Append(app)));
         };
-        var typed = new TextBox { Name = "MenuAppName", PlaceholderText = "or type it and press Enter: Code.exe" };
+        var typed = new TextBox { Name = "MenuAppName", PlaceholderText = T("or type it and press Enter: Code.exe", "oder tippen und Enter: Code.exe") };
         typed.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(typed.Text))
@@ -206,7 +209,7 @@ internal sealed partial class Inspector
     private StackPanel OpenerRow(string menu, int index, MenuTrigger opener, RingInput input, bool ring)
     {
         var open = _openOpener == index;
-        var caps = Ui.Button("", "ghost", open ? "Hide the details" : "Details");
+        var caps = Ui.Button("", "ghost", open ? T("Hide the details", "Details ausblenden") : T("Details", "Details"));
         caps.Name = $"Opener_{index}";
         caps.HorizontalAlignment = HorizontalAlignment.Stretch;
         caps.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -220,14 +223,14 @@ internal sealed partial class Inspector
             Rebuild();
         };
         var hows = input.IsMouse
-            ? new[] { (MenuTrigger.Hold, "Hold"), (MenuTrigger.Press, "Click"), (MenuTrigger.Double, "Double-click") }
-            : [(MenuTrigger.Hold, "Hold"), (MenuTrigger.Press, "Press"), (MenuTrigger.Double, "Press twice")];
+            ? new[] { (MenuTrigger.Hold, T("Hold", "Halten")), (MenuTrigger.Press, T("Click", "Klicken")), (MenuTrigger.Double, T("Double-click", "Doppelklick")) }
+            : [(MenuTrigger.Hold, T("Hold", "Halten")), (MenuTrigger.Press, T("Press", "Drücken")), (MenuTrigger.Double, T("Press twice", "Zweimal drücken"))];
         var how = new ComboBox
         {
             Name = $"OpenerHow_{index}", ItemsSource = hows.Select(h => h.Item2).ToList(), Width = 118, VerticalAlignment = VerticalAlignment.Center,
             SelectedIndex = Math.Max(0, Array.FindIndex(hows, h => h.Item1 == opener.How)),
         };
-        Avalonia.Automation.AutomationProperties.SetName(how, $"How {input.Describe()} opens it");
+        Avalonia.Automation.AutomationProperties.SetName(how, T($"How {input.Describe()} opens it", $"Wie {input.Describe()} es öffnet"));
         how.SelectionChanged += (_, _) =>
         {
             if (!_building && how.SelectedIndex >= 0)
@@ -244,7 +247,7 @@ internal sealed partial class Inspector
         var details = new StackPanel { Spacing = 5, Margin = new Thickness(26, 0, 0, 6), Children = { Note(AboutOpener(opener.How, input, ring)) } };
         if (input.IsMouse)
         {
-            var full = new CheckBox { Name = $"OpenerFull_{index}", IsChecked = opener.InFullScreen, Content = new TextBlock { Text = "Also in full-screen programs, such as games", FontSize = 12, Foreground = Ui.Dim } };
+            var full = new CheckBox { Name = $"OpenerFull_{index}", IsChecked = opener.InFullScreen, Content = new TextBlock { Text = T("Also in full-screen programs, such as games", "Auch in Programmen im Vollbild, etwa Spielen"), FontSize = 12, Foreground = Ui.Dim } };
             full.IsCheckedChanged += (_, _) =>
             {
                 if (!_building)
@@ -252,7 +255,7 @@ internal sealed partial class Inspector
             };
             details.Children.Add(full);
         }
-        var change = Ui.Link(input.IsMouse ? "Use another button or shortcut" : "Use another shortcut or button", $"ChangeOpener_{index}");
+        var change = Ui.Link(input.IsMouse ? T("Use another button or shortcut", "Andere Taste oder anderes Kürzel nehmen") : T("Use another shortcut or button", "Anderes Kürzel oder andere Taste nehmen"), $"ChangeOpener_{index}");
         change.Margin = new Thickness(-8, 0, 0, 0);
         change.Click += (_, _) => stack.Children[0] = OpenerRecorder(menu, index);
         details.Children.Add(change);
@@ -264,28 +267,28 @@ internal sealed partial class Inspector
     private static string AboutOpener(string how, RingInput input, bool ring)
     {
         if (input.IsMouse && OperatingSystem.IsLinux()) // no desktop there lets a program take them from the others
-            return "Mouse buttons can't open menus on Linux. Use a shortcut instead.";
+            return T("Mouse buttons can't open menus on Linux. Use a shortcut instead.", "Maustasten können unter Linux keine Menüs öffnen. Nimm stattdessen ein Tastenkürzel.");
         var choose = how == MenuTrigger.Hold
-            ? ring ? " Let go to choose." : " Turn the mouse wheel meanwhile, and let go to choose."
-            : ring ? " It stays open until you click or press Esc." : " Choose with the arrow keys and Enter, or the mouse wheel and a click.";
+            ? ring ? T(" Let go to choose.", " Loslassen wählt aus.") : T(" Turn the mouse wheel meanwhile, and let go to choose.", " Dreh dabei am Mausrad und lass los, um auszuwählen.")
+            : ring ? T(" It stays open until you click or press Esc.", " Es bleibt offen, bis du klickst oder Esc drückst.") : T(" Choose with the arrow keys and Enter, or the mouse wheel and a click.", " Wähl mit den Pfeiltasten und Enter, oder mit Mausrad und Klick.");
         return (how, input) switch
         {
-            (MenuTrigger.Hold, { IsMouse: true, Button: RingButton.Middle, Modifiers: RingModifiers.None }) => "A quick click still does its normal job. Dragging with this button won't work any more, for example in 3D programs.",
-            (MenuTrigger.Hold, { IsMouse: true }) => "A quick click still does its normal job.",
-            (MenuTrigger.Double, { IsMouse: true }) => "A single click still works, but a moment later.",
-            (_, { IsMouse: true }) => "This click no longer does its normal job.",
-            _ => "Other programs no longer get this shortcut.",
+            (MenuTrigger.Hold, { IsMouse: true, Button: RingButton.Middle, Modifiers: RingModifiers.None }) => T("A quick click still does its normal job. Dragging with this button won't work any more, for example in 3D programs.", "Ein kurzer Klick tut weiterhin das Übliche. Ziehen mit dieser Taste geht nicht mehr, etwa in 3D-Programmen."),
+            (MenuTrigger.Hold, { IsMouse: true }) => T("A quick click still does its normal job.", "Ein kurzer Klick tut weiterhin das Übliche."),
+            (MenuTrigger.Double, { IsMouse: true }) => T("A single click still works, but a moment later.", "Ein einzelner Klick geht weiterhin, aber einen Moment später."),
+            (_, { IsMouse: true }) => T("This click no longer does its normal job.", "Dieser Klick tut nicht mehr das Übliche."),
+            _ => T("Other programs no longer get this shortcut.", "Andere Programme bekommen dieses Tastenkürzel nicht mehr."),
         } + choose;
     }
 
     /// <summary>Waits for a shortcut, or a mouse click into it.</summary>
     private Border OpenerRecorder(string menu, int index)
     {
-        var title = new TextBlock { Name = "OpenerText", Text = "Press a shortcut, or click here with a mouse button", FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+        var title = new TextBlock { Name = "OpenerText", Text = T("Press a shortcut, or click here with a mouse button", "Drück ein Tastenkürzel, oder klick hier mit einer Maustaste"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
         var box = new Border
         {
             Name = "OpenerRecorder", Focusable = true, Background = Ui.AmberSoft, BorderBrush = Ui.AmberLine, BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 14),
-            Child = new StackPanel { Spacing = 3, Children = { title, new TextBlock { Text = "Hold Ctrl, Alt or Shift with it if you like. Esc cancels.", Foreground = Ui.Dim, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap } } },
+            Child = new StackPanel { Spacing = 3, Children = { title, new TextBlock { Text = T("Hold Ctrl, Alt or Shift with it if you like. Esc cancels.", "Halte Strg, Alt oder Umschalt dazu, wenn du willst. Esc bricht ab."), Foreground = Ui.Dim, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap } } },
         };
         var done = false;
         void Take(string text)
@@ -323,9 +326,9 @@ internal sealed partial class Inspector
             else if (ChordCapture.Format(e.Key, e.KeyModifiers) is { } chord)
                 Take(chord);
             else if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.System)
-                title.Text = "\u2026 and now a key or a mouse button";
+                title.Text = T("\u2026 and now a key or a mouse button", "… und jetzt eine Taste oder Maustaste");
             else
-                title.Text = "This key can't be used in a shortcut";
+                title.Text = T("This key can't be used in a shortcut", "Diese Taste geht nicht in einem Tastenkürzel");
         }, RoutingStrategies.Tunnel);
         box.PointerPressed += (_, e) =>
         {

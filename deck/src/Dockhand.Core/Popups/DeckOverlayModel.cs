@@ -1,6 +1,7 @@
 using Dockhand.Core.Runtime;
 using Dockhand.Device;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Core.Popups;
 
@@ -280,7 +281,7 @@ public sealed class DeckOverlayModel
         if (Device is null)
         {
             paint.Color = Dim;
-            canvas.DrawText("no deck", Margin + panel.Width - Pad - 56, Margin + Pad + 17, SKTextAlign.Right, font, paint);
+            canvas.DrawText(T("no deck", "kein Deck"), Margin + panel.Width - Pad - 56, Margin + Pad + 17, SKTextAlign.Right, font, paint);
         }
 
         for (var row = 0; row < Rows; row++)
@@ -289,7 +290,7 @@ public sealed class DeckOverlayModel
                     PaintCell(canvas, CellRect(row, col), control, (row, col) == _at, font, paint);
 
         paint.Color = Dim;
-        canvas.DrawText("1\u20139 \u00B7 arrows \u00B7 Enter \u00B7 Tab pages \u00B7 \u2212/+ knob \u00B7 Esc",
+        canvas.DrawText(T("1\u20139 \u00B7 arrows \u00B7 Enter \u00B7 Tab pages \u00B7 \u2212/+ knob \u00B7 Esc", "1–9 · Pfeile · Enter · Tab: Seiten · −/+ Regler · Esc"),
             Margin + panel.Width / 2, Margin + panel.Height - Pad + 2, SKTextAlign.Center, new SKFont(face, 10), paint);
         canvas.Restore();
     }
@@ -319,7 +320,7 @@ public sealed class DeckOverlayModel
             paint.Color = Cell;
             canvas.DrawRoundRect(round, paint);
             paint.Color = Text;
-            var label = control.Type == ControlType.Button ? $"{_keys + control.Index + 1}  Button" : $"\u2039     Knob {control.Index + 1}     \u203A";
+            var label = control.Type == ControlType.Button ? T($"{_keys + control.Index + 1}  Button", $"{_keys + control.Index + 1}  Knopf") : T($"\u2039     Knob {control.Index + 1}     \u203A", $"‹     Regler {control.Index + 1}     ›");
             canvas.DrawText(label, r.MidX, r.MidY + 4.5f, SKTextAlign.Center, font, paint);
         }
         if (selected)

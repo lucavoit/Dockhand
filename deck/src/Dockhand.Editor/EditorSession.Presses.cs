@@ -3,6 +3,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Remote;
 using Dockhand.Device;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -53,10 +54,10 @@ public sealed partial class EditorSession
     /// <summary>Why an action can't be a double or long press, or null if it can.</summary>
     public string? WhyNotExtra(string actionId) => Catalog.Registry.Get(actionId) switch
     {
-        null => "Not available",
-        { Placement: ActionPlacement.Knob } => "Needs turning",
-        { CanPress: false } => "Only shows something",
-        _ => Catalog.ForMenus.Any(a => a.Id == actionId) ? null : "Needs a key of its own",
+        null => T("Not available", "Nicht verfügbar"),
+        { Placement: ActionPlacement.Knob } => T("Needs turning", "Muss gedreht werden"),
+        { CanPress: false } => T("Only shows something", "Zeigt nur etwas an"),
+        _ => Catalog.ForMenus.Any(a => a.Id == actionId) ? null : T("Needs a key of its own", "Braucht eine eigene Taste"),
     };
 
     public bool AssignExtra(Control control, ControlRow row, string actionId)

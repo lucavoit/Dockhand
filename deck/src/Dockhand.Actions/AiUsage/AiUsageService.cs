@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using Dockhand.Core.Services;
 using Microsoft.Extensions.Logging;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.AiUsage;
 
 public sealed record UsageSnapshot(ClaudeUsage? Claude, string? ClaudeError, CopilotQuota? Copilot, string? CopilotError, bool CopilotNeedsSignIn = false)
 {
-    public static readonly UsageSnapshot Empty = new(null, "Loading", null, "Loading");
+    public static UsageSnapshot Empty => new(null, T("Loading", "Lädt"), null, T("Loading", "Lädt"));
 }
 
 /// <summary>
@@ -46,7 +47,7 @@ public sealed class AiUsageService(ClaudeUsageReader claude, CopilotQuotaClient 
         // Dockhand itself has no console, so the command opens its own (--window).
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Unknown executable path.");
         using var process = Process.Start(new ProcessStartInfo(exe, "copilot-login --window") { UseShellExecute = true })
-            ?? throw new InvalidOperationException("Could not start the sign-in.");
+            ?? throw new InvalidOperationException(T("Could not start the sign-in.", "Die Anmeldung ließ sich nicht starten."));
         await process.WaitForExitAsync(ct);
     };
 

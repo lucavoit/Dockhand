@@ -10,6 +10,7 @@ using Dockhand.Core.Actions;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Connect;
 using Control = Avalonia.Controls.Control;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
@@ -49,13 +50,13 @@ internal sealed class Shelf : UserControl
     private readonly Action<Control, DragItem> _draggable;
     private readonly Action<DragItem> _picked;
 
-    private readonly Button _actionsTab = Ui.Button("Actions", "tab", "What keys can show and do");
-    private readonly Button _menusTab = Ui.Button("Menus", "tab", "Small windows on your screen: a press opens one, a knob turns and chooses");
+    private readonly Button _actionsTab = Ui.Button(T("Actions", "Aktionen"), "tab", T("What keys can show and do", "Was Tasten zeigen und tun können"));
+    private readonly Button _menusTab = Ui.Button(T("Menus", "Menüs"), "tab", T("Small windows on your screen: a press opens one, a knob turns and chooses", "Kleine Fenster am Bildschirm: Ein Druck öffnet eines, ein Regler dreht und wählt"));
     private readonly TextBlock _title = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0) };
     private readonly TextBlock _note = new() { Name = "ShelfNote", FontSize = 12, Foreground = Ui.AmberInk, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Spacing = 2, Name = "ShelfGroups" };
     private readonly ScrollViewer _groups;
-    private readonly TextBox _search = new() { Name = "ShelfSearch", PlaceholderText = "Search actions", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _search = new() { Name = "ShelfSearch", PlaceholderText = T("Search actions", "Aktionen suchen"), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _tiles = new() { Name = "ShelfTiles", Orientation = Orientation.Horizontal, Spacing = 14 };
     private readonly ScrollViewer _scroll;
     private readonly ContentControl _app = new() { VerticalAlignment = VerticalAlignment.Top };
@@ -171,11 +172,11 @@ internal sealed class Shelf : UserControl
     /// <summary>The names and explanations of <see cref="SaverTile.Kinds"/>.</summary>
     internal static (string Name, string About) SaverText(string? kind) => kind switch
     {
-        SaverTile.Clock => ("Clock", "The time."),
-        SaverTile.Date => ("Date", "Weekday, day and month."),
-        SaverTile.Text => ("Text", "Your own words, with an icon if you like."),
-        SaverTile.Picture => ("Picture or GIF", "Fills one key."),
-        _ => ("Only the background", "Dockhand doesn't show this on the screensaver."),
+        SaverTile.Clock => (T("Clock", "Uhr"), T("The time.", "Die Uhrzeit.")),
+        SaverTile.Date => (T("Date", "Datum"), T("Weekday, day and month.", "Wochentag, Tag und Monat.")),
+        SaverTile.Text => (T("Text", "Text"), T("Your own words, with an icon if you like.", "Deine eigenen Worte, auf Wunsch mit Symbol.")),
+        SaverTile.Picture => (T("Picture or GIF", "Bild oder GIF"), T("Fills one key.", "Füllt eine Taste.")),
+        _ => (T("Only the background", "Nur der Hintergrund"), T("Dockhand doesn't show this on the screensaver.", "Dockhand zeigt das nicht am Bildschirmschoner.")),
     };
 
     /// <summary>On the screensaver page, only what it can show; no actions, no menus, no search.</summary>
@@ -183,13 +184,13 @@ internal sealed class Shelf : UserControl
     {
         _actionsTab.IsVisible = _menusTab.IsVisible = _groups.IsVisible = _search.IsVisible = false;
         _title.IsVisible = true;
-        _title.Text = "What a key can show";
+        _title.Text = T("What a key can show", "Was eine Taste zeigen kann");
         if (_shown != "saver")
         {
             (_shown, _note.Text) = ("saver", "");
             FillApp(null);
             _tiles.Children.Clear();
-            AddSection("Only these, because anyone can see the deck while the PC is locked.", SaverTile.Kinds.Select(kind =>
+            AddSection(T("Only these, because anyone can see the deck while the PC is locked.", "Nur diese, weil jeder das Deck sehen kann, während der PC gesperrt ist."), SaverTile.Kinds.Select(kind =>
                 Tile(new DragItem(DragKind.Saver, kind), SaverText(kind).Name, null, SaverText(kind).About, new Bitmap(new MemoryStream(EditorSession.SaverTilePicture(kind))), false, null)));
         }
         Mark();
@@ -223,11 +224,11 @@ internal sealed class Shelf : UserControl
         _actionsTab.Classes.Set("selected", !menus);
         _menusTab.Classes.Set("selected", menus);
         _groups.IsVisible = !menus;
-        _search.PlaceholderText = menus ? "Search menus" : "Search actions";
+        _search.PlaceholderText = menus ? T("Search menus", "Menüs suchen") : T("Search actions", "Aktionen suchen");
         var extra = _session.OnExtra;
         var carousel = _session.FillingCarousel;
         _title.IsVisible = filling is not null || extra || carousel;
-        _title.Text = carousel ? $"for the carousel on {Inspector.NameOf(_session.Selected).ToLowerInvariant()}" : filling is not null ? _session.EntryAt(filling, new EntryPlace(_session.FillingFan)) is { } fan ? $"Drag into \u201C{_session.Catalog.FaceOf(fan).Face.Label}\u201D in \u201C{filling}\u201D" : $"Drag into \u201C{filling}\u201D" : $"for {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "double" : "long")} press";
+        _title.Text = carousel ? T($"for the carousel on {Inspector.NameOf(_session.Selected).ToLowerInvariant()}", $"für das Karussell auf {Inspector.NameOf(_session.Selected)}") : filling is not null ? _session.EntryAt(filling, new EntryPlace(_session.FillingFan)) is { } fan ? T($"Drag into \u201C{_session.Catalog.FaceOf(fan).Face.Label}\u201D in \u201C{filling}\u201D", $"In „{_session.Catalog.FaceOf(fan).Face.Label}“ in „{filling}“ ziehen") : T($"Drag into \u201C{filling}\u201D", $"In „{filling}“ ziehen") : T($"for {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "double" : "long")} press", $"für {Inspector.NameOf(_session.Selected)}, {(_session.Row == ControlRow.Double ? "doppelt" : "lang")} drücken");
 
         var actions = (filling is null ? _session.Catalog.Registry.Offered : _session.Catalog.ForMenus).ToList();
         var apps = _session.Catalog.ConnectedApps;
@@ -282,7 +283,7 @@ internal sealed class Shelf : UserControl
             chip.Click += (_, _) => ShowGroup(id);
             _chips.Children.Add(chip);
         }
-        Chip("", "All");
+        Chip("", T("All", "Alle"));
         foreach (var group in actions.Where(a => a.AppId is null).Select(a => a.Group).OfType<string>().Distinct())
             Chip(group, group);
         var used = apps.Where(a => actions.Any(r => r.AppId == a.Id)).ToList();
@@ -295,7 +296,7 @@ internal sealed class Shelf : UserControl
     private void FillActions(List<DeckActionRegistration> actions, string search, IReadOnlyList<ConnectAppFile> apps, Func<DeckActionRegistration, bool> fits)
     {
         var names = apps.ToDictionary(a => a.Id, StringComparer.OrdinalIgnoreCase);
-        string GroupOf(DeckActionRegistration a) => a.AppId is { } id ? names.GetValueOrDefault(id)?.Name ?? id : a.Group ?? "Other";
+        string GroupOf(DeckActionRegistration a) => a.AppId is { } id ? names.GetValueOrDefault(id)?.Name ?? id : a.Group ?? T("Other", "Andere");
         bool Matches(DeckActionRegistration a) => search.Length > 0
             // A search looks everywhere, whatever group is picked.
             ? new[] { a.DisplayName, a.Description, GroupOf(a), a.Id }.Any(t => t?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)
@@ -304,7 +305,7 @@ internal sealed class Shelf : UserControl
         {
             var tip = action.Description ?? "";
             if (action.Placement == ActionPlacement.Knob)
-                tip += (tip.Length > 0 ? "\n" : "") + "Turning it needs a knob.";
+                tip += (tip.Length > 0 ? "\n" : "") + T("Turning it needs a knob.", "Zum Drehen braucht es einen Regler.");
             var tile = Tile(new DragItem(DragKind.Action, action.Id), action.DisplayName, null, tip,
                 PictureOf(action.Id, action, () => _session.Catalog.Preview(new Slot { Action = action.Id }, _session.DeckStyle?.WithScene(null))),
                 round: action.Placement == ActionPlacement.Knob, action.AppId is { } id ? names.GetValueOrDefault(id) : null);
@@ -316,22 +317,22 @@ internal sealed class Shelf : UserControl
         var matching = actions.Where(Matches).ToList();
         var shown = matching.Where(a => _all || fits(a)).ToList();
         if (search.Length > 0)
-            AddSection("Results", shown.Select(a => ActionTile(a)));
+            AddSection(T("Results", "Ergebnisse"), shown.Select(a => ActionTile(a)));
         else
         {
             if (_group.Length == 0)
-                AddSection("Recently used", _session.Recent.Select(id => shown.FirstOrDefault(a => a.Id == id)).OfType<DeckActionRegistration>().Select(a => ActionTile(a, recent: true)));
+                AddSection(T("Recently used", "Zuletzt verwendet"), _session.Recent.Select(id => shown.FirstOrDefault(a => a.Id == id)).OfType<DeckActionRegistration>().Select(a => ActionTile(a, recent: true)));
             foreach (var group in shown.GroupBy(GroupOf))
                 AddSection(group.Key, group.Select(a => ActionTile(a)));
         }
         var off = search.Length == 0 || _session.FillingMenu is not null ? [] : AddOff(_session.Catalog.Registry.All.Where(Matches).Select(a => _session.OffOf(a.Id, null)));
         if (matching.Count == 0 && off.Count == 0)
-            _tiles.Children.Add(new TextBlock { Text = "Nothing matches. Try another word.", Foreground = Ui.Dim, Margin = new Thickness(10, 30) });
+            _tiles.Children.Add(new TextBlock { Text = T("Nothing matches. Try another word.", "Nichts passt. Versuch ein anderes Wort."), Foreground = Ui.Dim, Margin = new Thickness(10, 30) });
 
         var hidden = matching.Count(a => !fits(a));
         if (hidden == 0)
             return;
-        var more = Ui.Button(_all ? "Hide what doesn't fit" : $"Show {hidden} more", "ghost", "Actions that don't fit what is selected. You can still drag them to where they do.");
+        var more = Ui.Button(_all ? T("Hide what doesn't fit", "Ausblenden, was nicht passt") : T($"Show {hidden} more", $"{hidden} weitere zeigen"), "ghost", T("Actions that don't fit what is selected. You can still drag them to where they do.", "Aktionen, die nicht zur Auswahl passen. Du kannst sie trotzdem dorthin ziehen, wo sie passen."));
         more.Name = "ShelfMore";
         more.Foreground = Ui.AmberInk;
         more.VerticalAlignment = VerticalAlignment.Center;
@@ -350,12 +351,12 @@ internal sealed class Shelf : UserControl
         foreach (var id in ids)
         {
             var name = _session.IntegrationName(id);
-            var on = Ui.Link($"Turn {name} on", "ShelfTurnOn_" + id);
+            var on = Ui.Link(T($"Turn {name} on", $"{name} einschalten"), "ShelfTurnOn_" + id);
             on.Click += (_, _) => _session.TurnOn(id);
             _tiles.Children.Add(new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0), Spacing = 4,
-                Children = { new TextBlock { Text = $"{name} is turned off.", Foreground = Ui.Dim, Margin = new Thickness(8, 0) }, on },
+                Children = { new TextBlock { Text = T($"{name} is turned off.", $"{name} ist ausgeschaltet."), Foreground = Ui.Dim, Margin = new Thickness(8, 0) }, on },
             });
         }
         return ids;
@@ -371,17 +372,17 @@ internal sealed class Shelf : UserControl
             var menu = _session.MenuOf(name)!;
             var app = menu.Show == "app" ? apps.FirstOrDefault(a => menu.Source?.StartsWith(a.Id + "/", StringComparison.OrdinalIgnoreCase) == true) : null;
             var count = menu.Entries?.Count ?? 0;
-            var about = menu.Show == DeckMenu.Own ? count == 1 ? "1 entry" : $"{count} entries"
-                : app is not null ? $"from {app.Name}"
+            var about = menu.Show == DeckMenu.Own ? count == 1 ? T("1 entry", "1 Eintrag") : T($"{count} entries", $"{count} Einträge")
+                : app is not null ? T($"from {app.Name}", $"von {app.Name}")
                 : _session.Catalog.MenuKinds.FirstOrDefault(k => k.Id == menu.Show)?.Name ?? menu.Show;
-            tiles.Add(Tile(new DragItem(DragKind.Menu, name), name, about + "\nEdit", "Click to edit this menu. Drag it onto a key, button or knob: a press then opens it.",
+            tiles.Add(Tile(new DragItem(DragKind.Menu, name), name, about + "\n" + T("Edit", "Bearbeiten"), T("Click to edit this menu. Drag it onto a key, button or knob: a press then opens it.", "Klick, um dieses Menü zu bearbeiten. Zieh es auf eine Taste, einen Knopf oder einen Regler: Ein Druck öffnet es dann."),
                 PictureOf("menu " + name, DeckMenu.KeyOf(menu), () => _session.Catalog.Preview(new Slot { Menu = name }, _session.DeckStyle?.WithScene(null), profile)), false, app));
         }
         foreach (var (source, name, app) in _session.UnusedAppLists.Where(l => Matches(l.Name)))
         {
             var menu = new DeckMenu { Show = "app", Source = source };
             var stand = new Profile { Menus = new(StringComparer.OrdinalIgnoreCase) { [name] = menu } };
-            tiles.Add(Tile(new DragItem(DragKind.AppList, source), name, $"from {app.Name}\nReady to use", $"A list that {app.Name} fills. Drag it onto a key, button or knob, or click to set it up.",
+            tiles.Add(Tile(new DragItem(DragKind.AppList, source), name, T($"from {app.Name}\nReady to use", $"von {app.Name}\nFertig zum Verwenden"), T($"A list that {app.Name} fills. Drag it onto a key, button or knob, or click to set it up.", $"Eine Liste, die {app.Name} füllt. Zieh sie auf eine Taste, einen Knopf oder einen Regler, oder klick, um sie einzurichten."),
                 PictureOf("list " + source, name, () => _session.Catalog.Preview(new Slot { Menu = name }, _session.DeckStyle?.WithScene(null), stand)), false, app));
         }
         var plus = new Border
@@ -389,8 +390,8 @@ internal sealed class Shelf : UserControl
             Width = Picture, Height = Picture, CornerRadius = new CornerRadius(10), Background = Ui.Raised,
             Child = new TextBlock { Text = "+", FontSize = 26, FontWeight = FontWeight.Light, Foreground = Ui.Dim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
-        tiles.Add(Tile(new DragItem(DragKind.NewMenu, ""), "New menu", null, "Click to make one, or drag this onto the key, button or knob that should open it.", plus, null));
-        AddSection("Click one to edit it, or drag it onto what should open it", tiles);
+        tiles.Add(Tile(new DragItem(DragKind.NewMenu, ""), T("New menu", "Neues Menü"), null, T("Click to make one, or drag this onto the key, button or knob that should open it.", "Klick, um eines anzulegen, oder zieh das auf die Taste, den Knopf oder den Regler, der es öffnen soll."), plus, null));
+        AddSection(T("Click one to edit it, or drag it onto what should open it", "Klick auf eines, um es zu bearbeiten, oder zieh es dorthin, wo es sich öffnen soll"), tiles);
         if (search.Length > 0)
             AddOff(_session.Menus.Where(Matches).Select(m => _session.OffOf(null, m)));
     }
@@ -409,13 +410,13 @@ internal sealed class Shelf : UserControl
     {
         var online = app is null || _session.IsAppOnline(app.Id);
         if (app is not null && !online)
-            tip += (tip.Length > 0 ? "\n" : "") + (app.Launch is { Length: > 0 } ? $"{app.Name} isn't running. It starts when you press one of its keys." : $"{app.Name} isn't running.");
+            tip += (tip.Length > 0 ? "\n" : "") + (app.Launch is { Length: > 0 } ? T($"{app.Name} isn't running. It starts when you press one of its keys.", $"{app.Name} läuft nicht. Es startet, wenn du eine seiner Tasten drückst.") : T($"{app.Name} isn't running.", $"{app.Name} läuft nicht."));
         picture.Opacity = online ? 1 : 0.35;
         var stack = new Panel { Width = Picture + 10, Height = Picture + 6, HorizontalAlignment = HorizontalAlignment.Center };
         var ring = new Border
         {
             Width = Picture + 6, Height = Picture + 6, BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent,
-            CornerRadius = new CornerRadius(picture is Border { CornerRadius.TopLeft: > 20 } ? Picture : 13), Name = "Ring", Child = picture,
+            CornerRadius = new CornerRadius(picture is Border { CornerRadius.TopLeft: > 20 } ? Picture : 13), Name = T("Ring", "Ring"), Child = picture,
         };
         stack.Children.Add(ring);
         if (app is not null)
@@ -428,7 +429,7 @@ internal sealed class Shelf : UserControl
         {
             stack.Children.Add(new Border
             {
-                Name = "Offline", Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = Ui.Raised, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
+                Name = T("Offline", "Offline"), Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = Ui.Raised, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Child = FormPanel.IconView("unplug", 11),
             });
         }
@@ -499,8 +500,8 @@ internal sealed class Shelf : UserControl
         var running = _session.AppsOnline is not null;
         var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         status.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center, Fill = running && online ? Ui.Ok : Ui.Faint });
-        status.Children.Add(new TextBlock { Name = "AppStatus", Text = !running ? "Dockhand isn't running" : online ? "Connected" : "Not running", Foreground = Ui.Dim, FontSize = 12 });
-        var remove = Ui.Button("Remove app", "ghost", running ? "Takes its permission away. Its keys stay where they are and show \u201CRemoved\u201D." : "Start Dockhand to remove an app");
+        status.Children.Add(new TextBlock { Name = "AppStatus", Text = !running ? T("Dockhand isn't running", "Dockhand läuft nicht") : online ? T("Connected", "Verbunden") : T("Not running", "Läuft nicht"), Foreground = Ui.Dim, FontSize = 12 });
+        var remove = Ui.Button(T("Remove app", "App entfernen"), "ghost", running ? T("Takes its permission away. Its keys stay where they are and show \u201CRemoved\u201D.", "Entzieht ihr die Erlaubnis. Ihre Tasten bleiben, wo sie sind, und zeigen „Entfernt“.") : T("Start Dockhand to remove an app", "Starte Dockhand, um eine App zu entfernen"));
         remove.Name = "RemoveApp";
         remove.Foreground = Ui.Error;
         remove.IsEnabled = running;
@@ -512,14 +513,14 @@ internal sealed class Shelf : UserControl
             if (!armed)
             {
                 armed = true; // a second click confirms
-                remove.Content = "Click again to remove";
+                remove.Content = T("Click again to remove", "Zum Entfernen noch einmal klicken");
                 return;
             }
             remove.IsEnabled = false;
             if (await _session.RevokeAppAsync(app.Id))
                 await Task.Delay(1100); // the list of apps is read at most once a second
             else
-                Note($"{app.Name} could not be removed.");
+                Note(T($"{app.Name} could not be removed.", $"{app.Name} konnte nicht entfernt werden."));
             await _session.RefreshAppsAsync();
             Refresh();
         };
@@ -535,7 +536,7 @@ internal sealed class Shelf : UserControl
                     Badge(app, 36),
                     new TextBlock { Text = app.Name, FontWeight = FontWeight.SemiBold, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis },
                     status,
-                    new TextBlock { Text = app.Actions.Count == 1 ? "1 action" : $"{app.Actions.Count} actions", Foreground = Ui.Faint, FontSize = 12 },
+                    new TextBlock { Text = app.Actions.Count == 1 ? T("1 action", "1 Aktion") : T($"{app.Actions.Count} actions", $"{app.Actions.Count} Aktionen"), Foreground = Ui.Faint, FontSize = 12 },
                     remove,
                 },
             },

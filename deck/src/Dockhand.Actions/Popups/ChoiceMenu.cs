@@ -3,6 +3,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
 using Dockhand.Core.Rendering;
 using SkiaSharp;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Actions.Popups;
 
@@ -73,7 +74,7 @@ public abstract class ChoiceMenu : PopupMenu
     private void Open(MenuChoice choice)
     {
         (_inside, _outsideIndex) = (choice, Index);
-        _fan = [.. choice.Fan, new MenuChoice("Back", Theme.Dim, () => "", ActionFaces.IconOf("arrow-left", Theme.Dim)) { IsBack = true }];
+        _fan = [.. choice.Fan, new MenuChoice(T("Back", "Zurück"), Theme.Dim, () => "", ActionFaces.IconOf("arrow-left", Theme.Dim)) { IsBack = true }];
         Index = 0;
     }
 
@@ -129,7 +130,7 @@ public abstract class ChoiceMenu : PopupMenu
         const float left = 12, row = 44, selected = 54;
         var width = Size.Width - 2 * left;
         canvas.Text(canvas.Fit(_inside is null ? Heading : $"{Title} \u203A {_inside.Name}", width - 80, 13), left + 8, 27, 13, Theme.Dim, align: SKTextAlign.Left);
-        canvas.Text(items[Index].IsBack ? "" : $"{Index + 1} of {items.Count(i => !i.IsBack)}", Size.Width - left - 8, 27, 13, Theme.Dim, align: SKTextAlign.Right);
+        canvas.Text(items[Index].IsBack ? "" : T($"{Index + 1} of {items.Count(i => !i.IsBack)}", $"{Index + 1} von {items.Count(i => !i.IsBack)}"), Size.Width - left - 8, 27, 13, Theme.Dim, align: SKTextAlign.Right);
 
         // The choice stays in the middle and the list moves. Short lists don't repeat.
         var around = Math.Min(2, (items.Count - 1) / 2);
@@ -216,11 +217,11 @@ public abstract class ChoiceMenu : PopupMenu
         var lines = canvas.Wrap(current.Name, 144, 17, 2, FontWeight.SemiBold);
         var note = current.Note();
         if (current.Fan.Count > 0)
-            note = $"{current.Fan.Count} more";
+            note = T($"{current.Fan.Count} more", $"{current.Fan.Count} weitere");
         else if (note.Length == 0 && _inside is not null)
-            note = $"in {_inside.Name}";
+            note = T($"in {_inside.Name}", $"in {_inside.Name}");
         if (note.Length == 0 && items.Count > PerDial)
-            note = $"{Index + 1} of {items.Count}";
+            note = T($"{Index + 1} of {items.Count}", $"{Index + 1} von {items.Count}");
         var top = middle + 6 - (lines.Count - 1) * 11 - (note.Length > 0 ? 9 : 0);
         foreach (var line in lines)
         {

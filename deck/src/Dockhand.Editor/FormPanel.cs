@@ -13,14 +13,15 @@ using DeckControl = Dockhand.Device.Control;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Remote;
 using Dockhand.Core.Runtime;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Editor;
 
 /// <summary>A scrolling form made of cards: what the inspector and the settings window share.</summary>
 internal abstract partial class FormPanel : UserControl
 {
-    private static readonly (string Hex, string Name)[] Swatches =
-        [("#f59e0b", "Amber"), ("#38bdf8", "Blue"), ("#34d399", "Green"), ("#a78bfa", "Violet"), ("#ef4444", "Red"), ("#f472b6", "Pink"), ("#e5e7eb", "White"), ("#64748b", "Gray")];
+    private static (string Hex, string Name)[] Swatches =>
+        [("#f59e0b", T("Amber", "Bernstein")), ("#38bdf8", T("Blue", "Blau")), ("#34d399", T("Green", "Grün")), ("#a78bfa", T("Violet", "Violett")), ("#ef4444", T("Red", "Rot")), ("#f472b6", T("Pink", "Rosa")), ("#e5e7eb", T("White", "Weiß")), ("#64748b", T("Gray", "Grau"))];
 
     protected readonly EditorSession _session;
     protected readonly StackPanel _panel = new() { Spacing = 14, Margin = new Thickness(22, 22, 22, 28) };
@@ -115,7 +116,7 @@ internal abstract partial class FormPanel : UserControl
                 input = StepsInput(editor, field, commit);
                 break;
             case SettingKind.Toggle:
-                var toggle = new ToggleSwitch { IsChecked = editor.GetBool(field), OnContent = "On", OffContent = "Off" };
+                var toggle = new ToggleSwitch { IsChecked = editor.GetBool(field), OnContent = T("On", "Ein"), OffContent = T("Off", "Aus") };
                 toggle.IsCheckedChanged += (_, _) =>
                 {
                     if (_building)
@@ -139,23 +140,23 @@ internal abstract partial class FormPanel : UserControl
                 if (current.Length > 0 && !choices.Contains(current))
                     choices.Insert(0, current);
                 // Optional choices (no default) can be reset to "use the default".
-                const string Default = "Default";
+                var usual = T("Default", "Standard");
                 if (field.Default is null)
-                    choices.Insert(0, Default);
+                    choices.Insert(0, usual);
                 var combo = new ComboBox
                 {
                     ItemsSource = choices,
-                    SelectedItem = current.Length > 0 ? current : field.Default is null ? Default : null,
+                    SelectedItem = current.Length > 0 ? current : field.Default is null ? usual : null,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                 };
                 var fonts = field.Choices.Contains(ChoicesAttribute.Fonts);
                 combo.ItemTemplate = new FuncDataTemplate<string>((value, _) => new TextBlock
                 {
-                    Text = value is Default ? field.Names.GetValueOrDefault("", Default) : field.NameOf(value ?? ""),
+                    Text = value == usual ? field.Names.GetValueOrDefault("", usual) : field.NameOf(value ?? ""),
                     TextTrimming = TextTrimming.CharacterEllipsis,
-                    FontFamily = !fonts || value is null or Default ? FontFamily.Default : new FontFamily(value),
+                    FontFamily = !fonts || value is null || value == usual ? FontFamily.Default : new FontFamily(value),
                 });
-                combo.SelectionChanged += (_, _) => Apply(combo.SelectedItem as string is Default ? "" : combo.SelectedItem as string);
+                combo.SelectionChanged += (_, _) => Apply(combo.SelectedItem as string == usual ? "" : combo.SelectedItem as string);
                 input = combo;
                 break;
             case SettingKind.Color:
@@ -168,7 +169,7 @@ internal abstract partial class FormPanel : UserControl
                 input = SearchInput(editor, field, finder, commit);
                 break;
             case SettingKind.Icon:
-                input = IconPicker(editor.GetText(field), Apply, field.Key == "icon" ? "Usual icon" : field.Key.EndsWith("mage", StringComparison.Ordinal) ? "No picture" : "No icon");
+                input = IconPicker(editor.GetText(field), Apply, field.Key == "icon" ? T("Usual icon", "Übliches Symbol") : field.Key.EndsWith("mage", StringComparison.Ordinal) ? T("No picture", "Kein Bild") : T("No icon", "Kein Symbol"));
                 break;
             case SettingKind.Multiline:
             case SettingKind.List:
@@ -179,7 +180,7 @@ internal abstract partial class FormPanel : UserControl
                     AcceptsReturn = true,
                     TextWrapping = field.Kind == SettingKind.Json ? TextWrapping.NoWrap : TextWrapping.Wrap,
                     MinHeight = field.Kind == SettingKind.Json ? 110 : 64,
-                    PlaceholderText = field.Example ?? (field.Kind == SettingKind.List ? "One per line" : null),
+                    PlaceholderText = field.Example ?? (field.Kind == SettingKind.List ? T("One per line", "Eines pro Zeile") : null),
                     FontFamily = field.Kind == SettingKind.Json ? new FontFamily("Cascadia Mono, Consolas, monospace") : FontFamily.Default,
                 };
                 multi.TextChanged += (_, _) => Apply(multi.Text);
@@ -279,8 +280,8 @@ internal abstract partial class FormPanel : UserControl
         }
 
         StackPanel tokenForm = null!;
-        var reload = Ui.Button("Reload list", "ghost");
-        var change = Ui.Button("Change token", "ghost");
+        var reload = Ui.Button(T("Reload list", "Liste neu laden"), "ghost");
+        var change = Ui.Button(T("Change token", "Token ändern"), "ghost");
         var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         links.Children.Add(reload);
         links.Children.Add(change);
@@ -291,17 +292,17 @@ internal abstract partial class FormPanel : UserControl
             links.IsVisible = source.Connected;
             if (!source.Connected)
                 return;
-            Say("Loading\u2026");
+            Say(T("Loading\u2026", "Lädt…"));
             reload.IsEnabled = false;
             try
             {
                 var options = await source.LoadAsync(refresh);
                 fill(options);
-                Say(options.Count == 0 ? "Nothing to choose from in this account." : null);
+                Say(options.Count == 0 ? T("Nothing to choose from in this account.", "In diesem Konto gibt es nichts zur Auswahl.") : null);
             }
             catch (Exception ex)
             {
-                Say($"Couldn't load the list: {ex.Message}", problem: true);
+                Say(T($"Couldn't load the list: {ex.Message}", $"Die Liste konnte nicht geladen werden: {ex.Message}"), problem: true);
             }
             finally
             {
@@ -325,8 +326,8 @@ internal abstract partial class FormPanel : UserControl
     /// <summary>The box for a service's token. <paramref name="connected"/> runs once the service has accepted it.</summary>
     private static StackPanel TokenForm(ISettingAccount account, Action<string?, bool> say, Func<Task> connected)
     {
-        var token = new TextBox { Name = "Token", PasswordChar = '\u2022', PlaceholderText = account.TokenLabel, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var connect = Ui.Button("Connect", "primary");
+        var token = new TextBox { Name = T("Token", "Token"), PasswordChar = '\u2022', PlaceholderText = account.TokenLabel, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var connect = Ui.Button(T("Connect", "Verbinden"), "primary");
         connect.Name = "Connect";
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,Auto") };
         Grid.SetColumn(connect, 2);
@@ -338,7 +339,7 @@ internal abstract partial class FormPanel : UserControl
             if (string.IsNullOrWhiteSpace(token.Text))
                 return;
             connect.IsEnabled = false;
-            say("Connecting\u2026", false);
+            say(T("Connecting\u2026", "Verbindet…"), false);
             try
             {
                 await account.ConnectAsync(token.Text);
@@ -398,12 +399,12 @@ internal abstract partial class FormPanel : UserControl
         }
         Show(current);
 
-        var choose = Ui.Button("Choose…", "ghost");
+        var choose = Ui.Button(T("Choose…", "Wählen…"), "ghost");
         choose.Name = "ChooseIcon";
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         choose.Flyout = flyout;
 
-        var search = new TextBox { Name = "IconSearch", Width = 340, PlaceholderText = "Search icons and brands: mic, folder, spotify\u2026" };
+        var search = new TextBox { Name = "IconSearch", Width = 340, PlaceholderText = T("Search icons and brands: mic, folder, spotify\u2026", "Symbole und Marken suchen: mic, folder, spotify…") };
         var found = new StackPanel { Name = "IconsFound", Spacing = 8, Width = 340 };
         void Add(string? title, IReadOnlyList<IconLibrary.Entry> entries)
         {
@@ -429,28 +430,28 @@ internal abstract partial class FormPanel : UserControl
             found.Children.Clear();
             if (string.IsNullOrWhiteSpace(search.Text))
             {
-                Add("On your deck", IconSuggestions.OnDeck(_session.Document.Profile));
-                Add("Often used", IconSuggestions.Common);
-                Add("Brands", IconSuggestions.Brands);
+                Add(T("On your deck", "Auf deinem Deck"), IconSuggestions.OnDeck(_session.Document.Profile));
+                Add(T("Often used", "Oft verwendet"), IconSuggestions.Common);
+                Add(T("Brands", "Marken"), IconSuggestions.Brands);
                 return;
             }
             var results = IconLibrary.Search(search.Text, 80);
             Add(null, results);
             if (results.Count is 0 or 80)
-                found.Children.Add(new TextBlock { Text = results.Count == 0 ? $"Nothing called \u201C{search.Text.Trim()}\u201D. Try another word, or use a picture of your own." : "These are the first 80. Type more to narrow it down.", Foreground = Ui.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+                found.Children.Add(new TextBlock { Text = results.Count == 0 ? T($"Nothing called \u201C{search.Text.Trim()}\u201D. Try another word, or use a picture of your own.", $"Nichts mit dem Namen „{search.Text.Trim()}“. Versuch ein anderes Wort (die Namen sind englisch) oder nimm ein eigenes Bild.") : T("These are the first 80. Type more to narrow it down.", "Das sind die ersten 80. Tipp mehr, um die Auswahl einzugrenzen."), Foreground = Ui.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap });
         }
         search.TextChanged += (_, _) => Fill();
 
-        var file = Ui.Button("Your own picture\u2026", "ghost", "A PNG, JPEG or GIF from your PC");
+        var file = Ui.Button(T("Your own picture\u2026", "Eigenes Bild…"), "ghost", T("A PNG, JPEG or GIF from your PC", "Ein PNG, JPEG oder GIF von deinem PC"));
         file.Click += async (_, _) =>
         {
             if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
                 return;
             var picked = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
-                Title = "Key image",
+                Title = T("Key image", "Bild für die Taste"),
                 AllowMultiple = false,
-                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif"] }],
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType(T("Images", "Bilder")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif"] }],
             });
             if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
             {
@@ -545,8 +546,8 @@ internal abstract partial class FormPanel : UserControl
 
     protected static string Heading(DeckControl c) => c.Type switch
     {
-        ControlType.Key => $"Key {c.Index + 1}",
-        ControlType.Button => $"Button {c.Index + 1}",
-        _ => DeckLayout.Knob(c.Index) switch { { Wide: true } => "Big knob", { Column: 0 } => "Left knob", _ => "Right knob" },
+        ControlType.Key => T($"Key {c.Index + 1}", $"Taste {c.Index + 1}"),
+        ControlType.Button => T($"Button {c.Index + 1}", $"Knopf {c.Index + 1}"),
+        _ => DeckLayout.Knob(c.Index) switch { { Wide: true } => T("Big knob", "Großer Regler"), { Column: 0 } => T("Left knob", "Linker Regler"), _ => T("Right knob", "Rechter Regler") },
     };
 }

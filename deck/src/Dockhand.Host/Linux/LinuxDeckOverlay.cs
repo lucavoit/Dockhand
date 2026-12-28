@@ -3,6 +3,7 @@ using Dockhand.Core.Popups;
 using Dockhand.Core.Runtime;
 using Dockhand.Device;
 using Microsoft.Extensions.Logging;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Host.Linux;
 
@@ -57,7 +58,7 @@ internal sealed class LinuxDeckOverlay : IDeckOverlay, IDisposable
         _area = _front.WorkArea(_screen);
         _model.Update(_runtime.Snapshot());
         Draw();
-        _shortcuts.Add([.. Keys.Select(k => new LinuxShortcuts.Shortcut($"deck-{k.Modifiers}-{k.Key}", "On-screen deck: " + k.Text, new Hotkey(k.Modifiers, k.Key),
+        _shortcuts.Add([.. Keys.Select(k => new LinuxShortcuts.Shortcut($"deck-{k.Modifiers}-{k.Key}", T("On-screen deck: ", "Deck am Bildschirm: ") + k.Text, new Hotkey(k.Modifiers, k.Key),
             () => _screen.Post(() => OnKey(k)), () => _screen.Post(() => LetGo(k.Key)), Repeats: k.Repeats))]);
         _refresh.Change(250, 250);
     }
@@ -97,16 +98,16 @@ internal sealed class LinuxDeckOverlay : IDeckOverlay, IDisposable
 
     private sealed record DeckKey(int Key, string Text, Func<DeckOverlayModel, OverlayCommand?> Does, int Modifiers = 0, bool Repeats = false);
 
-    private static readonly DeckKey[] Keys =
+    private static DeckKey[] Keys =>
     [
-        new(0x1B, "close", m => m.Handle(OverlayKey.Escape)),
-        new(0x25, "left", m => m.Handle(OverlayKey.Left), Repeats: true), new(0x26, "up", m => m.Handle(OverlayKey.Up), Repeats: true),
-        new(0x27, "right", m => m.Handle(OverlayKey.Right), Repeats: true), new(0x28, "down", m => m.Handle(OverlayKey.Down), Repeats: true),
-        new(0x0D, "press", m => m.Handle(OverlayKey.Enter)), new(0x20, "press", m => m.Handle(OverlayKey.Enter)),
-        new(0x09, "next page", m => m.Handle(OverlayKey.NextPage)), new(0x09, "previous page", m => m.Handle(OverlayKey.PreviousPage), Hotkey.Shift),
-        new(0x22, "next page", m => m.Handle(OverlayKey.NextPage)), new(0x21, "previous page", m => m.Handle(OverlayKey.PreviousPage)),
-        new(0xBD, "turn left", m => m.Handle(OverlayKey.TurnLeft), Repeats: true), new(0xBB, "turn right", m => m.Handle(OverlayKey.TurnRight), Repeats: true),
-        .. Enumerable.Range(1, 9).Select(n => new DeckKey('0' + n, $"key {n}", m => m.Digit(n))),
+        new(0x1B, T("close", "schließen"), m => m.Handle(OverlayKey.Escape)),
+        new(0x25, T("left", "links"), m => m.Handle(OverlayKey.Left), Repeats: true), new(0x26, T("up", "hinauf"), m => m.Handle(OverlayKey.Up), Repeats: true),
+        new(0x27, T("right", "rechts"), m => m.Handle(OverlayKey.Right), Repeats: true), new(0x28, T("down", "hinunter"), m => m.Handle(OverlayKey.Down), Repeats: true),
+        new(0x0D, T("press", "drücken"), m => m.Handle(OverlayKey.Enter)), new(0x20, T("press", "drücken"), m => m.Handle(OverlayKey.Enter)),
+        new(0x09, T("next page", "nächste Seite"), m => m.Handle(OverlayKey.NextPage)), new(0x09, T("previous page", "vorherige Seite"), m => m.Handle(OverlayKey.PreviousPage), Hotkey.Shift),
+        new(0x22, T("next page", "nächste Seite"), m => m.Handle(OverlayKey.NextPage)), new(0x21, T("previous page", "vorherige Seite"), m => m.Handle(OverlayKey.PreviousPage)),
+        new(0xBD, T("turn left", "nach links drehen"), m => m.Handle(OverlayKey.TurnLeft), Repeats: true), new(0xBB, T("turn right", "nach rechts drehen"), m => m.Handle(OverlayKey.TurnRight), Repeats: true),
+        .. Enumerable.Range(1, 9).Select(n => new DeckKey('0' + n, T($"key {n}", $"Taste {n}"), m => m.Digit(n))),
     ];
 
     private void OnKey(DeckKey key)

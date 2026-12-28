@@ -6,6 +6,7 @@ using Dockhand.Core.Configuration;
 using Dockhand.Core.Runtime;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using static Dockhand.Core.Texts;
 
 namespace Dockhand.Host.Tray;
 
@@ -341,8 +342,8 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
 
     internal string Tooltip()
     {
-        var device = runtime.Model?.Name ?? "no deck (virtual only)";
-        var text = $"Dockhand {AppVersion.Text} · {device} · {runtime.CurrentPage}{(runtime.IsAsleep ? " · screen off" : "")}";
+        var device = runtime.Model?.Name ?? T("no deck (virtual only)", "kein Deck (nur virtuell)");
+        var text = T($"Dockhand {AppVersion.Text} · {device} · {runtime.CurrentPage}{(runtime.IsAsleep ? " · screen off" : "")}", $"Dockhand {AppVersion.Text} · {device} · {runtime.CurrentPage}{(runtime.IsAsleep ? " · Bildschirm aus" : "")}");
         return text.Length > 127 ? text[..127] : text;
     }
 
@@ -352,23 +353,23 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
         var pages = CreatePopupMenu();
         try
         {
-            AppendMenuW(menu, MfString | MfGrayed, 0, runtime.Model is { } m ? $"{m.Name} connected" : "No deck connected");
+            AppendMenuW(menu, MfString | MfGrayed, 0, runtime.Model is { } m ? T($"{m.Name} connected", $"{m.Name} verbunden") : T("No deck connected", "Kein Deck verbunden"));
             AppendMenuW(menu, MfSeparator, 0, null);
-            AppendMenuW(menu, MfString, CmdOpenEditor, "Open editor");
-            AppendMenuW(menu, MfString, CmdPopup, string.IsNullOrWhiteSpace(_hotkey) ? "On-screen deck" : $"On-screen deck\t{_hotkey}");
+            AppendMenuW(menu, MfString, CmdOpenEditor, T("Open editor", "Editor öffnen"));
+            AppendMenuW(menu, MfString, CmdPopup, string.IsNullOrWhiteSpace(_hotkey) ? T("On-screen deck", "Deck am Bildschirm") : T($"On-screen deck\t{_hotkey}", $"Deck am Bildschirm\t{Keys(_hotkey)}"));
             var link = remote.Link;
-            AppendMenuW(menu, MfString | (link is null ? MfGrayed : 0), CmdRemote, link is null ? "Phone remote (off: turn on in the editor)" : "Phone remote: open link");
+            AppendMenuW(menu, MfString | (link is null ? MfGrayed : 0), CmdRemote, link is null ? T("Phone remote (off: turn on in the editor)", "Handy-Fernbedienung (aus: im Editor einschalten)") : T("Phone remote: open link", "Handy-Fernbedienung: Link öffnen"));
             var list = runtime.Pages;
             for (var i = 0; i < list.Count; i++)
                 AppendMenuW(pages, MfString | (list[i] == runtime.CurrentPage ? MfChecked : 0), CmdPageBase + i, list[i]);
-            AppendMenuW(menu, MfPopup | (list.Count == 0 ? MfGrayed : 0), (int)pages, "Page");
-            AppendMenuW(menu, MfString | (runtime.IsAsleep ? MfChecked : 0), CmdScreen, "Screen off");
-            AppendMenuW(menu, MfString, CmdReconnect, "Reconnect deck");
+            AppendMenuW(menu, MfPopup | (list.Count == 0 ? MfGrayed : 0), (int)pages, T("Page", "Seite"));
+            AppendMenuW(menu, MfString | (runtime.IsAsleep ? MfChecked : 0), CmdScreen, T("Screen off", "Bildschirm aus"));
+            AppendMenuW(menu, MfString, CmdReconnect, T("Reconnect deck", "Deck neu verbinden"));
             AppendMenuW(menu, MfSeparator, 0, null);
-            AppendMenuW(menu, MfString, CmdProfileFolder, "Open profile folder");
-            AppendMenuW(menu, MfString, CmdLogs, "Open logs");
+            AppendMenuW(menu, MfString, CmdProfileFolder, T("Open profile folder", "Profilordner öffnen"));
+            AppendMenuW(menu, MfString, CmdLogs, T("Open logs", "Protokolle öffnen"));
             AppendMenuW(menu, MfSeparator, 0, null);
-            AppendMenuW(menu, MfString, CmdQuit, "Quit Dockhand");
+            AppendMenuW(menu, MfString, CmdQuit, T("Quit Dockhand", "Dockhand beenden"));
             AppendMenuW(menu, MfString | MfGrayed, 0, $"Dockhand {AppVersion.Text}");
             SetMenuDefaultItem(menu, CmdOpenEditor, 0);
 
