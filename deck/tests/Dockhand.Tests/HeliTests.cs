@@ -413,7 +413,7 @@ public sealed class HeliTests : IDisposable
     }
 
     [Theory]
-    [InlineData("ride", "S31 16:42", "8 min", "#ff7a59")]
+    [InlineData("ride", "S1 16:42", "8 min", "#ff7a59")]
     [InlineData("timer", "Tea", "0:00", "#f59e0b")]
     [InlineData("in", "Clock in?", "08:31", "#4cc587")]
     [InlineData("break", "Time for a", "Break", "#ffc83d")]
