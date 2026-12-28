@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
     private readonly Button _saverTab = Ui.Button("", "tab", T("What the deck shows when nobody uses it, or while Windows is locked", "Was das Deck zeigt, wenn es niemand benutzt oder Windows gesperrt ist"));
     private readonly List<Control> _unused = [];
     private readonly Ellipse _statusDot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _allowButton = Ui.Button(T("Allow…", "Erlauben…"), "primary", T("Show the command that lets Dockhand use the deck", "Den Befehl zeigen, mit dem Dockhand das Deck verwenden darf"));
     private readonly Button _startButton = Ui.Button(T("Start", "Starten"), "primary", T("Start Dockhand in the background", "Dockhand im Hintergrund starten"));
     private readonly TextBlock _saved = new() { Foreground = Ui.Faint, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _hint = new() { Foreground = Ui.Faint, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 10, 0, 0), MaxWidth = 560 };
@@ -284,10 +285,15 @@ public sealed partial class MainWindow : Window
         pageBar.Children.Add(_redo);
 
         _startButton.Click += (_, _) => StartDockhand();
+        _allowButton.Name = "AllowDeck";
+        _allowButton.Padding = new Thickness(10, 3);
+        _allowButton.IsVisible = false;
+        _allowButton.Click += async (_, _) => await new AllowDeckDialog(_session).ShowDialog(this);
         var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         statusRow.Children.Add(_statusDot);
         statusRow.Children.Add(_status);
         statusRow.Children.Add(_startButton);
+        statusRow.Children.Add(_allowButton);
         var status = new Border
         {
             Background = Ui.Surface, BorderBrush = Ui.LineSoft, BorderThickness = new Thickness(1),
@@ -974,7 +980,7 @@ public sealed partial class MainWindow : Window
         if (_session.Live)
         {
             _statusDot.Fill = _session.Device is null ? Warn : Ok;
-            _status.Text = _session.Device is { } d ? Shorten(d) : T("Running · no deck", "Läuft · kein Deck");
+            _status.Text = _session.Device is { } d ? Shorten(d) : _session.DeckNotAllowed ? T("Deck not allowed yet", "Deck noch nicht erlaubt") : T("Running · no deck", "Läuft · kein Deck");
             _startButton.IsVisible = false;
         }
         else
@@ -983,6 +989,7 @@ public sealed partial class MainWindow : Window
             _status.Text = T("Not running", "Läuft nicht");
             _startButton.IsVisible = true;
         }
+        _allowButton.IsVisible = _session.DeckNotAllowed;
         foreach (var (button, enabled) in new[] { (_undo, _session.Document.CanUndo), (_redo, _session.Document.CanRedo) })
         {
             button.IsEnabled = enabled;

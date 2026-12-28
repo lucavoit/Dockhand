@@ -1519,7 +1519,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                 frames = new Dictionary<int, byte[]?>(_previews);
         }
         return new DeckSnapshot(version, CurrentPage, Pages, model?.ToString(), Brightness, IsAsleep,
-            model?.DisplayKeys ?? KeysWithoutModel, model?.Buttons ?? 3, model?.Knobs ?? 3, frames, IsScreensaverOn);
+            model?.DisplayKeys ?? KeysWithoutModel, model?.Buttons ?? 3, model?.Knobs ?? 3, frames, IsScreensaverOn, model is null && DeckProblem is not null);
     }
 
     /// <summary>Feeds input as if it came from the deck (virtual deck, tray buttons, tests).</summary>

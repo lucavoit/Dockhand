@@ -61,7 +61,7 @@ public sealed class HidrawDeviceSource : IHidDeviceSource, IDisposable
                 // Bus, vendor and product: 0003:00000300:00003002
                 if (!facts.TryGetValue("HID_ID", out var id) || id.Split(':') is not [_, var vendor, var product])
                     continue;
-                var usages = HidReportDescriptor.Parse(File.ReadAllBytes(Path.Combine(entry, "device", "report_descriptor"))).Usages;
+                var usages = HidReportDescriptor.Parse(ReadSys(Path.Combine(entry, "device", "report_descriptor"))).Usages;
                 result.Add(((ushort)uint.Parse(vendor, NumberStyles.HexNumber, CultureInfo.InvariantCulture), (ushort)uint.Parse(product, NumberStyles.HexNumber, CultureInfo.InvariantCulture),
                     facts.GetValueOrDefault("HID_NAME", "?"), Path.Combine(_dev, Path.GetFileName(entry)), usages.Contains(VendorUsage)));
             }
@@ -80,6 +80,15 @@ public sealed class HidrawDeviceSource : IHidDeviceSource, IDisposable
             where model is not null
             select new HidCandidate(model, d.Path, Serial(d.Path))];
 
+    /// <summary>The kernel says 4096 bytes for its files, whatever is in them, and File.ReadAllBytes fails when there are fewer.</summary>
+    internal static byte[] ReadSys(string path)
+    {
+        using var file = File.OpenRead(path);
+        using var content = new MemoryStream();
+        file.CopyTo(content);
+        return content.ToArray();
+    }
+
     private string? Serial(string path)
     {
         try
@@ -95,7 +104,7 @@ public sealed class HidrawDeviceSource : IHidDeviceSource, IDisposable
 
     public IHidStream Open(HidCandidate candidate)
     {
-        var descriptor = HidReportDescriptor.Parse(File.ReadAllBytes(Path.Combine(_sys, Path.GetFileName(candidate.Path), "device", "report_descriptor")));
+        var descriptor = HidReportDescriptor.Parse(ReadSys(Path.Combine(_sys, Path.GetFileName(candidate.Path), "device", "report_descriptor")));
         SafeFileHandle handle;
         try
         {

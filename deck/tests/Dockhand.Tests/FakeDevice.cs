@@ -16,8 +16,13 @@ public sealed class FakeDeviceSource(DeviceModel model) : IHidDeviceSource
     /// <summary>The next opened deck fails on its first write, as one that isn't ready yet.</summary>
     public bool FailNext { get; set; }
 
+    /// <summary>Linux without the rule: the deck is there, but may not be opened.</summary>
+    public bool NotAllowed { get; set; }
+
     public IHidStream Open(HidCandidate candidate)
     {
+        if (NotAllowed)
+            throw new DeckAccessException(LinuxAccess.Help);
         Stream = new FakeStream { ThrowOnWrite = FailNext };
         FailNext = false;
         return Stream;

@@ -146,7 +146,7 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
 
 1. Let your user open the deck, once. `Dockhand udev` prints the rule, so for the Flatpak that is
    `flatpak run io.github.lucavoit.Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules && sudo udevadm control --reload && sudo udevadm trigger`,
-   then plug the deck in again. Without it the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
+   then plug the deck in again. Without it the editor, the tray menu, the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
    The deck lights up by itself once the rule works; there is no need to restart Dockhand.
 2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
    The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension, and a click there always opens the menu).

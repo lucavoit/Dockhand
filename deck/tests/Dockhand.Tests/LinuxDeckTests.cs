@@ -55,6 +55,15 @@ public sealed class LinuxDeckTests : IDisposable
     }
 
     [Fact]
+    public void The_kernels_files_are_read_although_they_name_a_wrong_size()
+    {
+        const string file = "/sys/class/net/lo/address";
+        Assert.SkipUnless(File.Exists(file), "no /sys here");
+        Assert.True(new FileInfo(file).Length > 18);
+        Assert.Equal("00:00:00:00:00:00\n"u8.ToArray(), HidrawDeviceSource.ReadSys(file));
+    }
+
+    [Fact]
     public void Only_the_decks_own_interface_counts()
     {
         Plug("hidraw0", "0003:0000046D:0000C52B", DeckDescriptor);
