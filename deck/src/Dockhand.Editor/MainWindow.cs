@@ -68,9 +68,9 @@ public sealed partial class MainWindow : Window
     private bool _byKeyboard;
     private int _pollCount;
 
-    public MainWindow(EditorSession session)
+    public MainWindow(EditorSession session, Updates? updates = null)
     {
-        _session = session;
+        (_session, _updates) = (session, updates);
         Ui.Use(session.Document.Profile.App?.Mode);
         Title = "Dockhand";
         Width = 1180;
@@ -110,6 +110,8 @@ public sealed partial class MainWindow : Window
         SizeChanged += (_, e) => _shelf.SetRows(e.NewSize.Height < 760 ? 1 : 2);
         _root = root;
         _layers = new Panel { Children = { root, _dragLayer, _notice } };
+        if (_updates is not null)
+            _layers.Children.Add(_whatsNew = new(_updates, UpdateParts.Look, () => _wizard is null && !_session.IsFirstRun));
         Control name = Ui.Logo(20) ?? (Control)new TextBlock { Text = "Dockhand", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         name.Margin = new(22, 0);
         name.HorizontalAlignment = HorizontalAlignment.Left;
@@ -165,6 +167,8 @@ public sealed partial class MainWindow : Window
 
     private readonly Grid _root;
     private readonly Panel _layers;
+    private readonly Updates? _updates;
+    private WhatsNewView? _whatsNew;
     private Wizard? _wizard;
 
     /// <summary>Opens the getting-started wizard over the editor, which waits underneath.</summary>
@@ -179,19 +183,21 @@ public sealed partial class MainWindow : Window
             _wizard = null;
             _root.IsEnabled = true;
             _session.EndFirstRun();
+            _whatsNew?.Again();
             if (wizard.ResultPage is { } page)
                 _session.SelectPage(page);
             _inspector.Rebuild();
         };
         _root.IsEnabled = false;
         _layers.Children.Add(wizard);
+        _whatsNew?.Again();
     }
 
     internal Border FrameOf(DeckControl control) => _controls.First(c => c.Control == control).Frame;
 
     internal async void ShowSettings()
     {
-        await new SettingsWindow(_session).ShowDialog(this);
+        await new SettingsWindow(_session, _updates).ShowDialog(this);
         _inspector.Rebuild();
     }
 
@@ -315,6 +321,8 @@ public sealed partial class MainWindow : Window
         };
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        if (_updates is not null)
+            right.Children.Add(new UpdateLine(_updates, UpdateParts.Look, PlacementMode.BottomEdgeAlignedRight) { VerticalAlignment = VerticalAlignment.Center });
         right.Children.Add(status);
         var settings = IconButton("settings", T("Settings: on-screen deck, phone remote, backups", "Einstellungen: Deck am Bildschirm, Handy-Fernbedienung, Sicherungen"));
         settings.Click += (_, _) => ShowSettings();

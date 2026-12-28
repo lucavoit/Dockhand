@@ -11,6 +11,7 @@ namespace Dockhand.Editor;
 public sealed class EditorApp : Application
 {
     internal static DeckPaths Paths { get; set; } = new();
+    private static Updates? _updates;
 
     public override void Initialize()
     {
@@ -23,12 +24,20 @@ public sealed class EditorApp : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            _updates = Dockhand.Core.NewVersions.For(Paths);
+            // The window saves when it closes, and with it the editor ends. The new version opens its own.
+            _updates.Leave += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.MainWindow?.Close());
+            var ends = new CancellationTokenSource();
+            desktop.Exit += (_, _) => ends.Cancel();
+            _ = _updates.KeepLookingAsync(ends.Token);
             desktop.MainWindow = NewWindow();
+        }
         base.OnFrameworkInitializationCompleted();
     }
 
     private static MainWindow NewWindow() =>
-        new(new EditorSession(Paths, new ActionCatalogView(secrets: Dockhand.Core.Security.SecretStore.CreateDefault(), connectDirectory: Paths.ConnectAppsDirectory, paths: Paths)));
+        new(new EditorSession(Paths, new ActionCatalogView(secrets: Dockhand.Core.Security.SecretStore.CreateDefault(), connectDirectory: Paths.ConnectAppsDirectory, paths: Paths)), _updates);
 
     /// <summary>The windows are built in one language. For another one the editor opens again in the same place, back in the settings.</summary>
     internal static void Reopen(MainWindow old)

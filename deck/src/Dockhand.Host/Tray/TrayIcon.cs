@@ -18,7 +18,7 @@ namespace Dockhand.Host.Tray;
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore profiles, Dockhand.Core.Remote.RemoteServer remote, Dockhand.Core.Popups.IDeckOverlay overlay,
-    IHostApplicationLifetime lifetime, ILogger<TrayIcon> log) : IHostedService
+    IHostApplicationLifetime lifetime, Updates updates, ILogger<TrayIcon> log) : IHostedService
 {
     private const int CallbackMessage = WmApp + 1;
     private const int UpdateMessage = WmApp + 2;
@@ -370,6 +370,8 @@ public sealed class TrayIcon(DeckRuntime runtime, DeckPaths paths, ProfileStore 
             AppendMenuW(menu, MfString, CmdLogs, T("Open logs", "Protokolle öffnen"));
             AppendMenuW(menu, MfSeparator, 0, null);
             AppendMenuW(menu, MfString, CmdQuit, T("Quit Dockhand", "Dockhand beenden"));
+            if (updates.Line(T) is { } line)
+                AppendMenuW(menu, MfString, CmdOpenEditor, line);
             AppendMenuW(menu, MfString | MfGrayed, 0, $"Dockhand {AppVersion.Text}");
             SetMenuDefaultItem(menu, CmdOpenEditor, 0);
 

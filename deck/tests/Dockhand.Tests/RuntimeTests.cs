@@ -512,7 +512,8 @@ public sealed class RuntimeTests : IAsyncDisposable
         var host = await StartAsync();
         var runtime = host.Services.GetRequiredService<DeckRuntime>();
         var tray = ActivatorUtilities.CreateInstance<Dockhand.Host.Tray.TrayIcon>(host.Services,
-            ActivatorUtilities.CreateInstance<Dockhand.Core.Remote.RemoteServer>(host.Services));
+            ActivatorUtilities.CreateInstance<Dockhand.Core.Remote.RemoteServer>(host.Services),
+            NewVersions.For(host.Services.GetRequiredService<DeckPaths>()));
         await tray.StartAsync(CancellationToken.None);
         try
         {

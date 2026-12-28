@@ -130,6 +130,17 @@ open Actions > Release > Run workflow, keep `main` and enter a version such as `
 a new middle number, and set the same one in `ci.yml`: Windows won't install an older version over
 a newer one, and test builds are numbered `0.2.<run>`.
 
+### New versions
+
+When there is a newer version, the editor shows it beside the status and the tray menu has an entry for it. One click
+gets it, checks it against the checksums of the release and installs it, then the editor opens again with a short list
+of what is new. As a Flatpak you copy one command instead, and a .deb or .rpm opens in your system's software app.
+Your profile stays as it is.
+
+Dockhand asks GitHub once a day which version is the newest. The settings can turn that off, and then it only looks when
+you press *Look now*. The sentences about a version come from the *Release note* part of the pull requests in it.
+`OTTERKIT_RELEASES` points it to releases on this computer instead (only `http://127.0.0.1`), which is how CI tries a real update.
+
 ## Linux
 
 The deck itself (device, profile, keys, knobs, Connect, remote, Toggl and the other web actions) runs on Linux;
@@ -930,6 +941,7 @@ Decisions that shape the code, and why. New ones get added here.
 | **Export as a `.dockhand` zip with the pictures inside** | Icon and screensaver paths are swapped for files in the zip, so a profile works on another PC. Import checks the profile first, unpacks into its own folder and refuses paths that climb out of it. Only pictures travel: scripts and programs keep their original path, so nothing runnable is copied to a synced folder or unpacked. Secrets saved with `Dockhand secret` aren't in the profile, so they are never exported; text you type into an inline script or hotkey text is. | Copying profile.json and fixing paths by hand. |
 | **Backups are the same `.dockhand` files**, 10 s after a change, into the data folder unless you pick one | A copy exists from the first start, and a synced folder (OneDrive, Dropbox) gives an off-PC copy with no sync code in Dockhand. Unchanged saves are skipped by hash; the oldest are pruned. | Our own cloud sync; backups only after choosing a folder. |
 | **The editor writes its own `editor-error.log`** next to the deck's logs | It runs in a separate process, so when it dies nobody sees why. Tray: *Open logs*. | Printing to a console nobody has. |
+| **Dockhand updates itself with the installers of the release** (`Updates` in otter-kit) | The same files people download by hand, so there is no second way to install. The code is shared with Feierabend. | An update framework with its own install format; only a link to the download page. |
 | **CI installs, updates and removes the MSI** | The installer ends a running Dockhand first; only a real run shows that an update with the app running works and leaves the profile alone. | Trusting that it works. |
 | **Press counts per page and control**, reset when the action changes | A key that got a new action starts at zero, so "never pressed" means the current action. Saved about once a minute, not on every press. | Counting per action type. |
 | **Vulnerable packages fail CI** (`security.yml`: NuGet audit on every PR and weekly) | Covers direct and indirect packages of the app, editor, tests and installer at every severity, with the tool that ships in the .NET SDK. | A third-party scanning service. |

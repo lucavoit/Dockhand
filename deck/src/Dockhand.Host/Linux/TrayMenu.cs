@@ -16,7 +16,7 @@ internal sealed record TrayEntry(int Id, string? Text, Action? Run = null, bool 
 }
 
 /// <summary>What the tray icon says and offers, the same as on Windows (<see cref="Tray.TrayIcon"/>).</summary>
-internal sealed class TrayMenu(DeckRuntime runtime, DeckPaths paths, ProfileStore profiles, RemoteServer remote, IDeckOverlay overlay, IHostApplicationLifetime lifetime)
+internal sealed class TrayMenu(DeckRuntime runtime, DeckPaths paths, ProfileStore profiles, RemoteServer remote, IDeckOverlay overlay, IHostApplicationLifetime lifetime, Updates updates)
 {
     private const int PageBase = 100;
 
@@ -43,6 +43,7 @@ internal sealed class TrayMenu(DeckRuntime runtime, DeckPaths paths, ProfileStor
             new(12, T("Open logs", "Protokolle öffnen"), () => OpenFolder(paths.LogsDirectory)),
             new(13, null),
             new(14, T("Quit Dockhand", "Dockhand beenden"), lifetime.StopApplication),
+            .. updates.Line(T) is { } line ? [new TrayEntry(16, line, OpenEditor)] : Array.Empty<TrayEntry>(),
             new(15, $"Dockhand {AppVersion.Text}"), // greyed out: it only says which version this is
         ];
     }
