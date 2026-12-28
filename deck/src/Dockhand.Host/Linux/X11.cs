@@ -90,6 +90,11 @@ internal static unsafe partial class X11
     [LibraryImport(Lib)] public static partial int XGetWindowProperty(nint display, nint window, nint property, nint offset, nint length, int delete, nint type, out nint actualType, out int format, out nint items, out nint after, out nint data);
     [LibraryImport(Lib)] public static partial int XTranslateCoordinates(nint display, nint from, nint to, int x, int y, out int toX, out int toY, out nint child);
     [LibraryImport(Lib)] public static partial byte XKeysymToKeycode(nint display, nint keysym);
+    [LibraryImport(Lib)] private static partial nint XKeysymToString(nint keysym);
+
+    /// <summary>"Page_Up"; null for a symbol without a name. Needs no screen.</summary>
+    public static string? NameOf(uint keysym) => Marshal.PtrToStringUTF8(XKeysymToString((nint)keysym));
+
     [LibraryImport(Lib)] public static partial int XGrabKey(nint display, int key, uint modifiers, nint window, int ownerEvents, int pointerMode, int keyboardMode);
     [LibraryImport(Lib)] public static partial int XUngrabKey(nint display, int key, uint modifiers, nint window);
     [LibraryImport(Lib)] public static partial int XkbSetDetectableAutoRepeat(nint display, int detectable, out int supported);

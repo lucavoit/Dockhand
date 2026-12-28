@@ -177,7 +177,7 @@ internal sealed class LinuxMenuWatcher(SteeredMenu menu, ProfileStore profiles, 
         _follows = open;
         pointer.Follow(open);
         if (open)
-            shortcuts.Add([.. Keys.Select(k => new LinuxShortcuts.Shortcut(k.Id, k.Text, new Hotkey(0, k.Key), () => Do(() => OnKey(k.Key)), Repeats: true))]);
+            shortcuts.Add([.. Keys.Select(k => new LinuxShortcuts.Shortcut(k.Id, k.Text, new Hotkey(0, k.Key), () => Do(() => OnKey(k.Key)), Repeats: true, Brief: true))]);
         else
             shortcuts.Remove([.. Keys.Select(k => k.Id)]);
     });

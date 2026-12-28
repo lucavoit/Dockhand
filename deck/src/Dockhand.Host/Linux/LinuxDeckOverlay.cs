@@ -59,7 +59,7 @@ internal sealed class LinuxDeckOverlay : IDeckOverlay, IDisposable
         _model.Update(_runtime.Snapshot());
         Draw();
         _shortcuts.Add([.. Keys.Select(k => new LinuxShortcuts.Shortcut($"deck-{k.Modifiers}-{k.Key}", T("On-screen deck: ", "Deck am Bildschirm: ") + k.Text, new Hotkey(k.Modifiers, k.Key),
-            () => _screen.Post(() => OnKey(k)), () => _screen.Post(() => LetGo(k.Key)), Repeats: k.Repeats))]);
+            () => _screen.Post(() => OnKey(k)), () => _screen.Post(() => LetGo(k.Key)), Repeats: k.Repeats, Brief: true))]);
         _refresh.Change(250, 250);
     }
 

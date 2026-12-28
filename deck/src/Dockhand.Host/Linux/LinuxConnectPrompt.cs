@@ -65,14 +65,14 @@ internal static class LinuxConnectPrompt
         }
     }
 
-    /// <summary>Shorter than the Windows dialog, because desktops cut long notifications: what it may start and call comes first.</summary>
+    /// <summary>Whole sentences, since GNOME drops the line breaks. Shorter than the Windows dialog, because desktops cut long notifications: what it may start and call comes first.</summary>
     internal static string Text(ConnectApprovalRequest r)
     {
         var lines = new List<string> { T($"\"{r.Name}\" ({r.App}) wants to {(r.Replacing ? "connect again with new details" : "add keys to your deck")}.", $"„{r.Name}“ ({r.App}) will {(r.Replacing ? "sich mit neuen Angaben wieder verbinden" : "Tasten zu deinem Deck hinzufügen")}.") };
         if (r.Launch is not null)
-            lines.Add(T($"Dockhand may start: {r.Launch}", $"Dockhand darf starten: {r.Launch}"));
+            lines.Add(T($"Dockhand may start \"{r.Launch}\".", $"Dockhand darf „{r.Launch}“ starten."));
         if (r.Callback is not null)
-            lines.Add(T($"Presses are sent to: {r.Callback}", $"Tastendrücke gehen an: {r.Callback}"));
+            lines.Add(T($"Presses are sent to \"{r.Callback}\".", $"Tastendrücke gehen an „{r.Callback}“."));
         lines.Add(T("It cannot see your profile or other apps' keys.", "Dein Profil und die Tasten anderer Apps sieht sie nicht."));
         return string.Join('\n', lines.Select(l => new string([.. l.Where(c => !char.IsControl(c))])));
     }

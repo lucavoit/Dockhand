@@ -32,6 +32,9 @@ internal interface ILinuxInputTarget : IDisposable
 
     /// <summary>The desktop took the permission back; the next press asks again.</summary>
     bool Closed { get; }
+
+    /// <summary>After this long without a press it is closed, and opened again for the next. Null keeps it open.</summary>
+    TimeSpan? Rest { get; }
 }
 
 /// <summary>
@@ -54,13 +57,23 @@ internal sealed class LinuxInput(Func<Task<ILinuxInputTarget>> open)
         Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null or "" && Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 } display
             ? new X11Input(display)
             : await PortalInput.OpenAsync(await LinuxBus.ConnectAsync(), PortalInput.TokenFile,
-                (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Contains("KDE", StringComparison.OrdinalIgnoreCase));
+                IsDesktop("KDE"), IsDesktop("GNOME") ? TimeSpan.FromSeconds(10) : null);
+
+    private static bool IsDesktop(string name) => (Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? "").Contains(name, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Sends the steps in order. While the desktop still asks the user, they are dropped and the key shows an error:
     /// typed later, they could end up in another window.
     /// </summary>
     public void Send(IReadOnlyList<InputStep> steps)
+    {
+        while (!TrySend(steps))
+        {
+        }
+    }
+
+    /// <summary>False when the target went to rest just now.</summary>
+    private bool TrySend(IReadOnlyList<InputStep> steps)
     {
         Task<ILinuxInputTarget> opening;
         lock (_gate)
@@ -77,19 +90,36 @@ internal sealed class LinuxInput(Func<Task<ILinuxInputTarget>> open)
         try
         {
             if (!opening.Wait(OpenMs))
-                throw new InvalidOperationException(T("The desktop asks whether Dockhand may control the keyboard and mouse. Allow it, then press again.", "Der Desktop fragt, ob Dockhand Tastatur und Maus steuern darf. Erlaub es und drück dann noch einmal."));
+                throw new InvalidOperationException(T("The desktop asks whether Dockhand may control the keyboard and mouse. Allow it (on GNOME: turn on Allow Remote Interaction, then Share), then press again.", "Der Desktop fragt, ob Dockhand Tastatur und Maus steuern darf. Erlaub es (in GNOME: Interaktion aus der Ferne einschalten, dann Teilen) und drück dann noch einmal."));
         }
         catch (AggregateException ex)
         {
             throw new InvalidOperationException(ex.InnerException!.Message, ex.InnerException);
         }
-        _queue.Writer.TryWrite((opening.Result, steps));
+        lock (_gate)
+            return ReferenceEquals(_target, opening) && _queue.Writer.TryWrite((opening.Result, steps));
     }
 
     private async Task WorkAsync()
     {
-        await foreach (var (target, steps) in _queue.Reader.ReadAllAsync())
+        TimeSpan? rest = null;
+        var held = new HashSet<(StepKind, int)>();
+        while (true)
         {
+            // A key that is still down keeps it open: closing would let it go.
+            var more = _queue.Reader.WaitToReadAsync().AsTask();
+            if (rest is { } time && held.Count == 0 && await Task.WhenAny(more, Task.Delay(time)) != more)
+            {
+                rest = null;
+                Rest();
+            }
+            await more;
+            if (!_queue.Reader.TryRead(out var next))
+                continue;
+            var (target, steps) = next;
+            rest = target.Rest;
+            foreach (var step in steps.Where(s => s.Kind is StepKind.Key or StepKind.Symbol or StepKind.Button))
+                _ = step.Down ? held.Add((step.Kind, step.A)) : held.Remove((step.Kind, step.A));
             try
             {
                 await target.SendAsync(steps).WaitAsync(TimeSpan.FromSeconds(10));
@@ -98,6 +128,17 @@ internal sealed class LinuxInput(Func<Task<ILinuxInputTarget>> open)
             {
                 // Whatever it was, later presses must still get through. The target says that it is closed, and the next press opens a new one.
             }
+        }
+    }
+
+    private void Rest()
+    {
+        lock (_gate)
+        {
+            if (_target is not { IsCompletedSuccessfully: true } || _queue.Reader.TryPeek(out _))
+                return;
+            _target.Result.Dispose();
+            _target = null;
         }
     }
 
@@ -176,24 +217,27 @@ internal sealed class PortalInput : ILinuxInputTarget
 {
     private const string Desktop = LinuxPortal.Name, Root = LinuxPortal.Root, Remote = "org.freedesktop.portal.RemoteDesktop";
     private const uint Keyboard = 1, Pointer = 2, UntilRevoked = 2;
-    private const int NotchPixels = 15;
+    private const int NotchPixels = 15, FromCorner = 200;
 
     private readonly DBusConnection _bus;
     private readonly List<IDisposable> _watches = [];
     private readonly bool _isKde;
     private string _session = "";
 
-    private PortalInput(DBusConnection bus, bool isKde) => (_bus, _isKde) = (bus, isKde);
+    private PortalInput(DBusConnection bus, bool isKde, TimeSpan? rest) => (_bus, _isKde, Rest) = (bus, isKde, rest);
 
     public static string TokenFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Dockhand", "input-permission");
 
     public bool Closed { get; private set; }
 
-    public static async Task<ILinuxInputTarget> OpenAsync(DBusConnection? bus, string tokenFile, bool isKde)
+    /// <summary>GNOME shows an orange sign in the panel for as long as a program may press keys.</summary>
+    public TimeSpan? Rest { get; }
+
+    public static async Task<ILinuxInputTarget> OpenAsync(DBusConnection? bus, string tokenFile, bool isKde, TimeSpan? rest = null)
     {
         if (bus is null)
             throw new InvalidOperationException(T("No desktop session to press keys in.", "Es gibt keine Desktop-Sitzung, in der Tasten gedrückt werden können."));
-        var input = new PortalInput(bus, isKde);
+        var input = new PortalInput(bus, isKde, rest);
         try
         {
             await input.StartAsync(tokenFile);
@@ -267,9 +311,12 @@ internal sealed class PortalInput : ILinuxInputTarget
                     await ScrollAsync(step.A, step.B);
                     break;
                 case StepKind.MoveTo:
-                    // There is only "by" without recording the screen, so start from the top left corner, where the pointer stops.
-                    await MoveAsync(-100_000, -100_000);
-                    await JumpAsync(step.A, step.B);
+                    // There is only "by" without recording the screen, so start from the edges, where the pointer stops.
+                    // Not from the top left corner: resting there opens the overview, and GNOME then holds the pointer to it.
+                    await MoveAsync(-100_000, 0);
+                    await MoveAsync(FromCorner, 0);
+                    await MoveAsync(0, -100_000);
+                    await JumpAsync(step.A - FromCorner, step.B);
                     break;
                 case StepKind.MoveBy:
                     await JumpAsync(step.A, step.B);
@@ -339,6 +386,8 @@ internal sealed class X11Input : ILinuxInputTarget
     }
 
     public bool Closed => false;
+
+    public TimeSpan? Rest => null;
 
     public Task SendAsync(IReadOnlyList<InputStep> steps)
     {
