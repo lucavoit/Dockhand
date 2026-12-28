@@ -1,3 +1,4 @@
+using Dockhand.Core;
 using System.Diagnostics;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Popups;
@@ -41,6 +42,7 @@ internal sealed class TrayMenu(DeckRuntime runtime, DeckPaths paths, ProfileStor
             new(12, "Open logs", () => OpenFolder(paths.LogsDirectory)),
             new(13, null),
             new(14, "Quit Dockhand", lifetime.StopApplication),
+            new(15, $"Dockhand {AppVersion.Text}"), // greyed out: it only says which version this is
         ];
     }
 

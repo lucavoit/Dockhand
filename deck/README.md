@@ -136,7 +136,8 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
    The deck lights up by itself once the rule works; there is no need to restart Dockhand.
 2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
    The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension).
-   Starting Dockhand again from the application menu opens the editor.
+   Starting Dockhand again from the application menu opens the editor. After an update that start also ends the old
+   version, which a Flatpak or an AppImage leaves running, and the new one takes its place.
 3. Autostart at login: `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
    (`flatpak run io.github.lucavoit.Dockhand autostart enable` for the Flatpak).
 4. Flatpak only, if keys should start programs or connected apps:
@@ -726,7 +727,7 @@ Dockhand popup                    open or close the on-screen deck
 Dockhand profile export <file>    profile + its pictures -> one .dockhand file
 Dockhand profile import <file>    the reverse; the current profile is kept as a .bak first
 Dockhand stats                    presses per key, and keys never pressed
-Dockhand ctl page <name> | next | prev | brightness <n> | sleep | screensaver | wake | reconnect | reload | quit
+Dockhand ctl page <name> | next | prev | brightness <n> | sleep | screensaver | wake | reconnect | reload | version | quit
 Dockhand secret set toggl         API token -> Windows Credential Manager (or: Connect, in a Toggl project key's settings)
 Dockhand copilot-login            one-time GitHub device login for the Copilot quota
 Dockhand toggl projects           project ids and colours to paste into the profile

@@ -41,7 +41,7 @@ try
 {
     return options.Verb switch
     {
-        null or "run" => Run(paths, options.NoTray, defaultPaths: options is { Profile: null, Data: null }),
+        null or "run" => Run(paths, options.NoTray, options.Background, defaultPaths: options is { Profile: null, Data: null }),
         "start" => StartDetached(),
         "edit" => Edit(paths),
         "popup" => await ControlPipe.SendAsync("popup"),
@@ -69,13 +69,16 @@ catch (Exception ex) when (options.Verb is not (null or "run"))
     return 1;
 }
 
-static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
+static int Run(DeckPaths paths, bool noTray, bool background, bool defaultPaths)
 {
-    using var single = SingleInstance.TryTake();
+    // The application menu starts Dockhand itself, so a second start there means "show me something".
+    var show = !noTray && !background && defaultPaths && (OperatingSystem.IsWindows() || HasDesktop());
+    var first = SingleInstance.TryTake();
+    var tookOver = first is null && defaultPaths && (first = Takeover.Try()) is not null;
+    using var single = first;
     if (single is null)
     {
-        // The application menu starts Dockhand itself, so there a second start means "show me something".
-        if (OperatingSystem.IsLinux() && !noTray && defaultPaths && HasDesktop())
+        if (show)
             return Edit(paths);
         Console.Error.WriteLine("Dockhand is already running.");
         return 0;
@@ -126,7 +129,7 @@ static int Run(DeckPaths paths, bool noTray, bool defaultPaths)
 
     using var host = builder.Build();
     // The very first start opens the editor by itself, with the getting-started wizard.
-    if (firstRun && !noTray && defaultPaths)
+    if ((firstRun && !noTray && defaultPaths) || (tookOver && show))
         host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStarted.Register(() =>
         {
             if (OperatingSystem.IsWindows())
@@ -159,7 +162,7 @@ static int StartDetached()
     if (OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess)
         Console.Error.WriteLine("Warning: this is an administrator terminal, so Dockhand and everything its keys start run as administrator too.");
     var exe = Environment.ProcessPath!;
-    using var _ = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppContext.BaseDirectory });
+    using var _ = Process.Start(new ProcessStartInfo(exe, Options.InBackground) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppContext.BaseDirectory });
     return 0;
 }
 
@@ -417,7 +420,7 @@ static int Usage()
         Dockhand test                     light every key and print input (hardware check)
         Dockhand udev                     Linux: print the rule that lets you use the deck without root
         Dockhand loadtest [report.md]     what Dockhand costs this PC, measured without touching the deck
-        Dockhand ctl <command>            status | page <name> | next | prev | brightness <n> | sleep | wake | reload | quit
+        Dockhand ctl <command>            status | page <name> | next | prev | brightness <n> | sleep | wake | reload | version | quit
         Dockhand secret set|delete <name> store a token in Windows Credential Manager
         Dockhand copilot-login            one-time GitHub sign-in for the Copilot quota
         Dockhand toggl projects           list Toggl projects for profile.json
@@ -448,12 +451,16 @@ static extern bool AllocConsole();
 [DllImport("kernel32.dll")]
 static extern bool FreeConsole();
 
-internal sealed record Options(string? Verb, string[] Rest, string? Profile, string? Data, bool NoTray)
+internal sealed record Options(string? Verb, string[] Rest, string? Profile, string? Data, bool NoTray, bool Background)
 {
+    /// <summary>For "Dockhand start": if the deck runs already, that is fine and nothing opens.</summary>
+    public const string InBackground = "--background";
+
     public static Options Parse(string[] args)
     {
         string? profile = null, data = null;
         var noTray = false;
+        var background = false;
         var rest = new List<string>();
         for (var i = 0; i < args.Length; i++)
         {
@@ -462,9 +469,10 @@ internal sealed record Options(string? Verb, string[] Rest, string? Profile, str
                 case "--profile" when i + 1 < args.Length: profile = args[++i]; break;
                 case "--data" when i + 1 < args.Length: data = args[++i]; break;
                 case "--no-tray": noTray = true; break;
+                case InBackground: background = true; break;
                 default: rest.Add(args[i]); break;
             }
         }
-        return new Options(rest.FirstOrDefault(), [.. rest.Skip(1)], profile, data, noTray);
+        return new Options(rest.FirstOrDefault(), [.. rest.Skip(1)], profile, data, noTray, background);
     }
 }
