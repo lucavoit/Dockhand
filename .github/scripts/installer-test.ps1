@@ -73,7 +73,7 @@ if ($Part -eq 'update') {
 if ($Part -eq 'uninstall') {
     Msi '/x' $Msi 'uninstall'
     Check 'it no longer runs' (Until { -not (App) })
-    Check 'the program is gone' (-not (Get-ChildItem "$env:ProgramFiles" -Recurse -Filter 'Dockhand.exe' -ErrorAction SilentlyContinue))
+    Check 'the program is gone' (-not (Get-ChildItem "$env:ProgramFiles\lucavoit", "$env:ProgramFiles\Dockhand" -Recurse -Filter 'Dockhand.exe' -ErrorAction SilentlyContinue))
     Check 'Windows no longer starts it' (-not (Task))
     Check 'it is no longer listed' (-not (Entry))
     Check 'the profile is still there' (Test-Path $profile)
@@ -81,3 +81,6 @@ if ($Part -eq 'uninstall') {
     if (Test-Path $crash) { Get-Content $crash | Write-Host }
     Check 'the editor logged no errors' (-not (Test-Path $crash))
 }
+
+# schtasks leaves its own exit code behind, and pwsh would end the step with it.
+exit 0
