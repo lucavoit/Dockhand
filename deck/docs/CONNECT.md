@@ -245,6 +245,8 @@ Two calls and one event are only for the app `feierabend`. They keep a few switc
 
 `status` is `notIn`, `working`, `break` or `done`. `front` means that the app's window is the one in use. `heliLeft` means that Heli walked out of that window, and `met` that the app introduced him already.
 
+Four more are only sent while they are true: `inReward` (Heli is in the reward for the end of the day, so he leaves the deck even when something calls), `dayOff` (`vacation`, `sick` or `rest`, while nobody clocked in), and `cheer` (`goal` or `plus`) for the few seconds of a small win, with `calm` when he shouldn't jump.
+
 `PUT /v1/apps/feierabend/links` changes switches, e.g. `{ "ride": false }`. Dockhand keeps them.
 
 The event `together` comes after `hello` and whenever something changed:

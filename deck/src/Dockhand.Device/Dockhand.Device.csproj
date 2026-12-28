@@ -3,6 +3,9 @@
     <Description>AKP03-family HID protocol, connection handling and frame cache.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\otter-kit\OtterKit\OtterKit.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="HidSharp" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>

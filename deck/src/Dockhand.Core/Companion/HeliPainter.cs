@@ -45,7 +45,7 @@ internal static class HeliPainter
     /// <summary>Puts him on a sheet: his middle over <paramref name="x"/>, his feet on the row above <paramref name="y"/>.</summary>
     public static void Stand(PixelSheet on, string pose, int x, int y, string? hat = null, bool left = false)
     {
-        var picture = Heli.Picture(pose, out var middle, hat, left);
+        var picture = Otter.Helpmut.Picture(pose, out var middle, hat, left);
         on.Stamp(picture, x - middle, y - picture.Height);
     }
 

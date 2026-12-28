@@ -55,15 +55,15 @@ internal sealed class HeliStage : Control
         {
             // Beside the text, with his feet near the bottom.
             var size = Math.Min(Bounds.Width, Bounds.Height) / 64;
-            HeliArt.DrawFull(context, now, new HeliSpot((Bounds.Width - 56 * size) / 2, Bounds.Height - 60 * size, size));
+            OtterArt.DrawFull(context, now, new OtterSpot((Bounds.Width - 56 * size) / 2, Bounds.Height - 60 * size, size));
             return;
         }
         if (!Lives || Key.TranslatePoint(default, this) is not { } corner || Key.TranslatePoint(new Point(Key.Bounds.Width, Key.Bounds.Height), this) is not { } end)
             return;
         var key = new Rect(corner, end);
         const int pixels = 60;
-        var to = new HeliSpot(key.X + (pixels / 2 - 25) * key.Width / pixels, key.Bottom - 57 * key.Height / pixels, key.Width / pixels);
-        var arrived = _known ? WalksIn + HopsUp : HeliArt.Arrived;
+        var to = new OtterSpot(key.X + (pixels / 2 - 25) * key.Width / pixels, key.Bottom - 57 * key.Height / pixels, key.Width / pixels);
+        var arrived = _known ? WalksIn + HopsUp : OtterArt.Arrived;
         if (now >= arrived)
         {
             DrawKey(context, key, now - arrived);
@@ -74,14 +74,14 @@ internal sealed class HeliStage : Control
         if (!_known)
         {
             var size = Math.Min(4, room / 62);
-            HeliArt.DrawChange(context, now, new HeliSpot((room - 56 * size) / 2, (Bounds.Height - 58 * size) / 2, size), to);
+            OtterArt.DrawChange(context, now, new OtterSpot((room - 56 * size) / 2, (Bounds.Height - 58 * size) / 2, size), to);
             return;
         }
         var (stop, feet) = (room - 70, Bounds.Height / 2 + 56);
         if (now < WalksIn)
-            HeliArt.Stand(context, now / 130 % 2 == 0 ? "walk0" : "walk1", 40 + (stop - 40) * now / WalksIn, feet, 2);
+            OtterArt.Stand(context, now / 130 % 2 == 0 ? "walk0" : "walk1", 40 + (stop - 40) * now / WalksIn, feet, 2);
         else
-            HeliArt.DrawHop(context, (now - WalksIn) / (double)HopsUp, new HeliSpot(stop - 50, feet - 112, 2), to);
+            OtterArt.DrawHop(context, (now - WalksIn) / (double)HopsUp, new OtterSpot(stop - 50, feet - 112, 2), to);
     }
 
     /// <summary>His life in short: he sits, calls because the tea is ready, is happy, and has a cup.</summary>
@@ -90,7 +90,7 @@ internal sealed class HeliStage : Control
         var ms = arrived ?? 0;
         var at = ms % 16000;
         var calls = at is >= 8200 and < 11200;
-        var pose = ms < 900 ? "happy" : at < 8200 ? Heli.Idle(ms) : calls ? "alert" : at < 11900 ? "happy" : Heli.Drinking(at - 9500);
+        var pose = ms < 900 ? "happy" : at < 8200 ? Moves.Idle(ms) : calls ? "alert" : at < 11900 ? "happy" : Moves.Drinking(at - 9500);
         var sheet = new PixelSheet(60, 60);
         if (calls)
             sheet.Fill(0, 0, 60, 60, 0xFF3A2A12);
@@ -99,7 +99,7 @@ internal sealed class HeliStage : Control
         if (arrived is not null)
             HeliPainter.Stand(sheet, pose, 30, calls ? 87 - (ms / 220 % 3 == 0 ? 1 : 0) : 59);
         using var clip = context.PushClip(new RoundedRect(key, 8));
-        HeliArt.Draw(context, sheet, key.X, key.Y, key.Width / 60);
+        OtterArt.Draw(context, sheet, key.X, key.Y, key.Width / 60);
         if (!calls)
             return;
         void Line(string text, double size, double y, IBrush color)

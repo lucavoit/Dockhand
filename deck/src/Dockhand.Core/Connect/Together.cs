@@ -42,6 +42,16 @@ public sealed record WorkdayStatus
     /// <summary>The app introduced Helpmut already.</summary>
     public bool Met { get; init; }
 
+    /// <summary>Heli is in the app's reward for the end of the day. He goes there even when something calls.</summary>
+    public bool InReward { get; init; }
+
+    /// <summary>"vacation", "sick" or "rest" while nobody clocked in on a day off.</summary>
+    public string? DayOff { get; init; }
+
+    /// <summary>"goal" or "plus" for a few seconds after a small win. Calm means without jumping.</summary>
+    public string? Cheer { get; init; }
+    public bool Calm { get; init; }
+
     public bool AtWork => Status is Working or OnBreak;
 }
 

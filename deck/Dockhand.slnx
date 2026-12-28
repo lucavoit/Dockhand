@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/otter-kit/">
+    <Project Path="otter-kit/OtterKit/OtterKit.csproj" />
+    <Project Path="otter-kit/OtterKit.Ui/OtterKit.Ui.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Dockhand.Device/Dockhand.Device.csproj" />
     <Project Path="src/Dockhand.Core/Dockhand.Core.csproj" />

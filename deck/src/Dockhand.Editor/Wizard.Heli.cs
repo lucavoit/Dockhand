@@ -76,7 +76,7 @@ internal sealed partial class Wizard
         if (!_knowsHim) // the others of his tribe, small and pale behind him
         {
             foreach (var (name, x, y) in new[] { ("grey", -10, 130), ("frido", 46, 92), ("dark", 134, 94), ("sand", 190, 132) })
-                Put(new Image { Source = HeliArt.Picture("tribe-" + name), Width = 92, Opacity = 0.42 }, x, y);
+                Put(new Image { Source = OtterArt.Picture("tribe-" + name), Width = 92, Opacity = 0.42 }, x, y);
         }
         _stage = new HeliStage(_knowsHim) { Name = "WizardHeli", Width = 256, Height = 256 };
         Put(_stage, 7, 142);

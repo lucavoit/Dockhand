@@ -110,7 +110,11 @@ public sealed partial class MainWindow : Window
         SizeChanged += (_, e) => _shelf.SetRows(e.NewSize.Height < 760 ? 1 : 2);
         _root = root;
         _layers = new Panel { Children = { root, _dragLayer, _notice } };
-        TitleBar.Add(this, _layers);
+        Control name = Ui.Logo(20) ?? (Control)new TextBlock { Text = "Dockhand", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        name.Margin = new(22, 0);
+        name.HorizontalAlignment = HorizontalAlignment.Left;
+        var (bar, inside) = TitleBar.Add(this, _layers, name);
+        (bar.Background, inside.Background) = (Ui.Surface, Ui.Bg);
         KeyDown += OnShortcut;
 
         session.Changed += OnSessionChanged;
