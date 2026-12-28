@@ -127,6 +127,16 @@ public sealed class WaterService(DeckPaths? paths = null, ProfileStore? profiles
         }
     }
 
+    /// <summary>False until the first glass: nobody is reminded who doesn't count what they drink.</summary>
+    public bool WasUsed
+    {
+        get
+        {
+            lock (_gate)
+                return Read() is var book && (book.Drinks.Count > 0 || book.Days.Count > 0);
+        }
+    }
+
     /// <summary>Adds a drink; 0 = the usual glass.</summary>
     public void Add(int ml = 0) => Change(book => book.Drinks.Add(new Drink(Now, ml > 0 ? Math.Min(ml, 3000) : Settings.GlassMl)));
 

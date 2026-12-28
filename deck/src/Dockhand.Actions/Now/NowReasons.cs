@@ -202,7 +202,7 @@ public sealed class WaterReason(WaterService water, Integrations integrations) :
 {
     public string Id => "water";
 
-    public NowCall? Check(DateTimeOffset now) => integrations.IsActionOff("water.drink") || water.Status() is not { Reminder: Reminder.Due } status ? null
+    public NowCall? Check(DateTimeOffset now) => integrations.IsActionOff("water.drink") || !water.WasUsed || water.Status() is not { Reminder: Reminder.Due } status ? null
         : new NowCall(Id, T("Drink", "Trinken"), $"{status.Settings.GlassMl} ml", KeyCanvas.Color("#35d0dc"), _ =>
         {
             water.Add();

@@ -7,6 +7,7 @@ using Dockhand.Core.Companion;
 using Dockhand.Core.Configuration;
 using Dockhand.Core.Connect;
 using Dockhand.Core.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 using static Dockhand.Core.Texts;
 
@@ -40,7 +41,7 @@ public sealed class NowSettings
 /// deck.now: shows whatever needs you right now, and a press deals with it. One thing at a time; dots say how many
 /// more wait. While there is nothing, Heli lives here.
 /// </summary>
-public sealed class NowAction(NowBoard board, HeliLife heli, Together together, RainReason rain, NowPlayingService media, ProfileStore profiles, FinishedTimers timers) : DeckAction<NowSettings>
+public sealed class NowAction(NowBoard board, HeliLife heli, Together together, RainReason rain, IServiceProvider services, ProfileStore profiles, FinishedTimers timers) : DeckAction<NowSettings>
 {
     public const string Id = "deck.now";
 
@@ -48,6 +49,8 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
     private const int AimMs = 400;
 
     private readonly object _gate = new();
+    /// <summary>Only when the song is wanted: a service in the constructor is one the key waits for, and this one starts on demand.</summary>
+    private NowPlayingService? _media;
     private NowCall? _shown, _before;
     private long _changedAt;
     private Timer? _hold;
@@ -65,8 +68,9 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
         timers.Changed += Look;
         if (Settings.Quiet == NowSettings.Song)
         {
-            media.Changed += Redraw;
-            _ = media.EnsureStartedAsync();
+            _media = services.GetRequiredService<NowPlayingService>();
+            _media.Changed += Redraw;
+            _ = _media.EnsureStartedAsync();
         }
         _hold = new Timer(_ => SendAway());
         RedrawEvery(TimeSpan.FromSeconds(2));
@@ -80,7 +84,8 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
     {
         together.Changed -= Look;
         timers.Changed -= Look;
-        media.Changed -= Redraw;
+        if (_media is not null)
+            _media.Changed -= Redraw;
         _hold?.Dispose();
         heli.MoveOut(Control);
         return Task.CompletedTask;
@@ -211,7 +216,7 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
     {
         switch (Settings.Quiet)
         {
-            case NowSettings.Song when media.Tracks.FirstOrDefault(t => t.Playing) is { } track:
+            case NowSettings.Song when _media?.Tracks.FirstOrDefault(t => t.Playing) is { } track:
                 canvas.Surface(Theme.Accent);
                 if (track.Cover is { } cover)
                     canvas.Photo(cover, 0.55f);

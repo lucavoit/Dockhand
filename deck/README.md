@@ -582,7 +582,7 @@ others that wait. A press deals with it. A long press means "not now" and sends 
 | `in` | the PC is in use on a workday, but you aren't clocked in | clocks you in |
 | `break` | you have worked long enough without a break | starts it |
 | `rain` | rain is likely when you leave | opens *Glance* |
-| `water` | your next glass is due | adds it |
+| `water` | your next glass is due (only once you have counted a first one) | adds it |
 
 `ride`, `in`, `break` and `rain` need [Feierabend](https://github.com/lucavoit/feierabend) running. A press less than
 0.4 s after the key changed counts for what it showed before.

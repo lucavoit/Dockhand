@@ -249,6 +249,11 @@ public sealed class HeliTests : IDisposable
         new($"t{minutes}", "S31", Vehicle.Train, Work, "Home", Noon.AddMinutes(minutes), Noon.AddMinutes(minutes), Noon.AddMinutes(minutes + 30), Cancelled: cancelled);
 
     [Fact]
+    public void The_right_now_key_waits_for_no_service() =>
+        // It would show its waiting picture until one that starts on demand runs, which may be never.
+        Assert.DoesNotContain(typeof(NowAction).GetConstructors().Single().GetParameters(), p => p.ParameterType.IsAssignableTo(typeof(Core.Services.DeckService)));
+
+    [Fact]
     public void The_way_home_is_the_first_ride_after_work()
     {
         var route = new RouteSettings { From = Work, FromWalk = 5, To = new Stop("b", "Home", 0, 0) };
