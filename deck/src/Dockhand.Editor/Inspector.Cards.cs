@@ -147,11 +147,7 @@ internal sealed partial class Inspector
         var off = _session.Integrations.OfCard(card.Show) is { } id && _session.Integrations.IsOff(id) ? _session.IntegrationName(id) : null;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Opacity = card.Hidden || off is not null ? 0.45 : 1 };
         if (kind is not null)
-            row.Children.Add(new Image
-            {
-                Source = new Bitmap(new MemoryStream(_session.Catalog.EntryIcon(new ActionFace(kind.Name, kind.Color, ActionFaces.IconOf(kind.Icon, kind.Color))))),
-                Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center,
-            });
+            row.Children.Add(Ui.EntryPicture(_session.Catalog.EntryIcon(new ActionFace(kind.Name, kind.Color, ActionFaces.IconOf(kind.Icon, kind.Color)))));
         var text = new StackPanel();
         var type = kind?.Name ?? card.Show;
         text.Children.Add(new TextBlock { Text = card.Name ?? type, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 190 });

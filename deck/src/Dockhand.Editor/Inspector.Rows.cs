@@ -142,7 +142,7 @@ internal sealed partial class Inspector
         card.Padding = new Thickness(0);
         card.Margin = new Thickness(0, 0, 0, -6); // closer than the cards of other forms: they are one list
         card.BorderThickness = new Thickness(1.5);
-        card.BorderBrush = open ? Ui.Amber : Ui.LineSoft;
+        card.BorderBrush = open ? Ui.AmberLine : Ui.LineSoft;
         _rows.Add((row, card));
         _panel.Children.Add(card);
     }
@@ -155,7 +155,7 @@ internal sealed partial class Inspector
             Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0),
             Children =
             {
-                new TextBlock { Text = $"Add {label.ToLowerInvariant()}", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.Amber },
+                new TextBlock { Text = $"Add {label.ToLowerInvariant()}", FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Ui.AmberInk },
                 new TextBlock { Text = row == ControlRow.Double ? "Press twice quickly" : "Press and hold", FontSize = 12, Foreground = Ui.Faint },
             },
         };
@@ -193,9 +193,9 @@ internal sealed partial class Inspector
     {
         var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         for (var i = 0; twice && i < 2; i++)
-            marks.Children.Add(new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Ui.Amber });
+            marks.Children.Add(new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Ui.AmberInk });
         if (hold)
-            marks.Children.Add(new Border { Width = 11, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Ui.Amber, Margin = new Thickness(twice ? 2 : 0, 0, 0, 0) });
+            marks.Children.Add(new Border { Width = 11, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Ui.AmberInk, Margin = new Thickness(twice ? 2 : 0, 0, 0, 0) });
         return marks;
     }
 
@@ -524,7 +524,7 @@ internal sealed partial class Inspector
         timing.Click += (_, _) => _session.EditDeckStyle(DeckScreen.Presses);
         return new Border
         {
-            Name = "HowItWorks", Background = Brush.Parse("#16233A"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10),
+            Name = "HowItWorks", Background = Ui.Hint, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10),
             Child = new StackPanel { Spacing = 4, Children = { new TextBlock { Text = text, FontSize = 12.5, LineHeight = 18, Foreground = Ui.Text, TextWrapping = TextWrapping.Wrap }, timing } },
         };
     }

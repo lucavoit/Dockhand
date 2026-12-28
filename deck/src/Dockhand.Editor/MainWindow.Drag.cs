@@ -102,7 +102,7 @@ public sealed partial class MainWindow
             var frame = new Border
             {
                 Name = "RowTarget", Width = onRow.Area.Width, Height = onRow.Area.Height, CornerRadius = new CornerRadius(14),
-                BorderThickness = new Thickness(2), BorderBrush = no is null ? Ui.Amber : Ui.Line, Background = no is null ? Ui.AmberSoft : Brush.Parse("#B3121722"),
+                BorderThickness = new Thickness(2), BorderBrush = no is null ? Ui.AmberLine : Ui.Line, Background = no is null ? Ui.AmberSoft : Ui.Veil,
                 Child = no is null ? null : new TextBlock { Text = no, Foreground = Ui.Text, FontWeight = FontWeight.SemiBold, FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             AddToDragLayer(frame, onRow.Area.X, onRow.Area.Y);
@@ -175,7 +175,7 @@ public sealed partial class MainWindow
         var rows = new Grid { RowDefinitions = new RowDefinitions(string.Join(',', texts.Select(_ => "*"))) };
         for (var i = 0; i < texts.Length; i++)
         {
-            var row = new Border { Background = i == active ? Ui.Amber : Brush.Parse("#F2121722"), Child = Text(texts[i], i == active), Margin = new Thickness(0, i == 0 ? 0 : 1, 0, 0) };
+            var row = new Border { Background = i == active ? Ui.Amber : Ui.DropRow, Child = Text(texts[i], i == active), Margin = new Thickness(0, i == 0 ? 0 : 1, 0, 0) };
             Grid.SetRow(row, i);
             rows.Children.Add(row);
         }

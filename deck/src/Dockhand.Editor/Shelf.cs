@@ -52,7 +52,7 @@ internal sealed class Shelf : UserControl
     private readonly Button _actionsTab = Ui.Button("Actions", "tab", "What keys can show and do");
     private readonly Button _menusTab = Ui.Button("Menus", "tab", "Small windows on your screen: a press opens one, a knob turns and chooses");
     private readonly TextBlock _title = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0) };
-    private readonly TextBlock _note = new() { Name = "ShelfNote", FontSize = 12, Foreground = Ui.Amber, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _note = new() { Name = "ShelfNote", FontSize = 12, Foreground = Ui.AmberInk, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly StackPanel _chips = new() { Orientation = Orientation.Horizontal, Spacing = 2, Name = "ShelfGroups" };
     private readonly ScrollViewer _groups;
     private readonly TextBox _search = new() { Name = "ShelfSearch", PlaceholderText = "Search actions", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center };
@@ -333,7 +333,7 @@ internal sealed class Shelf : UserControl
             return;
         var more = Ui.Button(_all ? "Hide what doesn't fit" : $"Show {hidden} more", "ghost", "Actions that don't fit what is selected. You can still drag them to where they do.");
         more.Name = "ShelfMore";
-        more.Foreground = Ui.Amber;
+        more.Foreground = Ui.AmberInk;
         more.VerticalAlignment = VerticalAlignment.Center;
         more.Click += (_, _) =>
         {
@@ -485,7 +485,7 @@ internal sealed class Shelf : UserControl
             };
             tile.Classes.Set("current", on);
             var ring = ((Panel)((StackPanel)tile.Content!).Children[0]).Children.OfType<Border>().First();
-            ring.BorderBrush = on ? Ui.Amber : Brushes.Transparent;
+            ring.BorderBrush = on ? Ui.AmberLine : Brushes.Transparent;
             tile.Opacity = item.Kind == DragKind.Action && _session.FillingMenu is null && (_session.FillingCarousel ? _session.WhyNotInCarousel(control, item.Id) : extra ? _session.WhyNotExtra(item.Id) : _session.WhyNot(item.Id, control, part)) is not null ? 0.45 : 1;
         }
     }
@@ -551,7 +551,7 @@ internal sealed class Shelf : UserControl
         return new Border
         {
             Name = "AppBadge", Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3), HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Ui.Raised, BorderBrush = Brush.Parse("#3A465E"), BorderThickness = new Thickness(1),
+            Background = Ui.Raised, BorderBrush = Ui.Edge, BorderThickness = new Thickness(1),
             Child = icon ?? new TextBlock { Text = initials.Length > 0 ? initials : "?", FontSize = size * 0.42, FontWeight = FontWeight.Bold, Foreground = Ui.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
     }

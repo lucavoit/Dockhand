@@ -4,6 +4,20 @@ using Dockhand.Core.Actions;
 
 namespace Dockhand.Core.Configuration;
 
+/// <summary>profile.json <c>"app"</c>: how the windows of Dockhand look. The deck has its themes.</summary>
+public sealed class AppSettings
+{
+    public const string System = "system", Light = "light", Dark = "dark";
+
+    [DisplayName("Light or dark")]
+    [Description("For the windows of Dockhand. The keys on your deck have their own theme.")]
+    [Choices(System + "|Like the system", Light + "|Light", Dark + "|Dark")]
+    public string Mode { get; set; } = System;
+
+    [JsonIgnore]
+    public bool IsDefault => Mode == System;
+}
+
 /// <summary>profile.json <c>"popup"</c>: the on-screen deck for when the hardware isn't at hand.</summary>
 public sealed class PopupSettings
 {

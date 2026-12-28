@@ -118,7 +118,7 @@ internal sealed partial class Inspector
             };
             grid.Children.Add(button);
         }
-        return new Border { Background = Brush.Parse("#0E121B"), CornerRadius = new CornerRadius(10), Padding = new Thickness(3), Child = grid };
+        return new Border { Background = Ui.Well, CornerRadius = new CornerRadius(10), Padding = new Thickness(3), Child = grid };
     }
 
     private void Slide(StackPanel card, string label, string name, int min, int max, int value, Action<int> set, int step = 1)
@@ -279,12 +279,12 @@ internal sealed partial class Inspector
         var label = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = Ui.Text, TextTrimming = TextTrimming.CharacterEllipsis } } };
         if (selected)
         {
-            var mark = IconView("check", 14, Ui.Amber)!;
+            var mark = IconView("check", 14, Ui.AmberInk)!;
             Grid.SetColumn(mark, 1);
             label.Children.Add(mark);
         }
         var card = CardButton(id, name, new StackPanel { Spacing = 8, Children = { new Border { Height = 92, Child = ThemeImage(theme, _session.Night) }, label } });
-        card.BorderBrush = selected ? Ui.Amber : Ui.LineSoft;
+        card.BorderBrush = selected ? Ui.AmberLine : Ui.LineSoft;
         card.Click += (_, _) => pick();
         return card;
     }
@@ -369,7 +369,7 @@ internal sealed partial class Inspector
         var grid = new UniformGrid { Columns = 3, ColumnSpacing = 10, RowSpacing = 12 };
         foreach (var role in ThemeColors.Roles)
         {
-            var fill = new Border { Height = 46, CornerRadius = new CornerRadius(9), BorderBrush = Brush.Parse("#3A465F"), BorderThickness = new Thickness(1.5) };
+            var fill = new Border { Height = 46, CornerRadius = new CornerRadius(9), BorderBrush = Ui.Edge, BorderThickness = new Thickness(1.5) };
             string Shown() => role.Get(Now()) ?? role.Usual;
             var swatch = Ui.Button("", "bare");
             swatch.Name = "Color_" + role.Name.Replace(" ", "");

@@ -22,13 +22,11 @@ namespace Dockhand.Editor;
 /// </summary>
 public sealed partial class MainWindow : Window
 {
-    internal static IBrush Accent => Ui.Amber;
+    internal static IBrush Accent => Ui.AmberInk;
     internal static IBrush Dim => Ui.Dim;
     internal static IBrush Faint => Ui.Faint;
     internal static IBrush Ok => Ui.Ok;
     internal static IBrush Warn => Ui.Error;
-
-    private static readonly IBrush EmptyMark = Brush.Parse("#2E3748").ToImmutable();
 
     private readonly EditorSession _session;
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -71,6 +69,7 @@ public sealed partial class MainWindow : Window
     public MainWindow(EditorSession session)
     {
         _session = session;
+        Ui.Use(session.Document.Profile.App?.Mode);
         Title = "Dockhand";
         Width = 1180;
         Height = 860;
@@ -188,6 +187,7 @@ public sealed partial class MainWindow : Window
 
     private void OnSessionChanged()
     {
+        Ui.Use(_session.Document.Profile.App?.Mode);
         if (_session.Document.Dirty)
         {
             _saveTimer.Stop();
@@ -205,7 +205,7 @@ public sealed partial class MainWindow : Window
     private readonly Border _notice = new()
     {
         Name = "Notice", IsVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 22),
-        Background = Ui.Raised, BorderBrush = Brush.Parse("#3A465F"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 7, 8, 7),
+        Background = Ui.Raised, BorderBrush = Ui.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 7, 8, 7),
         BoxShadow = BoxShadows.Parse("0 10 30 0 #A0000000"),
     };
     private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(7) };
@@ -556,7 +556,7 @@ public sealed partial class MainWindow : Window
         {
             var image = new Image { Width = key, Height = key, Stretch = Stretch.UniformToFill };
             _keyImages[i] = image;
-            var plus = new TextBlock { Text = "+", FontSize = 30, FontWeight = FontWeight.Light, Foreground = EmptyMark, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            var plus = new TextBlock { Text = "+", FontSize = 30, FontWeight = FontWeight.Light, Foreground = Ui.DeckMark, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
             _emptyMarks[i] = plus;
             var layers = new Grid();
             layers.Children.Add(image);
@@ -573,7 +573,7 @@ public sealed partial class MainWindow : Window
         var buttons = new UniformGrid { Columns = 3, Margin = new Thickness(0, 14, 0, 0), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Width = 3 * (key + gap) };
         for (var i = 0; i < _session.Buttons; i++)
         {
-            var label = new TextBlock { FontSize = 12, FontWeight = FontWeight.Medium, Foreground = Ui.Dim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 100 };
+            var label = new TextBlock { FontSize = 12, FontWeight = FontWeight.Medium, Foreground = Ui.DeckDim, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 100 };
             _buttonLabels[i] = label;
             var cap = new Border
             {
@@ -583,7 +583,7 @@ public sealed partial class MainWindow : Window
                     StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
                     GradientStops = { new GradientStop(Color.Parse("#151A26"), 0), new GradientStop(Color.Parse("#0C0F17"), 1) },
                 },
-                BorderBrush = Brush.Parse("#232B3B"), BorderThickness = new Thickness(1),
+                BorderBrush = Ui.DeckCapLine, BorderThickness = new Thickness(1),
             };
             var buttonFrame = Selectable(DeckControl.Button(i), cap, new CornerRadius(29), new Thickness(0));
             buttonFrame.HorizontalAlignment = HorizontalAlignment.Center;
@@ -607,16 +607,16 @@ public sealed partial class MainWindow : Window
                     GradientOrigin = new RelativePoint(0.5, 0.3, RelativeUnit.Relative),
                     GradientStops = { new GradientStop(Color.Parse("#2C3446"), 0), new GradientStop(Color.Parse("#161B27"), 1) },
                 },
-                BorderBrush = Brush.Parse("#2A3345"), BorderThickness = new Thickness(1.5),
+                BorderBrush = Ui.DeckKnobLine, BorderThickness = new Thickness(1.5),
                 BoxShadow = BoxShadows.Parse("0 6 14 0 #80000000"),
                 // Pointer notch, like the brand mark's knob.
                 Child = new Border
                 {
-                    Width = 4, Height = 14, CornerRadius = new CornerRadius(2), Background = Brush.Parse("#5B6579"),
+                    Width = 4, Height = 14, CornerRadius = new CornerRadius(2), Background = Ui.DeckNotch,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 9, 0, 0),
                 },
             };
-            var label = new TextBlock { FontSize = 12, FontWeight = FontWeight.Medium, Foreground = Ui.Dim, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = place.Wide ? 180 : 88 };
+            var label = new TextBlock { FontSize = 12, FontWeight = FontWeight.Medium, Foreground = Ui.DeckDim, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = place.Wide ? 180 : 88 };
             _knobLabels[i] = label;
             var left = TurnButton("⟲", knob, -1);
             var right = TurnButton("⟳", knob, +1);
@@ -654,13 +654,12 @@ public sealed partial class MainWindow : Window
         var device = new Border
         {
             Background = Ui.DeckBody,
-            BorderBrush = Brush.Parse("#262E40"),
+            BorderBrush = Ui.DeckLine,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(32),
             Padding = new Thickness(20, 22, 20, 18),
             Child = body,
             HorizontalAlignment = HorizontalAlignment.Center,
-            BoxShadow = BoxShadows.Parse("0 30 60 -10 #CC000000"),
         };
         // Shrinks to fit a small window instead of scrolling: tiles are dropped on it.
         var column2 = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto"), Margin = new Thickness(16, 14, 16, 8) };
@@ -693,7 +692,7 @@ public sealed partial class MainWindow : Window
     private Button TurnButton(string glyph, DeckControl knob, int delta)
     {
         var b = new Button { Content = glyph, FontSize = 14, Padding = new Thickness(10, 2), MinWidth = 0 };
-        b.Classes.Add("ghost");
+        b.Classes.Add("ondeck");
         ToolTip.SetTip(b, delta < 0 ? "Turn left" : "Turn right");
         b.Click += async (_, _) => await _session.TurnAsync(knob, delta);
         b.Classes.Add("turn");
@@ -950,7 +949,7 @@ public sealed partial class MainWindow : Window
 
     private static async void Flash(Border frame)
     {
-        frame.BorderBrush = Ok;
+        frame.BorderBrush = Ui.DeckOk;
         await Task.Delay(180);
         frame.BorderBrush = Brushes.Transparent;
     }
@@ -1110,14 +1109,14 @@ public sealed partial class MainWindow : Window
         {
             var label = new TextBlock
             {
-                FontSize = 11.5, Foreground = Ui.Dim, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                FontSize = 11.5, Foreground = Ui.DeckDim, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6), MaxWidth = tile - 8,
             };
             _padKeyLabels[i] = label;
             var cap = new Border
             {
                 Width = tile, Height = tile, CornerRadius = new CornerRadius(12), Child = label, Name = $"PadKey{i}",
-                Background = Brush.Parse("#10141E"), BorderBrush = Brush.Parse("#232B3B"), BorderThickness = new Thickness(1),
+                Background = Ui.DeckCap, BorderBrush = Ui.DeckCapLine, BorderThickness = new Thickness(1),
             };
             var frame = Selectable(DeckControl.Key(i), cap, new CornerRadius(16), new Thickness(gap / 2));
             Grid.SetColumn(frame, i % columns);
@@ -1140,10 +1139,10 @@ public sealed partial class MainWindow : Window
                         GradientOrigin = new RelativePoint(0.5, 0.3, RelativeUnit.Relative),
                         GradientStops = { new GradientStop(Color.Parse("#2C3446"), 0), new GradientStop(Color.Parse("#161B27"), 1) },
                     },
-                    BorderBrush = Brush.Parse("#2A3345"), BorderThickness = new Thickness(1.5),
-                    Child = new Border { Width = 4, Height = 12, CornerRadius = new CornerRadius(2), Background = Brush.Parse("#5B6579"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 0, 0) },
+                    BorderBrush = Ui.DeckKnobLine, BorderThickness = new Thickness(1.5),
+                    Child = new Border { Width = 4, Height = 12, CornerRadius = new CornerRadius(2), Background = Ui.DeckNotch, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 0, 0) },
                 };
-                var label = new TextBlock { FontSize = 11.5, Foreground = Ui.Dim, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 90, HorizontalAlignment = HorizontalAlignment.Center };
+                var label = new TextBlock { FontSize = 11.5, Foreground = Ui.DeckDim, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 90, HorizontalAlignment = HorizontalAlignment.Center };
                 _padKnobLabels[i] = label;
                 var frame = Selectable(DeckControl.Knob(i), dial, new CornerRadius(33), new Thickness(0));
                 frame.HorizontalAlignment = HorizontalAlignment.Center;
@@ -1153,9 +1152,9 @@ public sealed partial class MainWindow : Window
         }
         return new Border
         {
-            Background = Ui.DeckBody, BorderBrush = Brush.Parse("#262E40"), BorderThickness = new Thickness(1),
+            Background = Ui.DeckBody, BorderBrush = Ui.DeckLine, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(24), Padding = new Thickness(18), Child = body,
-            HorizontalAlignment = HorizontalAlignment.Center, BoxShadow = BoxShadows.Parse("0 30 60 -10 #CC000000"),
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
     }
 
@@ -1167,7 +1166,7 @@ public sealed partial class MainWindow : Window
             var key = DeckControl.Key(i);
             _emptyMarks[i].IsVisible = !_session.IsUsed(key) && (_session.OnSaver || _session.GroupCell(i) is null) && (!_session.OnSaver
                 || (key == _session.Selected && !_session.EditingDeckStyle) || ((Control)_emptyMarks[i].Parent!).IsPointerOver);
-            _emptyMarks[i].Foreground = _session.OnSaver ? Brushes.White : EmptyMark;
+            _emptyMarks[i].Foreground = _session.OnSaver ? Brushes.White : Ui.DeckMark;
         }
     }
 
@@ -1177,14 +1176,14 @@ public sealed partial class MainWindow : Window
         {
             if (control == _dropTarget || control == _itemTarget?.Control)
             {
-                frame.BorderBrush = Ok;
+                frame.BorderBrush = Ui.DeckOk;
                 frame.BoxShadow = default;
                 continue;
             }
             var selected = !TestMode && !_session.EditingDeckStyle && _session.EditingMenu is null && control == _session.Selected;
             // With the keyboard, the ring is white: the arrow keys move it.
             var focused = _byKeyboard && frame.IsFocused;
-            frame.BorderBrush = focused ? Ui.Text : selected ? Ui.Amber : Brushes.Transparent;
+            frame.BorderBrush = focused ? Ui.DeckText : selected ? Ui.Amber : Brushes.Transparent;
             // Tab reaches the deck once, at the selected control.
             KeyboardNavigation.SetIsTabStop(frame, control == _session.Selected);
             frame.BoxShadow = selected ? BoxShadows.Parse("0 0 22 0 #59F59E0B") : default;

@@ -13,6 +13,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\dockhand.png" LogicalName="dockhand.png" />
     <EmbeddedResource Include="Assets\dockhand-logo.png" LogicalName="dockhand-logo.png" />
+    <EmbeddedResource Include="Assets\dockhand-logo-light.png" LogicalName="dockhand-logo-light.png" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Dockhand.Tests" />

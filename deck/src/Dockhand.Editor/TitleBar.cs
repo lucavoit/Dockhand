@@ -5,7 +5,6 @@ using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 
 namespace Dockhand.Editor;
 
@@ -24,8 +23,8 @@ internal static class TitleBar
         window.ExtendClientAreaTitleBarHeightHint = BarHeight;
         WindowDrawnDecorations.SetTitleBarDecorations(window, TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton);
 
-        Control name = typeof(TitleBar).Assembly.GetManifestResourceStream("dockhand-logo.png") is { } logo
-            ? new Image { Source = new Bitmap(logo), Height = 20, VerticalAlignment = VerticalAlignment.Center }
+        Control name = Ui.Logo(20) is { } logo
+            ? logo
             : new TextBlock { Text = "Dockhand", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         var bar = new Border
         {
@@ -114,7 +113,7 @@ internal static class TitleBar
     {
         app.Resources["CaptionButtonHeight"] = BarHeight;
         app.Resources["CaptionButtonForeground"] = Ui.Text;
-        app.Resources["CaptionButtonBackground"] = Brush.Parse("#14FFFFFF");
-        app.Resources["CaptionButtonBorderBrush"] = Brush.Parse("#10FFFFFF");
+        app.Resources["CaptionButtonBackground"] = Ui.CaptionButton;
+        app.Resources["CaptionButtonBorderBrush"] = Ui.CaptionButton;
     }
 }

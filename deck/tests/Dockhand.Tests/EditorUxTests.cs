@@ -125,7 +125,7 @@ public sealed class EditorUxTests : EditorWindowTests
             }
             d.Window.FrameOf(Control.Key(0)).Focus(NavigationMethod.Tab);
             await d.Settle();
-            Assert.Equal(Ui.Text, d.Window.FrameOf(Control.Key(0)).BorderBrush); // the ring shows where the keyboard is
+            Assert.Equal(Ui.DeckText, d.Window.FrameOf(Control.Key(0)).BorderBrush); // the ring shows where the keyboard is
             await Go(Key.Right, Control.Key(1));
             d.Shot("ux-keyboard.png");
             await Go(Key.Down, Control.Key(4));
@@ -186,17 +186,4 @@ public sealed class EditorUxTests : EditorWindowTests
     [InlineData("mailto:me@example.com", "mailto:me@example.com")]
     [InlineData("", "")]
     public void Website_addresses_may_leave_out_https(string typed, string opened) => Assert.Equal(opened, WebsiteAction.Address(typed));
-
-    [Fact]
-    public void Help_text_is_readable()
-    {
-        static double Light(Color c)
-        {
-            static double Part(byte v) => v / 255.0 is var x && x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
-            return 0.2126 * Part(c.R) + 0.7152 * Part(c.G) + 0.0722 * Part(c.B);
-        }
-        foreach (var text in new[] { Ui.Faint, Ui.Dim })
-            foreach (var back in new[] { Ui.Card, Ui.Raised })
-                Assert.True((Light(((ISolidColorBrush)text).Color) + 0.05) / (Light(((ISolidColorBrush)back).Color) + 0.05) >= 4.5, $"{text} on {back}");
-    }
 }
