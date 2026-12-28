@@ -2,7 +2,10 @@
 
 ## Themes
 
-![The theme picker: every theme shown on your own keys](images/themes.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/themes-dark.png">
+  <img alt="The theme picker: every theme shown on your own keys" src="images/themes-light.png">
+</picture>
 
 **Deck** > *Change theme* shows every theme on your own keys; a click switches. *Use on* picks between the whole deck and
 the page you are on. Menus, the on-screen deck and the screensaver follow the theme.

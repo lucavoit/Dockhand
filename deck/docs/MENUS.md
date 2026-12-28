@@ -30,7 +30,10 @@ In the editor, menus live on the shelf's *Menus* tab (see [The editor's shelf](E
 
 ## The ring
 
-![The menu Code in the editor, as a ring with the Git fan open](images/ring-editor.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/ring-editor-dark.png">
+  <img alt="The menu Code in the editor, as a ring with the Git fan open" src="images/ring-editor-light.png">
+</picture>
 
 `ring` is the third look of a menu, next to `list` and `dial`: up to eight entries in a circle around the mouse pointer.
 Move toward one and it lights up; how far you move doesn't matter. In the middle nothing is chosen, so letting go there
