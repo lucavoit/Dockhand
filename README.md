@@ -12,9 +12,9 @@
 A small Windows app that runs an Ajazz Stream Dock (AKP03 family: six display keys, three buttons,
 three knobs) without the official software. One process, no plugin runtime, no browser engine.
 
-**Helpmut**, Heli for short, is the otter who lives on one of the keys. He waits there until something needs you,
-such as your train or a break. He also visits [Feierabend](https://github.com/lucavoit/feierabend), a small work time
-tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
+**Helpmut**, Heli for short, is an otter who visits one of the keys. He waits there until something needs you,
+such as your train or a break. His home is the meadow in [Feierabend](https://github.com/lucavoit/feierabend), a small
+work time tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
 
 > **For research purposes only.** This is a personal, unofficial project. It is not affiliated with,
 > endorsed by or supported by Ajazz, Mirabox, Elgato, GitHub, Anthropic or Toggl. Device protocol

@@ -10,7 +10,7 @@ namespace Dockhand.Editor;
 
 /// <summary>
 /// Helpmut in the getting-started wizard. On the first page he waves at full size; on his own page he turns into pixels
-/// and hops onto the key where he lives, and that key shows what he does there.
+/// and hops onto the key he visits, and that key shows what he does there.
 /// </summary>
 internal sealed class HeliStage : Control
 {

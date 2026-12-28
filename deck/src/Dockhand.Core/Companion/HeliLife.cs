@@ -7,12 +7,12 @@ namespace Dockhand.Core.Companion;
 
 public enum HeliMood { Awake, Asleep, Drinking, Waving }
 
-/// <summary>What Heli knows about the day, from the key he lives on.</summary>
+/// <summary>What Heli knows about the day, from the key he visits.</summary>
 public sealed record HeliDay(HeliMood Mood = HeliMood.Awake, bool Calling = false, bool Rain = false, bool Late = false, DayOff? Off = null, SmallWin? Win = null, bool Calm = false);
 
 /// <summary>
-/// Heli on the deck. He lives on the "right now" key, walks behind what the other keys show, and visits Feierabend while
-/// its window is in front. A clock looks eight times a second what he does, but a key is drawn again only when
+/// Heli on the deck. His home is Feierabend. Here he visits the "right now" key, walks behind what the other keys show,
+/// and goes home while Feierabend's window is in front. A clock looks eight times a second what he does, but a key is drawn again only when
 /// that changed, and nothing runs while nobody can see him.
 /// </summary>
 public sealed class HeliLife : IDisposable

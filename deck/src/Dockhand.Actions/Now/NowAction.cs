@@ -20,7 +20,7 @@ public sealed class NowSettings
     public const string Heli = "heli", Clock = "clock", Song = "song";
 
     [DisplayName("While nothing needs you")]
-    [Choices(Heli + "|Heli lives here", Clock + "|The time", Song + "|The song that plays")]
+    [Choices(Heli + "|Heli visits", Clock + "|The time", Song + "|The song that plays")]
     public string Quiet { get; set; } = Heli;
 
     [DisplayName("What may speak up")]
@@ -40,7 +40,7 @@ public sealed class NowSettings
 
 /// <summary>
 /// deck.now: shows whatever needs you right now, and a press deals with it. One thing at a time; dots say how many
-/// more wait. While there is nothing, Heli lives here.
+/// more wait. While there is nothing, Heli visits.
 /// </summary>
 public sealed class NowAction(NowBoard board, HeliLife heli, Together together, RainReason rain, IServiceProvider services, ProfileStore profiles, FinishedTimers timers) : DeckAction<NowSettings>
 {
