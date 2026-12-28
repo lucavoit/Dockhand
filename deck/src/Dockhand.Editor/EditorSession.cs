@@ -40,6 +40,10 @@ public sealed partial class EditorSession : IDisposable
     /// <summary>True while the running deck answers on the control pipe.</summary>
     public bool Live => _live is not null;
     public string? Device => _live?.Device;
+
+    /// <summary>The deck is plugged in, but Linux doesn't let the user open it yet.</summary>
+    public bool DeckNotAllowed => _live?.NotAllowed == true;
+
     public int Keys => _live?.Keys ?? 6;
     public int Buttons => _live?.Buttons ?? 3;
     public int Knobs => _live?.Knobs ?? 3;
@@ -668,7 +672,7 @@ public sealed partial class EditorSession : IDisposable
                     Changed?.Invoke();
                 return;
             }
-            var changed = snapshot.Frames is not null || !wasLive;
+            var changed = snapshot.Frames is not null || !wasLive || snapshot.Device != Device || snapshot.NotAllowed != DeckNotAllowed;
             _live = snapshot with { Frames = snapshot.Frames ?? _live?.Frames };
             if (_lastLivePage is not null && !string.Equals(_lastLivePage, snapshot.Page, StringComparison.OrdinalIgnoreCase)
                 && Document.Profile.Pages.ContainsKey(snapshot.Page))

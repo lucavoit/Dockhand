@@ -1,6 +1,6 @@
 namespace Dockhand.Core.Runtime;
 
-/// <summary>State of the deck for the editor. <see cref="Frames"/> maps key index to a 144×144 PNG (null = empty key); it is null when nothing changed.</summary>
+/// <summary>State of the deck for the editor. <see cref="NotAllowed"/>: a deck is plugged in, but Linux doesn't let the user open it yet. <see cref="Frames"/> maps key index to a 144×144 PNG (null = empty key); it is null when nothing changed.</summary>
 public sealed record DeckSnapshot(
     long Version,
     string Page,
@@ -12,4 +12,5 @@ public sealed record DeckSnapshot(
     int Buttons,
     int Knobs,
     IReadOnlyDictionary<int, byte[]?>? Frames,
-    bool Screensaver = false);
+    bool Screensaver = false,
+    bool NotAllowed = false);

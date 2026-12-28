@@ -27,7 +27,7 @@ public sealed class LiveEditorTests : IAsyncDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "deck-live-" + Guid.NewGuid().ToString("N"));
     private IHost? _host;
 
-    private async Task<(IHost Host, DeckPaths Paths)> StartDeckAsync()
+    private async Task<(IHost Host, DeckPaths Paths)> StartDeckAsync(FakeDeviceSource? source = null)
     {
         Directory.CreateDirectory(_root);
         var example = Path.Combine(AppContext.BaseDirectory, "profile.example.json");
@@ -39,7 +39,7 @@ public sealed class LiveEditorTests : IAsyncDisposable
         var paths = new DeckPaths(profile, Path.Combine(_root, "data"));
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
-        builder.Services.AddDeckRuntime(paths, new FakeDeviceSource(Model));
+        builder.Services.AddDeckRuntime(paths, source ?? new FakeDeviceSource(Model));
         builder.Services.AddBuiltInActions();
         builder.Services.AddSingleton(new ClaudeUsageReader([Path.Combine(_root, "claude")]));
         builder.Services.AddHostedService<ControlPipe>();
@@ -88,6 +88,57 @@ public sealed class LiveEditorTests : IAsyncDisposable
         var bad = await client.SendAsync(new DeckRequest("input", Control: "pedal"));
         Assert.False(bad!.Ok);
         Assert.Contains("pedal", bad.Error);
+    }
+
+    [Fact]
+    public async Task A_deck_that_linux_does_not_allow_yet_says_so_with_the_command()
+    {
+        var source = new FakeDeviceSource(Model) { NotAllowed = true };
+        var (_, paths) = await StartDeckAsync(source);
+        await HeadlessApp.Session.Dispatch(async () =>
+        {
+            using var session = new EditorSession(paths);
+            Directory.CreateDirectory(paths.DataDirectory);
+            File.WriteAllText(paths.FirstRunPath, "");
+            var window = new MainWindow(session) { Width = 980, Height = 620 };
+            window.Show();
+            T? Find<T>(Avalonia.LogicalTree.ILogical root, string name) where T : Avalonia.Controls.Control => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(root).OfType<T>().SingleOrDefault(c => c.Name == name);
+            async Task Settle(Func<bool> until)
+            {
+                for (var i = 0; i < 100 && !until(); i++)
+                {
+                    await session.PollAsync();
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(30);
+                }
+                Assert.True(until());
+            }
+            void Picture(Avalonia.Controls.TopLevel of, string name)
+            {
+                if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is not { Length: > 0 } output)
+                    return;
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                of.CaptureRenderedFrame()!.Save(Path.Combine(output, name));
+            }
+            Find<Avalonia.Controls.Button>(window, "WizardNext")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            await Settle(() => Find<Avalonia.Controls.TextBox>(window, "AllowCommand")?.Text?.Contains("udev | sudo tee", StringComparison.Ordinal) == true);
+            Assert.True(Find<Avalonia.Controls.Button>(window, "AllowDeck")!.IsVisible);
+            Picture(window, "allow-deck-wizard.png");
+            var dialog = new AllowDeckDialog(session);
+            dialog.Show();
+            Picture(dialog, "allow-deck-dialog.png");
+
+            // The rule is there now: everything goes on by itself.
+            source.NotAllowed = false;
+            source.RaiseChanged();
+            await Settle(() => session.Device is not null);
+            Assert.False(dialog.IsVisible);
+            Assert.False(Find<Avalonia.Controls.Button>(window, "AllowDeck")!.IsVisible);
+            Assert.NotNull(Find<Avalonia.Controls.Button>(window, "WizardTest"));
+            window.Close();
+            return true;
+        }, CancellationToken.None);
     }
 
     [Fact]

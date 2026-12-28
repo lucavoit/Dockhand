@@ -207,7 +207,7 @@ internal sealed partial class Wizard : Panel
             Show();
     }
 
-    private string DockState => $"{_session.Live}|{_session.Device}";
+    private string DockState => $"{_session.Live}|{_session.Device}|{_session.DeckNotAllowed}";
 
     private bool HasDock => _session.Device is not null;
 
@@ -285,10 +285,16 @@ internal sealed partial class Wizard : Panel
             right.Children.Add(_message);
             return Page(T("Your dock", "Dein Dock"), T("Dockhand found it, and it answers.", "Dockhand hat es gefunden, und es antwortet."), Two(Deck(), right));
         }
+        if (_session.DeckNotAllowed)
+        {
+            right.Children.Add(Pill(T("Found, but not allowed yet", "Gefunden, aber noch nicht erlaubt"), Ui.AmberInk, Ui.AmberSoft));
+            right.Children.Add(AllowDeckDialog.Steps());
+            return Page(T("Allow your dock", "Erlaub dein Dock"), T("It is plugged in, but Linux doesn't let Dockhand use it yet.", "Es ist angesteckt, aber Linux lässt Dockhand es noch nicht verwenden."), Two(Deck(), right));
+        }
         right.Children.Add(Pill(_session.Live ? T("No dock connected", "Kein Dock verbunden") : T("Dockhand isn't running", "Dockhand läuft nicht"), Ui.AmberInk, Ui.AmberSoft));
         if (_session.Live)
         {
-            right.Children.Add(Note(T("Plug it in with its USB cable. If it is plugged in, quit the Stream Dock software: only one program can use the dock at a time.", "Steck es mit dem USB-Kabel an. Wenn es angesteckt ist, beende die Stream-Dock-Software: Nur ein Programm kann das Dock gleichzeitig verwenden.")));
+            right.Children.Add(Note(OperatingSystem.IsLinux() ? T("Plug it in with its USB cable.", "Steck es mit dem USB-Kabel an.") : T("Plug it in with its USB cable. If it is plugged in, quit the Stream Dock software: only one program can use the dock at a time.", "Steck es mit dem USB-Kabel an. Wenn es angesteckt ist, beende die Stream-Dock-Software: Nur ein Programm kann das Dock gleichzeitig verwenden.")));
             right.Children.Add(Action(T("Check again", "Noch einmal prüfen"), "WizardCheck", async () =>
             {
                 await _session.FindDeckAsync();
