@@ -33,7 +33,7 @@ the machine you build on can make:
 dotnet tool restore
 dotnet build installer/Dockhand.Installer -c Release -p:Version=0.1.0 -p:InstallKitBuildOnBuild=true
 # Windows -> installer/Dockhand.Installer/bin/installer/Release/: Dockhand.msi, .deb and .rpm
-# Linux   -> the same folder: AppImage and Flatpak (needs flatpak and flatpak-builder)
+# Linux   -> the same folder: AppImage and Flatpak (needs flatpak, flatpak-builder and the freedesktop 26.08 runtime and SDK)
 # -p:InstallKitEngine=Nfpm builds the .deb and .rpm on Linux too
 ```
 
