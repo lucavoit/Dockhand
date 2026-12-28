@@ -7,9 +7,15 @@
 
 # Dockhand
 
+<img align="right" alt="Helpmut, a pixel otter with a red scarf, waves" src="docs/images/helpmut.gif" height="116">
+
 A small Windows background app that replaces the Ajazz Stream Dock software for the **AKP03 family**
 (6 display keys, 3 buttons, 3 knobs). One process, no plugin runtime, no browser engine. Design and
 reasoning: [docs/DESIGN.md](docs/DESIGN.md).
+
+**Helpmut**, Heli for short, is the otter who lives on one of the keys. He waits there until something needs you,
+such as your train or a break. He also visits [Feierabend](https://github.com/lucavoit/feierabend), a small work time
+tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
 
 > **Status: runs on a real AKP03E rev. 2** (`0300:3002`): icons and buttons confirmed on 2026-12-22.
 > The USB protocol is ported from the open-source mirajazz / opendeck-akp03 drivers. The other
