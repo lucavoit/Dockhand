@@ -17,7 +17,7 @@ public sealed class EditorApp : Application
         Styles.Add(new FluentTheme());
         RequestedThemeVariant = ThemeVariant.Default; // like the system, until the profile is read
         Ui.Apply(this);
-        TitleBar.Style(this);
+        TitleBar.Style(this, Ui.Text, Ui.CaptionButton, Ui.CaptionButton);
     }
 
     public override void OnFrameworkInitializationCompleted()

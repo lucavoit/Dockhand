@@ -856,6 +856,7 @@ Decisions that shape the code, and why. New ones get added here.
 
 | Choice | Why | Instead of |
 |---|---|---|
+| **What Dockhand shares with Feierabend is a copy** in `otter-kit` | Helpmut, the title bar, autostart on Linux and the release notes are written once, in a private repository. A test fails when somebody changes the copy here. | A NuGet package or a submodule: the first would be public, the second would keep others from building Dockhand. |
 | **C# / .NET 10** for everything | Same language as your other projects; the Generic Host gives ordered startup, restarts and logging for free; one self-contained `Dockhand.exe`. | Rust (lighter, but a second toolchain for you), Node/Electron (what makes the official app heavy). |
 | **One background process, no plugin runtime** | Actions are C# classes compiled in. Nothing downloaded runs, nothing to sandbox, and a key press is a method call, not a WebSocket round trip. | The Stream Dock plugin model (a Node or browser process per plugin). |
 | **Keys drawn with SkiaSharp** on a 144×144 canvas | Vector drawing scaled to the device size keeps text sharp; the same code draws the deck, the editor previews and the tests. | HTML/canvas in a web view, or bitmaps scaled down. |

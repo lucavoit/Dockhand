@@ -117,12 +117,12 @@ public sealed class HeliLife : IDisposable
         }
     }
 
-    /// <summary>A short move of his own, such as "giggle", "sip" or "hello" (see <see cref="Heli.During"/>).</summary>
+    /// <summary>A short move of his own, such as "giggle", "sip" or "hello" (see <see cref="Moves.During"/>).</summary>
     public void React(string move)
     {
         lock (_gate)
         {
-            if (move == "nod" && _reaction is { Move: "nod" } last && Heli.During("nod", _now() - last.At) is not null)
+            if (move == "nod" && _reaction is { Move: "nod" } last && Moves.During("nod", _now() - last.At) is not null)
                 return; // a knob that keeps turning doesn't start it over
             _reaction = (move, _now());
         }
@@ -249,7 +249,7 @@ public sealed class HeliLife : IDisposable
 
     private double Hour => _clock().TimeOfDay.TotalHours;
 
-    private Visitor? VisitorNow(long now) => _day is { Mood: HeliMood.Awake, Rain: false, Calling: false } ? Heli.Passing(now) : null;
+    private Visitor? VisitorNow(long now) => _day is { Mood: HeliMood.Awake, Rain: false, Calling: false } ? Moves.Passing(now) : null;
 
     private string Pose(long now)
     {
@@ -259,17 +259,17 @@ public sealed class HeliLife : IDisposable
             return "alert";
         if (_reaction is { } r)
         {
-            if (Heli.During(r.Move, now - r.At) is { } pose)
+            if (Moves.During(r.Move, now - r.At) is { } pose)
                 return pose;
             _reaction = null;
         }
         switch (_day.Mood)
         {
-            case HeliMood.Asleep: return Heli.Asleep(now);
-            case HeliMood.Drinking: return Heli.Drinking(now);
+            case HeliMood.Asleep: return Moves.Asleep(now);
+            case HeliMood.Drinking: return Moves.Drinking(now);
             case HeliMood.Waving: return now % 1400 < 1000 ? "wave" : "happy";
         }
-        return VisitorNow(now) is { } v ? Heli.Toward((v.Along - 0.5) * Pixels) : Heli.Idle(now, _day.Late);
+        return VisitorNow(now) is { } v ? Moves.Toward((v.Along - 0.5) * Pixels) : Moves.Idle(now, _day.Late);
     }
 
     private int Hop(long now) => _day.Calling && !_moving && now % 1500 < 240 ? 1 : 0;
@@ -292,11 +292,11 @@ public sealed class HeliLife : IDisposable
             if (_day.Rain)
                 HeliPainter.Rain(sheet, now / 480);
             else if (VisitorNow(now) is { } visitor)
-                Heli.Draw(sheet, visitor, size / 5, Hour is < 7 or >= 18);
+                Moves.Draw(sheet, visitor, size / 5, Hour is < 7 or >= 18);
             if (_home is null) // drawn before he moved in
                 HeliPainter.Stand(sheet, "sit", size / 2, size - 1);
             else if (_home == key && !_away)
-                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size - (_moving ? 0 : 1), _day.Rain ? Heli.RainHat : null, _moving && _left);
+                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size - (_moving ? 0 : 1), _day.Rain ? Otter.RainHat : null, _moving && _left);
             HeliPainter.Draw(canvas.Canvas, sheet);
         }
     }
@@ -311,9 +311,9 @@ public sealed class HeliLife : IDisposable
             var (now, size) = (_now(), Pixels);
             var sheet = new PixelSheet(size, size);
             if (_moving)
-                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size, _day.Rain ? Heli.RainHat : null, _left);
+                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size, _day.Rain ? Otter.RainHat : null, _left);
             else
-                HeliPainter.Stand(sheet, "alert", size / 2, size + 27 - Hop(now), _day.Rain ? Heli.RainHat : null);
+                HeliPainter.Stand(sheet, "alert", size / 2, size + 27 - Hop(now), _day.Rain ? Otter.RainHat : null);
             HeliPainter.Draw(canvas.Canvas, sheet);
         }
     }
@@ -327,7 +327,7 @@ public sealed class HeliLife : IDisposable
             if (!_moving || _away || _home is not { } home || home.Index == key || !Covered(home).Contains(key))
                 return null;
             sheet = new PixelSheet(Pixels, Pixels);
-            HeliPainter.Stand(sheet, Pose(_now()), _x - KeyAt(key % Deck().Columns), Pixels, _day.Rain ? Heli.RainHat : null, _left);
+            HeliPainter.Stand(sheet, Pose(_now()), _x - KeyAt(key % Deck().Columns), Pixels, _day.Rain ? Otter.RainHat : null, _left);
         }
         return canvas => HeliPainter.Draw(canvas, sheet);
     }

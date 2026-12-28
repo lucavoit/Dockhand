@@ -6,43 +6,37 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace Dockhand.Editor;
+namespace OtterKit.Ui;
 
 /// <summary>
-/// The editor's own title bar, in the colour of the header below it. Avalonia draws the window buttons on top and does the
-/// moving, resizing and snapping. Where a system can't do that, its normal title bar stays and this one is hidden.
+/// An app's own title bar, in a colour of its choice. Avalonia draws the buttons on top and does the moving,
+/// resizing and snapping. Where a system can't do that, its normal title bar stays and this one is hidden.
 /// </summary>
-internal static class TitleBar
+public static class TitleBar
 {
-    private const double BarHeight = 38;
+    public const double BarHeight = 38;
 
     /// <summary>Puts the title bar above the content of the window.</summary>
-    public static void Add(Window window, Control content)
+    /// <param name="brand">What stands on the left, such as the logo and the name.</param>
+    /// <returns>The bar and the panel around everything, for the app to colour.</returns>
+    public static (Border Bar, DockPanel Inside) Add(Window window, Control content, Control brand)
     {
         window.ExtendClientAreaToDecorationsHint = true;
         window.ExtendClientAreaTitleBarHeightHint = BarHeight;
         WindowDrawnDecorations.SetTitleBarDecorations(window, TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton);
 
-        Control name = Ui.Logo(20) is { } logo
-            ? logo
-            : new TextBlock { Text = "Dockhand", FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-        var bar = new Border
-        {
-            Name = "TitleBar",
-            Height = BarHeight,
-            Background = Ui.Surface,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(22, 0), IsHitTestVisible = false, Children = { name } },
-        };
+        brand.IsHitTestVisible = false;
+        var bar = new Border { Name = "TitleBar", Height = BarHeight, Child = brand };
         bar[!Visual.IsVisibleProperty] = window[!Window.IsExtendedIntoWindowDecorationsProperty];
         DockPanel.SetDock(bar, Dock.Top);
-        var inside = new DockPanel { Background = Ui.Bg, Children = { bar, content } };
+        var inside = new DockPanel { Children = { bar, content } };
         window.Content = inside;
 
         if (OperatingSystem.IsWindows())
         {
             // Windows treats it as its own: double click, dragging to an edge, right click for the window menu.
             WindowDecorationProperties.SetElementRole(bar, WindowDecorationsElementRole.TitleBar);
-            return; // it also draws the edge and the shadow
+            return (bar, inside); // it also draws the edge and the shadow
         }
         // The desktop takes the mouse over as soon as moving starts, so that waits for the mouse to move. Otherwise the
         // second click of a double click would never arrive.
@@ -81,6 +75,7 @@ internal static class TitleBar
                 Inset();
         };
         Inset();
+        return (bar, inside);
     }
 
     /// <summary>
@@ -109,11 +104,11 @@ internal static class TitleBar
     }
 
     /// <summary>The colours of the buttons. Only the main window has any, so they are set for the whole app.</summary>
-    public static void Style(Application app)
+    public static void Style(Application app, IBrush sign, IBrush pointed, IBrush edge)
     {
         app.Resources["CaptionButtonHeight"] = BarHeight;
-        app.Resources["CaptionButtonForeground"] = Ui.Text;
-        app.Resources["CaptionButtonBackground"] = Ui.CaptionButton;
-        app.Resources["CaptionButtonBorderBrush"] = Ui.CaptionButton;
+        app.Resources["CaptionButtonForeground"] = sign;
+        app.Resources["CaptionButtonBackground"] = pointed;
+        app.Resources["CaptionButtonBorderBrush"] = edge;
     }
 }

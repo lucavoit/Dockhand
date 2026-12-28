@@ -18,13 +18,7 @@ public static class LinuxAccess
     public static string Help { get; } = $"Linux doesn't let you use the deck yet. Run this once in a terminal, then plug the deck in again: {AllowCommand}";
 
     /// <summary>How this copy of Dockhand is started from a terminal: a Flatpak through flatpak, an AppImage through its own file, not the unpacked copy.</summary>
-    public static string Command()
-    {
-        if (Environment.GetEnvironmentVariable("FLATPAK_ID") is { Length: > 0 } flatpak)
-            return $"flatpak run {flatpak}";
-        var exe = Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } image ? image : Environment.ProcessPath ?? "dockhand";
-        return exe.Contains(' ') ? $"\"{exe}\"" : exe;
-    }
+    public static string Command() => OtterKit.AppStart.Command(otherwise: "dockhand");
 
     private static string Read()
     {

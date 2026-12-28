@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Dockhand.Actions\Dockhand.Actions.csproj" />
+    <ProjectReference Include="..\..\otter-kit\OtterKit.Ui\OtterKit.Ui.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
@@ -11,7 +12,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Assets\heli\*.png" LogicalName="heli.%(Filename)%(Extension)" />
+    <Using Include="OtterKit" />
+    <Using Include="OtterKit.Ui" />
     <EmbeddedResource Include="Assets\dockhand.png" LogicalName="dockhand.png" />
     <EmbeddedResource Include="Assets\dockhand-logo.png" LogicalName="dockhand-logo.png" />
     <EmbeddedResource Include="Assets\dockhand-logo-light.png" LogicalName="dockhand-logo-light.png" />

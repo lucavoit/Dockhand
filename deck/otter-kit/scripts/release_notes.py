@@ -1,6 +1,7 @@
 """Writes the release notes from the pull requests merged since the previous release.
 
-Usage: release_notes.py VERSION PREVIOUS_TAG_OR_EMPTY
+Usage: release_notes.py VERSION PREVIOUS_TAG_OR_EMPTY "The first line." ["Another line." ...]
+The lines come first in the notes; {version} in them becomes the version.
 Needs git history and tags, and GH_TOKEN + GITHUB_REPOSITORY for the gh CLI.
 Each pull request becomes one entry: its title in bold and the first plain paragraph of its
 description (or its "Release note" section, if it has one). Titles that start with Fix go under "Fixes", the rest under "What's new".
@@ -59,12 +60,9 @@ for n in sorted(numbers):
         text += f"  \n  {s}"
     (fixes if re.match(r"(Fix|Bring back)\b", pr["title"]) else new).append(text)
 
-out = [
-    f"Dockhand {version} for Windows and Linux. Check the files against `SHA256SUMS.txt` if you like.",
-    "",
-    "For research purposes only. The build is unsigned, so Windows SmartScreen will warn on first run.",
-    "",
-]
+out = []
+for line in sys.argv[3:]:
+    out += [line.replace("{version}", version), ""]
 if new:
     out += ["## What's new", "", *new, ""]
 if fixes:

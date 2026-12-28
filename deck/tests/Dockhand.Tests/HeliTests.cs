@@ -201,17 +201,17 @@ public sealed class HeliTests : IDisposable
     {
         foreach (var move in new[] { "look", "up", "blink2", "tail", "ear", "scratch", "yawn", "giggle", "nod", "sip", "left", "right", "down", "above", "hello" })
         {
-            Assert.NotNull(Heli.During(move, 0));
-            for (var ms = 0; Heli.During(move, ms) is { } pose; ms += 60)
+            Assert.NotNull(Moves.During(move, 0));
+            for (var ms = 0; Moves.During(move, ms) is { } pose; ms += 60)
             {
-                Assert.True(Heli.Picture(pose, out _).Pixels.Count(p => p != 0) > 500, pose);
+                Assert.True(Otter.Helpmut.Picture(pose, out _).Pixels.Count(p => p != 0) > 500, pose);
                 Assert.True(ms < 10_000, move);
             }
         }
         for (var ms = 0L; ms < 120_000; ms += 120)
         {
-            foreach (var pose in new[] { Heli.Idle(ms), Heli.Idle(ms, late: true), Heli.Asleep(ms), Heli.Drinking(ms) })
-                Assert.NotNull(Heli.Picture(pose, out _));
+            foreach (var pose in new[] { Moves.Idle(ms), Moves.Idle(ms, late: true), Moves.Asleep(ms), Moves.Drinking(ms) })
+                Assert.NotNull(Otter.Helpmut.Picture(pose, out _));
         }
     }
 
