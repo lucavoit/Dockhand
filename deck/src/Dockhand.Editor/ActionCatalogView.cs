@@ -61,6 +61,12 @@ public sealed class ActionCatalogView : IDisposable
         services.AddSingleton(sp => new Integrations(sp.GetServices<Integration>()));
         services.AddSingleton<ActionRegistry>();
         services.AddSingleton<IDeckPages>(_pages);
+        // Only for pictures: nothing here starts, connects or saves.
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<Dockhand.Core.Configuration.ProfileStore>(sp, false));
+        services.AddSingleton<Dockhand.Core.Connect.IConnectApproval, Dockhand.Core.Connect.DenyConnectApproval>();
+        services.AddSingleton<Dockhand.Core.Connect.ConnectHub>();
+        services.AddSingleton<Dockhand.Core.Connect.Together>();
+        services.AddSingleton<Dockhand.Core.Companion.HeliLife>();
         services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Core.Popups.NoDeckOverlay>();
         extra?.Invoke(services);
         _provider = services.BuildServiceProvider();
@@ -69,6 +75,8 @@ public sealed class ActionCatalogView : IDisposable
     }
 
     public ActionRegistry Registry { get; }
+
+    internal IServiceProvider Services => _provider;
 
     /// <summary>Where passwords and tokens are kept.</summary>
     public ISecretStore Secrets => _provider.GetRequiredService<ISecretStore>();

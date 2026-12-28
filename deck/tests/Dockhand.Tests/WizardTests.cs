@@ -101,7 +101,7 @@ public sealed class WizardTests : EditorWindowTests
             await d.Click("WizardCard_system");
             await Next(d);
             Assert.Equal(["main"], session.Document.Pages);
-            Assert.Equal("audio.mute", session.SlotOf(Control.Key(0))!.Action);
+            Assert.Equal("deck.now", session.SlotOf(Control.Key(0))!.Action);
 
             // Nothing happens beside the glowing key; on it, the tile stays there.
             Assert.False(d.Find<Button>("WizardNext").IsEnabled);
@@ -129,6 +129,8 @@ public sealed class WizardTests : EditorWindowTests
             Assert.True(d.Find<Button>("WizardNext").IsEnabled);
             d.Shot("wizard-4-placed.png");
 
+            await Next(d);
+            await Film(d, "wizard-heli", 0, 1500, 2300, 3000, 4300, 6500, 14500);
             await Next(d);
             d.Shot("wizard-5-screen.png");
             await Next(d);
@@ -165,7 +167,7 @@ public sealed class WizardTests : EditorWindowTests
         var profile = () => d.Session.Document.Profile;
         await Next(d, 3);
         await d.Click("WizardTile_audio.mute"); // a click places it too
-        await Next(d, 2);
+        await Next(d, 3);
         await d.Click("WizardCard_yes");
         await Next(d);
         Assert.Single(profile().PadPages());
@@ -173,7 +175,7 @@ public sealed class WizardTests : EditorWindowTests
         await d.Click("WizardNoPad");
         await Next(d);
         Assert.Empty(profile().PadPages());
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 5; i++)
             await d.Click("WizardBack");
         await d.Click("WizardCard_empty");
         await Next(d);
@@ -209,6 +211,63 @@ public sealed class WizardTests : EditorWindowTests
         await d.Click("WizardCard_keep");
         await Next(d);
         Assert.Equal(["main"], d.Session.Document.Pages);
+    });
+
+    /// <summary>Pictures of Helpmut at fixed moments, in ms.</summary>
+    private static async Task Film(Driver d, string name, params long[] moments)
+    {
+        foreach (var moment in moments)
+        {
+            Open(d)!.Stage!.Moment = moment;
+            Open(d)!.Stage!.InvalidateVisual();
+            await d.Settle();
+            d.Shot($"{name}-{moment}.png");
+        }
+    }
+
+    [Fact]
+    public Task Heli_moves_onto_a_key_of_an_empty_page() => WithWindow(First(), async d =>
+    {
+        await Next(d, 2);
+        await d.Click("WizardCard_empty");
+        await Next(d);
+        await d.Click("WizardTile_audio.mute");
+        await Next(d);
+        Assert.Equal("deck.now", d.Session.SlotOf(Control.Key(1))!.Action);
+        var lives = d.Find<ToggleSwitch>("WizardHeliLives");
+        Assert.True(lives.IsChecked);
+        lives.IsChecked = false;
+        await d.Settle();
+        Assert.Equal("clock", d.Session.SlotOf(Control.Key(1))!.Settings!.Value.GetProperty("quiet").GetString());
+        d.Find<ToggleSwitch>("WizardHeliLives").IsChecked = true;
+        await d.Settle();
+        Assert.Null(d.Session.SlotOf(Control.Key(1))!.Settings);
+    });
+
+    [Fact]
+    public Task On_your_own_page_he_waits_for_the_switch() => WithWindow(Session(Plain), async d =>
+    {
+        await d.Click("HelpButton");
+        await Next(d, 3);
+        await d.Click("WizardTile_audio.mute");
+        await Next(d);
+        Assert.DoesNotContain(Enumerable.Range(0, 6), i => d.Session.SlotOf(Control.Key(i))?.Action == "deck.now");
+        Assert.False(d.Find<ToggleSwitch>("WizardHeliLives").IsChecked);
+        d.Find<ToggleSwitch>("WizardHeliLives").IsChecked = true;
+        await d.Settle();
+        Assert.Contains(Enumerable.Range(0, 6), i => d.Session.SlotOf(Control.Key(i))?.Action == "deck.now");
+    });
+
+    [Fact]
+    public Task If_Feierabend_introduced_him_he_is_short_about_it() => WithWindow(First(), async d =>
+    {
+        Open(d)!.KnowsHim = true;
+        await d.Settle();
+        d.Shot("wizard-known-welcome.png");
+        await Next(d, 3);
+        await d.Click("WizardTile_system.launch");
+        await Next(d);
+        await Film(d, "wizard-known-heli", 900, 1900, 3000);
     });
 
     [Fact]

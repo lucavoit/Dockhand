@@ -75,6 +75,9 @@ public sealed class ConnectHub : IExternalActionSource, IDisposable
     /// <summary>A key's pushed content changed (app id, instance id or null for every key of the app).</summary>
     public event Action<string, string?>? StateChanged;
 
+    /// <summary>An app opened an event stream.</summary>
+    public event Action<string>? Subscribed;
+
     public IReadOnlyList<DeckActionRegistration> Actions
     {
         get
@@ -427,6 +430,7 @@ public sealed class ConnectHub : IExternalActionSource, IDisposable
         channel.Writer.TryWrite(new JsonObject { ["event"] = "hello", ["version"] = "1.0" }.ToJsonString());
         foreach (var p in placed)
             channel.Writer.TryWrite(EventFor("appear", p).ToJsonString());
+        Subscribed?.Invoke(app);
         unsubscribe = () =>
         {
             lock (_gate)

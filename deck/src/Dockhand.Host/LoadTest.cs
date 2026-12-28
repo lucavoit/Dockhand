@@ -100,6 +100,16 @@ internal static class LoadTest
                 await Task.Delay(300, ct);
             }
         }
+        async Task Walks(Bench b, CancellationToken ct)
+        {
+            while (true)
+            {
+                b.Heli.Stroll();
+                await Task.Delay(200, ct);
+            }
+        }
+        const string heli = """{ "action": "deck.now", "settings": { "order": ["-water"] } }""";
+        var home = Pages(heli + calm[calm.IndexOf(',', calm.IndexOf('}'))..], "{}");
         return
         [
             new("Resting", "Ordinary keys, nobody touches the deck", Pages(calm, "{}"), 2),
@@ -110,6 +120,8 @@ internal static class LoadTest
             new("Six GIFs", "Every key moves all the time", Pages(pictures, "{}"), 25),
             new("Holiday theme", "A scene moves behind all six keys, about three presses a second", Holiday(calm, "full"), 25, Presses),
             new("Holiday theme, now and then", "The same keys, with something passing by every few seconds", Holiday(calm, "calm"), 20),
+            new("Heli at home", "Heli on the first key, breathing, blinking and looking around", home, 4),
+            new("Heli on a walk", "He walks behind the keys of his row without a pause; normally a few seconds every three minutes", home, 12, Walks),
         ];
     }
 
@@ -268,6 +280,7 @@ internal static class LoadTest
 
         public MemoryDeck Stream { get; }
         public IDeckController Deck { get; }
+        public Dockhand.Core.Companion.HeliLife Heli => _host.Services.GetRequiredService<Dockhand.Core.Companion.HeliLife>();
         public TimeSpan FirstPicture { get; private init; }
 
         /// <summary>The middle one of all measured presses, in milliseconds.</summary>

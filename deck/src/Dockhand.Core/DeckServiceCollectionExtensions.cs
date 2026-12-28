@@ -29,6 +29,8 @@ public static class DeckServiceCollectionExtensions
         services.TryAddSingleton<IConnectApproval, DenyConnectApproval>();
         services.TryAddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Core.Popups.NoDeckOverlay>(); // the host replaces it where there is a screen
         services.TryAddSingleton<ConnectHub>();
+        services.TryAddSingleton<Together>();
+        services.TryAddSingleton<Companion.HeliLife>();
         services.TryAddSingleton<IExternalActionSource>(sp => sp.GetRequiredService<ConnectHub>());
         services.TryAddSingleton(sp =>
         {

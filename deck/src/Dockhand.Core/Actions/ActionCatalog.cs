@@ -63,6 +63,9 @@ public sealed class ChoicesAttribute(params string[] values) : Attribute
     public const string Fonts = "@fonts";
     public IReadOnlyList<string> Values { get; } = [.. values.Select(v => v.Split('|')[0])];
 
+    /// <summary>More about a value, given as "value|Name|Note". Only lists that can be sorted show it.</summary>
+    public IReadOnlyDictionary<string, string> Notes { get; } = values.Where(v => v.Split('|').Length > 2).ToDictionary(v => v.Split('|')[0], v => v.Split('|')[2]);
+
     /// <summary>What the editor calls the values that were given as "value|Name". The name of "" stands for picking nothing.</summary>
     public IReadOnlyDictionary<string, string> Names { get; } = values.Where(v => v.Contains('|')).ToDictionary(v => v.Split('|')[0], v => v.Split('|')[1]);
 }
@@ -156,7 +159,10 @@ public enum SettingFormat
     File,
 }
 
-public enum SettingKind { Text, Multiline, Number, Integer, Toggle, Color, Choice, List, Json, Icon, Options, Search }
+public enum SettingKind { Text, Multiline, Number, Integer, Toggle, Color, Choice, List, Json, Icon, Options, Search,
+
+    /// <summary>A list of choices to sort and switch off: those that are off have a "-" in front.</summary>
+    Order }
 
 /// <summary>One field of an action's settings, as the editor shows it.</summary>
 public sealed record SettingField(
@@ -175,6 +181,9 @@ public sealed record SettingField(
 
     /// <summary>What the values are called, as far as they have names.</summary>
     public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>A sentence about each value.</summary>
+    public IReadOnlyDictionary<string, string> Notes { get; init; } = new Dictionary<string, string>();
 
     /// <summary>The setting this one depends on, by its key, and the values it shows for.</summary>
     public (string Key, IReadOnlyList<string> Values)? When { get; init; }
@@ -254,6 +263,7 @@ public static class SettingsSchema
                     p.GetCustomAttribute<FormatAttribute>()?.Format ?? SettingFormat.Plain)
                 {
                     Names = p.GetCustomAttribute<ChoicesAttribute>()?.Names.ToDictionary(n => n.Key, n => Texts.Of(n.Value)) ?? [],
+                    Notes = p.GetCustomAttribute<ChoicesAttribute>()?.Notes.ToDictionary(n => n.Key, n => Texts.Of(n.Value)) ?? [],
                     When = p.GetCustomAttribute<ShowWhenAttribute>() is { } when ? (ProfileJson.Options.PropertyNamingPolicy?.ConvertName(when.Setting) ?? when.Setting, when.Values) : null,
                     Missing = Texts.Of(p.GetCustomAttribute<NeededAttribute>()?.Missing),
                     Unit = Texts.Of(p.GetCustomAttribute<UnitAttribute>()?.Unit),
@@ -270,7 +280,7 @@ public static class SettingsSchema
     {
         var type = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType;
         if (p.GetCustomAttribute<ChoicesAttribute>() is not null)
-            return SettingKind.Choice;
+            return type == typeof(List<string>) ? SettingKind.Order : SettingKind.Choice;
         if (p.GetCustomAttribute<OptionsFromAttribute>() is not null)
             return SettingKind.Options;
         if (p.GetCustomAttribute<SearchFromAttribute>() is not null)

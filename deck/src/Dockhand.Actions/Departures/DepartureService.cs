@@ -51,13 +51,16 @@ public sealed class DepartureService(IEnumerable<IDepartureSource> sources, Time
     }
 
     /// <summary>The last answer for a route, at once. If that is old, it asks again and raises <see cref="DeckService.Changed"/>.</summary>
-    public DepartureBoard Board(RouteSettings settings)
+    /// <param name="from">For a ride later today: only departures from then on count.</param>
+    public DepartureBoard Board(RouteSettings settings, DateTimeOffset? from = null)
     {
         var now = Now;
+        // In steps of ten minutes, so that a workday that moves by a minute doesn't ask again.
+        var start = from is { } later && later - now > TimeSpan.FromMinutes(20) ? new DateTimeOffset(later.Ticks - later.Ticks % TimeSpan.FromMinutes(10).Ticks, later.Offset) : (DateTimeOffset?)null;
         var route = settings.RouteAt(now);
         if (!route.IsSet)
             return DepartureBoard.Empty;
-        var key = JsonSerializer.Serialize(new { settings.Source, From = route.From.Select(f => f.Stop), route.To, settings.Show, settings.Lines, Walk = route.From.Max(f => f.Walk) });
+        var key = JsonSerializer.Serialize(new { settings.Source, From = route.From.Select(f => f.Stop), route.To, settings.Show, settings.Lines, Walk = route.From.Max(f => f.Walk), Start = start });
         lock (_entries)
         {
             if (!_entries.TryGetValue(key, out var entry))
@@ -68,19 +71,19 @@ public sealed class DepartureService(IEnumerable<IDepartureSource> sources, Time
             if (!entry.Busy && now >= entry.Next)
             {
                 entry.Busy = true;
-                _ = Task.Run(() => RefreshAsync(entry, settings, route, now));
+                _ = Task.Run(() => RefreshAsync(entry, settings, route, now, start));
             }
             return entry.Board;
         }
     }
 
-    private async Task RefreshAsync(Entry entry, RouteSettings settings, Route route, DateTimeOffset now)
+    private async Task RefreshAsync(Entry entry, RouteSettings settings, Route route, DateTimeOffset now, DateTimeOffset? start)
     {
         DepartureBoard board;
         try
         {
             var source = Source(settings.Source) ?? throw new DepartureException(T($"No data source \u201C{settings.Source}\u201D", $"Keine Datenquelle „{settings.Source}“"));
-            board = new DepartureBoard(await FindAsync(source, settings, route, now, Stopping), now);
+            board = new DepartureBoard(await FindAsync(source, settings, route, start ?? now, Stopping), now);
         }
         catch (Exception ex)
         {

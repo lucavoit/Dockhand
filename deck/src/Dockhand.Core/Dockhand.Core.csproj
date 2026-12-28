@@ -14,6 +14,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Rendering\Fonts\*.ttf" LogicalName="Fonts.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Rendering\Icons\*.txt.gz" LogicalName="Icons.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Companion\heli.txt" LogicalName="heli.txt" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Dockhand.Tests" />

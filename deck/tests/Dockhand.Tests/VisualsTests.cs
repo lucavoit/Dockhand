@@ -214,7 +214,7 @@ public sealed class VisualsTests : IAsyncDisposable
     {
         using var catalog = new ActionCatalogView();
         var actions = catalog.Registry.All.Where(r => LiveStateAttribute.Of(r.ActionType).Count > 0).ToList();
-        Assert.Equal(["audio.mute", "info.departure", "info.stats", "info.timer", "info.weather", "media.key", "toggl.timer", "water.drink", "water.reminders"], actions.Select(a => a.Id).Order());
+        Assert.Equal(["audio.mute", "info.departure", "info.home", "info.stats", "info.timer", "info.weather", "media.key", "toggl.timer", "water.drink", "water.reminders"], actions.Select(a => a.Id).Order());
         foreach (var states in actions.Select(a => LiveStateAttribute.Of(a.ActionType)))
             foreach (var state in states)
                 foreach (var preset in new[] { KeyStyle.Modern, KeyStyle.Glass, KeyStyle.Cartoon })

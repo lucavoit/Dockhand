@@ -29,6 +29,7 @@ public sealed class GermanTests : IDisposable
             {
                 Add(f.Label, f.Description, f.Missing, f.Unit, f.Example);
                 Add(f.Names.Values);
+                Add(f.Notes.Values);
                 Add(f.Choices.Where(c => c.Length > 0 && !c.StartsWith('@')).Select(f.NameOf));
             }
         }

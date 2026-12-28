@@ -39,7 +39,7 @@ public sealed class KeyStyle
 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsEmpty => Preset is null && Font is null && TextColor is null && TextSize is null && IconSize is null && Background is null
-        && !Adapt && Album is null && Live is null && Roles is null && Scene is null;
+        && !Adapt && Album is null && Live is null && Roles is null && Scene is null && Under is null;
 
     // Set by the runtime for what is going on right now; never written to the profile.
 
@@ -58,11 +58,14 @@ public sealed class KeyStyle
     /// <summary>The key's piece of the moving picture behind the deck, in a holiday theme.</summary>
     internal SceneKey? Scene { get; init; }
 
+    /// <summary>Drawn on the background, behind what the action shows.</summary>
+    internal Action<SKCanvas>? Under { get; init; }
+
     /// <summary>The same look with this piece of a scene, or with none.</summary>
     internal KeyStyle WithScene(SceneKey? scene) => new()
     {
         Preset = Preset, Font = Font, TextColor = TextColor, TextSize = TextSize, IconSize = IconSize, Background = Background,
-        Adapt = Adapt, Album = Album, Live = Live, Roles = Roles, Scene = scene,
+        Adapt = Adapt, Album = Album, Live = Live, Roles = Roles, Scene = scene, Under = Under,
     };
 
     /// <summary>The key's own values over the deck-wide ones.</summary>
@@ -85,6 +88,7 @@ public sealed class KeyStyle
             Live = key.Live ?? deck.Live,
             Roles = key.Roles ?? deck.Roles,
             Scene = key.Scene ?? deck.Scene,
+            Under = key.Under ?? deck.Under,
         };
     }
 

@@ -109,6 +109,19 @@ public sealed class Profile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, JsonElement>? Shared { get; set; }
 
+    /// <summary>One of the <see cref="Shared"/> settings, or null if there are none or they can't be read.</summary>
+    public T? SharedAs<T>(string name) where T : class
+    {
+        try
+        {
+            return Shared?.TryGetValue(name, out var values) == true ? values.Deserialize<T>(ProfileJson.Options) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The integrations that are turned off, by id (see <see cref="Integrations"/>). What is set up with them stays.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? Off { get; set; }

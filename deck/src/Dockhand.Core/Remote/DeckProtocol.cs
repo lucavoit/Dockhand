@@ -20,7 +20,7 @@ public static class DeckProtocol
     };
 }
 
-/// <summary>One editor request. <see cref="Cmd"/>: snapshot, input, page, brightness, screensaver (Value 1 = show, 0 = end), test (light every key for a moment), reconnect, connect.list, connect.revoke (Name = app).</summary>
+/// <summary>One editor request. <see cref="Cmd"/>: snapshot, input, page, brightness, screensaver (Value 1 = show, 0 = end), test (light every key for a moment), reconnect, connect.list, connect.revoke (Name = app), together (the connection to Feierabend), together.set (Name = switch, Value 1 = on), together.met (Helpmut introduced himself).</summary>
 public sealed record DeckRequest(
     string Cmd,
     long? Since = null,
@@ -32,7 +32,7 @@ public sealed record DeckRequest(
     int? Value = null);
 
 public sealed record DeckReply(bool Ok, string? Error = null, DeckSnapshot? Snapshot = null, IReadOnlyList<Connect.ConnectAppInfo>? Apps = null,
-    DeckSpeed? Speed = null);
+    DeckSpeed? Speed = null, Connect.TogetherInfo? Together = null);
 
 /// <summary>Client side of the pipe, used by the editor. One request at a time; reconnects on demand.</summary>
 public sealed class DeckClient(string pipeName = DeckProtocol.PipeName) : IDisposable

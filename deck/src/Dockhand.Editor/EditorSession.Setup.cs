@@ -17,15 +17,15 @@ internal sealed record StarterLayout(string Id, string Name, string Text, string
 
     public static IReadOnlyList<StarterLayout> All =>
     [
-        new("time", T("Time and media", "Zeit und Medien"), T("Toggl timer, clock, song, mute, CPU. Toggl needs your token.", "Toggl-Timer, Uhr, Song, Ton aus, CPU. Toggl braucht deinen Token."), $$"""
-            { "keys": [ { "action": "toggl.timer" }, { "action": "info.clock" }, { "action": "media.nowPlaying", "settings": { "onlyThisApp": false } },
+        new("time", T("Time and media", "Zeit und Medien"), T("What needs you, Toggl timer, song, mute, CPU. Toggl needs your token.", "Was dich gerade braucht, Toggl-Timer, Song, Ton aus, CPU. Toggl braucht deinen Token."), $$"""
+            { "keys": [ { "action": "deck.now" }, { "action": "toggl.timer" }, { "action": "media.nowPlaying", "settings": { "onlyThisApp": false } },
                         { "action": "audio.mute" }, { "action": "info.stats" } ],
               "buttons": {{Media}},
               "knobs": [ { "action": "toggl.knob" }, { "action": "media.volume" }, { "action": "deck.brightness" } ] }
             """),
-        new("system", T("System basics", "System-Grundlagen"), T("Mute, microphone, screenshot, CPU, Explorer.", "Ton aus, Mikrofon, Screenshot, CPU, Explorer."), $$"""
-            { "keys": [ { "action": "audio.mute" }, { "action": "audio.mute", "settings": { "device": "microphone" } }, { "action": "system.screenshot" },
-                        { "action": "info.stats" }, { "action": "system.launch", "settings": { "path": "explorer.exe", "label": "Explorer", "icon": "folder", "color": "#f59e0b" } } ],
+        new("system", T("System basics", "System-Grundlagen"), T("What needs you, mute, microphone, screenshot, Explorer.", "Was dich gerade braucht, Ton aus, Mikrofon, Screenshot, Explorer."), $$"""
+            { "keys": [ { "action": "deck.now" }, { "action": "audio.mute" }, { "action": "audio.mute", "settings": { "device": "microphone" } },
+                        { "action": "system.screenshot" }, { "action": "system.launch", "settings": { "path": "explorer.exe", "label": "Explorer", "icon": "folder", "color": "#f59e0b" } } ],
               "buttons": {{Media}},
               "knobs": [ null, { "action": "media.volume" }, { "action": "deck.brightness" } ] }
             """),
