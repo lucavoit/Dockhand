@@ -15,6 +15,10 @@ public sealed class DeckPaths
     public string ProfilePath { get; }
     public string FramesDirectory => Path.Combine(DataDirectory, "frames");
     public string LogsDirectory => Path.Combine(DataDirectory, "logs");
+
+    /// <summary>Where backups go until a folder is chosen in the settings.</summary>
+    public string BackupsDirectory => Path.Combine(DataDirectory, "backups");
+
     public string StatsPath => Path.Combine(DataDirectory, "stats.json");
 
     /// <summary>Exists from the very first start until the getting-started wizard was shown (see <see cref="FirstRun"/>).</summary>

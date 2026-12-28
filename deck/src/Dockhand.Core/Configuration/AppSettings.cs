@@ -52,7 +52,7 @@ public sealed class ConnectSettings
 /// <summary>profile.json <c>"backup"</c>: a copy of the profile (and its images) after every change.</summary>
 public sealed class BackupSettings
 {
-    [Description("Without a folder there are no backups. A OneDrive folder keeps them off this PC too.")]
+    [Description("Without a folder, copies stay in Dockhand's own data folder on this PC. A OneDrive folder keeps them off this PC too.")]
     [Format(SettingFormat.Folder)]
     public string? Folder { get; set; }
 
