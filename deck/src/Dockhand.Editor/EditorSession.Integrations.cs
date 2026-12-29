@@ -17,7 +17,7 @@ public sealed partial class EditorSession
         ?? id[(id.IndexOf(':') + 1)..];
 
     /// <summary>The menus that can be picked: all but those of integrations that are off.</summary>
-    public IReadOnlyList<string> OfferedMenus => [.. Menus.Where(m => !Integrations.IsMenuOff(MenuOf(m)))];
+    public IReadOnlyList<string> OfferedMenus => [.. Menus.Where(m => !Integrations.IsMenuOff(MenuOf(m)) && HereOnly.HasIntegration(Integrations.OfMenu(MenuOf(m))))];
 
     /// <summary>The integration a press belongs to, if that is off.</summary>
     public string? OffOf(string? action, string? menu) =>

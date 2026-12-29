@@ -93,8 +93,16 @@ public sealed class NewKeysTests
         Assert.Equal("spotify", CloseAction.ProcessName(" Spotify.exe ").ToLowerInvariant());
 
         var web = LaunchAction.StartInfo(new LaunchSettings { Path = "https://github.com", Browser = "firefox" });
-        Assert.Equal("firefox", web.FileName);
-        Assert.Equal(["https://github.com"], web.ArgumentList);
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Equal("sh", web.FileName); // looks for the browser under the names it has there
+            Assert.Equal(["firefox", "org.mozilla.firefox", "--", "https://github.com"], web.ArgumentList.Skip(3));
+        }
+        else
+        {
+            Assert.Equal("firefox", web.FileName);
+            Assert.Equal(["https://github.com"], web.ArgumentList);
+        }
         Assert.Equal("https://github.com", LaunchAction.StartInfo(new LaunchSettings { Path = "https://github.com" }).FileName);
     }
 

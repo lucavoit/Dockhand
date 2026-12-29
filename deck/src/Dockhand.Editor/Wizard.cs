@@ -138,6 +138,9 @@ internal sealed partial class Wizard : Panel
             case Step.Layout:
                 ApplyLayout();
                 break;
+            case Step.Key when _placed is null && _keyIndex is not null:
+                _ = PlaceByItselfAsync();
+                return;
             case Step.Pad:
                 ApplyPad();
                 break;
@@ -151,8 +154,9 @@ internal sealed partial class Wizard : Panel
     private void Go(Step step)
     {
         At = step;
+        _watching++;
         Show();
-        Focus(At == Step.Key && !_next.IsEnabled ? _firstTile : _next);
+        Focus(At == Step.Key && _placed is null && _firstTile is not null ? _firstTile : _next);
     }
 
     private static void Focus(Control? control) => Dispatcher.UIThread.Post(() => control?.Focus());
@@ -356,7 +360,6 @@ internal sealed partial class Wizard : Panel
         }
         if (_placed is not null)
             Say(T("Nice. That is all there is to it.", "Schön. Mehr ist es nicht."), Ui.Ok);
-        _next.IsEnabled = _placed is not null;
         var right = new StackPanel
         {
             Spacing = 14, VerticalAlignment = VerticalAlignment.Center,
@@ -371,6 +374,61 @@ internal sealed partial class Wizard : Panel
     }
 
     private Button? _firstTile;
+
+    /// <summary>Counts the pages shown, so that a tile on its way notices that the user went on.</summary>
+    private int _watching;
+
+    internal static TimeSpan Flight { get; set; } = TimeSpan.FromMilliseconds(1100);
+    internal static TimeSpan Look { get; set; } = TimeSpan.FromMilliseconds(1800);
+
+    /// <summary>
+    /// "Next" without a key placed: the first tile flies onto the glowing key while the user watches, stays
+    /// there for a moment, and then the wizard goes on.
+    /// </summary>
+    private async Task PlaceByItselfAsync()
+    {
+        var tile = Tiles[0];
+        var turn = _watching;
+        bool Gone() => turn != _watching || At != Step.Key || TopLevel.GetTopLevel(this) is null;
+        (_next.IsEnabled, _back.IsEnabled) = (false, false);
+        try
+        {
+            if (Middle(_firstTile) is { } from && Middle(_target) is { } to)
+            {
+                Say(T("Watch: this is how a key gets its job.", "Schau zu: So bekommt eine Taste ihre Aufgabe."), Ui.AmberInk);
+                var ghost = Ghost(tile.Icon);
+                _dragLayer.Children.Clear();
+                _dragLayer.Children.Add(ghost);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (clock.Elapsed < Flight)
+                {
+                    var part = clock.Elapsed / Flight;
+                    var eased = part * part * (3 - 2 * part);
+                    var at = from + (to - from) * eased;
+                    Canvas.SetLeft(ghost, at.X - 26);
+                    Canvas.SetTop(ghost, at.Y - 26);
+                    Glow(IsOverTarget(at));
+                    await Task.Delay(16);
+                    if (Gone())
+                        return;
+                }
+            }
+            if (_placed is null)
+                Place(tile.Action, tile.Name, tile.Settings);
+        }
+        finally
+        {
+            _dragLayer.Children.Clear();
+            (_next.IsEnabled, _back.IsEnabled) = (true, true);
+        }
+        await Task.Delay(Look);
+        if (!Gone())
+            Go(At + 1);
+    }
+
+    private Point? Middle(Control? control) => control?.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), this);
+
+    private static Border Ghost(string icon) => new() { Width = 52, Height = 52, CornerRadius = new CornerRadius(12), Background = Ui.Amber, Opacity = 0.9, Child = FormPanel.IconView(icon, 26) };
 
     private void Place(string action, string name, string? settings)
     {
@@ -676,7 +734,7 @@ internal sealed partial class Wizard : Panel
             if (from is not { } start || (!_dragged && Math.Abs(at.X - start.X) + Math.Abs(at.Y - start.Y) < 8))
                 return;
             _dragged = true;
-            var ghost = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(12), Background = Ui.Amber, Opacity = 0.9, Child = FormPanel.IconView(icon, 26) };
+            var ghost = Ghost(icon);
             Canvas.SetLeft(ghost, at.X - 26);
             Canvas.SetTop(ghost, at.Y - 26);
             _dragLayer.Children.Clear();

@@ -15,6 +15,8 @@ internal sealed record StarterLayout(string Id, string Name, string Text, string
         [ { "action": "media.key", "settings": { "key": "previous" } }, { "action": "media.key", "settings": { "key": "playPause" } }, { "action": "media.key", "settings": { "key": "next" } } ]
         """;
 
+    private static string Files => OperatingSystem.IsLinux() ? T("Files", "Dateien") : "Explorer";
+
     public static IReadOnlyList<StarterLayout> All =>
     [
         new("time", T("Time and media", "Zeit und Medien"), T("What needs you, Toggl timer, song, mute, CPU. Toggl needs your token.", "Was dich gerade braucht, Toggl-Timer, Song, Ton aus, CPU. Toggl braucht deinen Token."), $$"""
@@ -23,9 +25,9 @@ internal sealed record StarterLayout(string Id, string Name, string Text, string
               "buttons": {{Media}},
               "knobs": [ { "action": "toggl.knob" }, { "action": "media.volume" }, { "action": "deck.brightness" } ] }
             """),
-        new("system", T("System basics", "System-Grundlagen"), T("What needs you, mute, microphone, screenshot, Explorer.", "Was dich gerade braucht, Ton aus, Mikrofon, Screenshot, Explorer."), $$"""
+        new("system", T("System basics", "System-Grundlagen"), T($"What needs you, mute, microphone, screenshot, {Files}.", $"Was dich gerade braucht, Ton aus, Mikrofon, Screenshot, {Files}."), $$"""
             { "keys": [ { "action": "deck.now" }, { "action": "audio.mute" }, { "action": "audio.mute", "settings": { "device": "microphone" } },
-                        { "action": "system.screenshot" }, { "action": "system.launch", "settings": { "path": "explorer.exe", "label": "Explorer", "icon": "folder", "color": "#f59e0b" } } ],
+                        { "action": "system.screenshot" }, { "action": "system.launch", "settings": { "path": "explorer.exe", "label": "{{Files}}", "icon": "folder", "color": "#f59e0b" } } ],
               "buttons": {{Media}},
               "knobs": [ null, { "action": "media.volume" }, { "action": "deck.brightness" } ] }
             """),

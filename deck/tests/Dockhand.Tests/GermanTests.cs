@@ -129,5 +129,9 @@ internal static class TestLanguage
 {
     /// <summary>The tests name texts in English, whatever the PC they run on speaks.</summary>
     [System.Runtime.CompilerServices.ModuleInitializer]
-    internal static void Set() => Texts.UseForSystem(AppSettings.InEnglish);
+    internal static void Set()
+    {
+        Texts.UseForSystem(AppSettings.InEnglish);
+        HereOnly.Windows = true; // and they pick from everything Dockhand has
+    }
 }

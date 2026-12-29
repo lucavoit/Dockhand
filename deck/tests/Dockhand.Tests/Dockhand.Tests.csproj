@@ -23,4 +23,8 @@
     <Using Include="OtterKit" />
     <Compile Include="..\..\otter-kit\tests\*.cs" LinkBase="OtterKit" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="live-profile.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

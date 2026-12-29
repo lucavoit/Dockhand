@@ -30,9 +30,9 @@ public sealed class LiveEditorTests : IAsyncDisposable
     private async Task<(IHost Host, DeckPaths Paths)> StartDeckAsync(FakeDeviceSource? source = null)
     {
         Directory.CreateDirectory(_root);
-        var example = Path.Combine(AppContext.BaseDirectory, "profile.example.json");
+        var example = Path.Combine(AppContext.BaseDirectory, "live-profile.json");
         var profile = Path.Combine(_root, "profile.json");
-        // The example profile, with Claude in place of Copilot (no Copilot sign-in on CI).
+        // A profile with two pages, with Claude in place of Copilot (no Copilot sign-in on CI).
         File.WriteAllText(profile, File.ReadAllText(example).Replace("\"provider\": \"copilot\", \"style\": \"bar\"", "\"provider\": \"claude\", \"claudeMetric\": \"week\", \"style\": \"bar\", \"theme\": \"blue\""));
         WriteClaudeTranscript(Path.Combine(_root, "claude"));
 

@@ -41,7 +41,7 @@ public sealed class ActionRegistry
         _external is { Actions: { Count: > 0 } extra } ? [.. _builtIn, .. extra] : _builtIn;
 
     /// <summary>What can be picked: <see cref="All"/> without the integrations that are off.</summary>
-    public IEnumerable<DeckActionRegistration> Offered => All.Where(r => !Integrations.IsActionOff(r.Id));
+    public IEnumerable<DeckActionRegistration> Offered => All.Where(r => !Integrations.IsActionOff(r.Id) && Configuration.HereOnly.HasAction(r.Id) && Configuration.HereOnly.HasIntegration(Integrations.OfAction(r.Id)));
 
     public DeckActionRegistration? Get(string id) =>
         _builtIn.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase))
