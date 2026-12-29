@@ -1,18 +1,17 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/dockhand-logo-dark.svg">
-    <img alt="Dockhand" src="deck/docs/brand/dockhand-logo-light.svg" height="72">
-  </picture>
-</p>
-
-<p align="right">
-  <a href="https://github.com/otterwerk"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-line-dark.svg">
-    <img alt="An Otterwerk app. Made by otters, with love." src="deck/docs/brand/otterwerk-line-light.svg" height="42">
-  </picture></a>
-</p>
-
-# Dockhand
+<h1>
+  <div align="center">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/dockhand-logo-dark.svg">
+      <img alt="Dockhand" src="deck/docs/brand/dockhand-logo-light.svg" height="72">
+    </picture>
+  </div>
+  <div align="right">
+    <a href="https://github.com/otterwerk"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-line-dark.svg">
+      <img alt="An Otterwerk app. Made by otters, with love." src="deck/docs/brand/otterwerk-line-light.svg" height="42">
+    </picture></a>
+  </div>
+</h1>
 
 <img align="right" alt="Helpmut, a pixel otter with a red scarf, waves" src="deck/docs/images/helpmut.gif" height="116">
 
