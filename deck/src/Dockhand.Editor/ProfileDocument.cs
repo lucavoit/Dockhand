@@ -185,12 +185,20 @@ public sealed class ProfileDocument
         Changed(mergeKey, ScreensaverPage);
     }
 
-    public string AddPage(string? name = null)
+    /// <param name="backKey">The key that gets a "Back", so that the deck finds out of the new page. null = none.</param>
+    public string AddPage(string? name = null, int? backKey = null)
     {
         name = string.IsNullOrWhiteSpace(name) ? UniqueName(T("page", "Seite")) : name.Trim();
+        RefuseReserved(name);
         if (Profile.Pages.ContainsKey(name))
             throw new InvalidOperationException(T($"A page named '{name}' already exists.", $"Eine Seite namens „{name}“ gibt es schon."));
-        Profile.Pages[name] = new Page();
+        var page = new Page();
+        if (backKey is { } key)
+        {
+            page.Keys.AddRange(Enumerable.Repeat<Slot?>(null, key));
+            page.Keys.Add(new Slot { Action = "deck.page", Settings = JsonSerializer.SerializeToElement(new { page = "back" }) });
+        }
+        Profile.Pages[name] = page;
         Changed();
         return name;
     }
@@ -245,6 +253,8 @@ public sealed class ProfileDocument
             return;
         if (to.Length == 0 || (Profile.Pages.ContainsKey(to) && !string.Equals(from, to, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException(T($"Cannot rename to '{to}'.", $"Umbenennen auf „{to}“ geht nicht."));
+        if (!string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+            RefuseReserved(to);
         // Keep page order: rebuild the dictionary.
         var pages = new Dictionary<string, Page>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, page) in Profile.Pages)
@@ -252,26 +262,32 @@ public sealed class ProfileDocument
         Profile.Pages = pages;
         if (string.Equals(Profile.StartPage, from, StringComparison.OrdinalIgnoreCase))
             Profile.StartPage = to;
-        JsonElement? Renamed(string action, JsonElement? settings)
+        foreach (var slot in EverySlot())
         {
-            if (action != "deck.page" || settings is not { ValueKind: JsonValueKind.Object } s
-                || !s.TryGetProperty("page", out var target) || !string.Equals(target.GetString(), from, StringComparison.OrdinalIgnoreCase))
-                return settings;
-            var obj = System.Text.Json.Nodes.JsonNode.Parse(s.GetRawText())!.AsObject();
-            obj["page"] = to;
-            return JsonSerializer.SerializeToElement(obj);
-        }
-        foreach (var slot in Slots().Select(s => s.Slot).SelectMany(s => (s.Carousel?.Items ?? []).Prepend(s)).Concat(Profile.Menus.Values.SelectMany(m => m.AllEntries))
-            .Concat(Profile.Pages.Values.SelectMany(p => p.Groups ?? []).SelectMany(g => g.Pictures).SelectMany(p => p.Actions ?? []).OfType<Slot>()))
-        {
-            slot.Settings = Renamed(slot.Action, slot.Settings);
+            slot.Settings = PageLinks.Rename(slot.Action, slot.Settings, from, to);
+            if (slot.Display is { } display)
+                display.Settings = PageLinks.Rename(display.Action, display.Settings, from, to);
             foreach (var extra in slot.Extras)
-                extra.Settings = Renamed(extra.Action, extra.Settings);
+                extra.Settings = PageLinks.Rename(extra.Action, extra.Settings, from, to);
         }
         ChangePagePicks(p => string.Equals(p.Id, from, StringComparison.OrdinalIgnoreCase) ? p with { Id = to, Name = to } : p);
         ChangeKeysOf(from, to);
         Changed();
     }
+
+    /// <summary>How many keys, menu entries and the like go to a page.</summary>
+    public int LinksTo(string page) => EverySlot().Count(s => PageLinks.Has(s.Action, s.Settings, page) || s.Extras.Any(e => PageLinks.Has(e.Action, e.Settings, page)));
+
+    /// <summary>The words a "Go to page" key understands as a direction, so no page can be reached by them.</summary>
+    private static void RefuseReserved(string name)
+    {
+        if (name.ToLowerInvariant() is "next" or "previous" or "back" or "home")
+            throw new InvalidOperationException(T($"\u201C{name}\u201D already means something on \u201CGo to page\u201D keys. Choose another name.", $"„{name}“ hat auf „Zur Seite“-Tasten schon eine Bedeutung. Nimm einen anderen Namen."));
+    }
+
+    /// <summary>Everything that can be pressed or chosen: controls, entries of carousels and menus, and what is on group pictures.</summary>
+    private IEnumerable<Slot> EverySlot() => Slots().Select(s => s.Slot).SelectMany(s => (s.Carousel?.Items ?? []).Prepend(s)).Concat(Profile.Menus.Values.SelectMany(m => m.AllEntries))
+        .Concat(Profile.Pages.Values.SelectMany(p => p.Groups ?? []).SelectMany(g => g.Pictures).SelectMany(p => p.Actions ?? []).OfType<Slot>());
 
     /// <summary>Keeps the order and names in menus of pages in step with the pages.</summary>
     private void ChangePagePicks(Func<MenuPick, MenuPick?> change)
@@ -283,9 +299,13 @@ public sealed class ProfileDocument
         }
     }
 
+    /// <summary>The deck needs one page of its own; the pages of pads don't count.</summary>
+    public bool CanDelete(string name) =>
+        Profile.Pages.TryGetValue(name, out var page) && (page.Pad is not null || Profile.Pages.Values.Count(p => p.Pad is null) > 1);
+
     public void DeletePage(string name)
     {
-        if (Profile.Pages.Count <= 1)
+        if (!CanDelete(name))
             throw new InvalidOperationException(T("The last page cannot be deleted.", "Die letzte Seite kann nicht gelöscht werden."));
         Profile.Pages.Remove(name);
         if (string.Equals(Profile.StartPage, name, StringComparison.OrdinalIgnoreCase))

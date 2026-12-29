@@ -152,6 +152,16 @@ public sealed partial class EditorSession : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Closes the deck's settings or the open menu, so that the page's own keys can be edited again.</summary>
+    public void BackToPage()
+    {
+        if (!EditingDeckStyle && EditingMenu is null)
+            return;
+        LeaveDeckStyle();
+        EditingMenu = null;
+        Changed?.Invoke();
+    }
+
     public void SetAction(Control control, string? actionId)
     {
         var current = SlotOf(control);
@@ -537,7 +547,7 @@ public sealed partial class EditorSession : IDisposable
 
     public string AddPage()
     {
-        var name = Document.AddPage();
+        var name = Document.AddPage(backKey: Keys - 1);
         SelectPage(name);
         return name;
     }
