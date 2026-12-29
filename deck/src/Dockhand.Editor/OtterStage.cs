@@ -9,8 +9,8 @@ using static Dockhand.Core.Texts;
 namespace Dockhand.Editor;
 
 /// <summary>
-/// Dockmar in the getting-started wizard. On the first page he waves at full size, with Helpmut beside him if Feierabend
-/// runs. On his own page he turns into pixels and hops onto his key, and that key shows what he does there.
+/// Dockmar in the getting-started wizard. On the first page he is in the middle of his tribe, or waves beside Helpmut if
+/// Feierabend runs. On his own page he turns into pixels and hops onto his key, and that key shows what he does there.
 /// </summary>
 internal sealed class OtterStage : Control
 {
@@ -50,17 +50,16 @@ internal sealed class OtterStage : Control
         var now = Now;
         if (Key is null)
         {
-            // Beside the text, with his feet near the bottom.
-            var size = Math.Min(Bounds.Width, Bounds.Height) / 64;
-            if (_withHelpmut)
+            if (!_withHelpmut)
             {
-                // As large as each other, and both wave.
-                size = Bounds.Width / 112;
-                OtterArt.DrawFull(context, now, new OtterSpot(52 * size, Bounds.Height - 60 * size, size), stands: true);
-                OtterArt.DrawFull(context, now, new OtterSpot(0, Bounds.Height - 60 * size, size), Otter.Dockmar);
+                var each = Bounds.Width / OtterHuddle.Width;
+                OtterHuddle.Draw(context, now, new Point(0, Bounds.Height - OtterHuddle.Height * each), each);
                 return;
             }
-            OtterArt.DrawFull(context, now, new OtterSpot((Bounds.Width - 56 * size) / 2, Bounds.Height - 60 * size, size), Otter.Dockmar);
+            // As large as each other, and both wave.
+            var size = Bounds.Width / 112;
+            OtterArt.DrawFull(context, now, new OtterSpot(52 * size, Bounds.Height - 60 * size, size), stands: true);
+            OtterArt.DrawFull(context, now, new OtterSpot(0, Bounds.Height - 60 * size, size), Otter.Dockmar);
             return;
         }
         if (!Lives || Key.TranslatePoint(default, this) is not { } corner || Key.TranslatePoint(new Point(Key.Bounds.Width, Key.Bounds.Height), this) is not { } end)

@@ -73,15 +73,8 @@ internal sealed partial class Wizard
             Canvas.SetTop(what, y);
             picture.Children.Add(what);
         }
-        if (!_withHelpmut) // the others of his tribe, on the same ground, small and pale beside him
-        {
-            foreach (var (name, x) in new[] { ("sand", -230), ("grey", -150), ("frido", -70), ("dark", 180) })
-                Put(new Image { Source = OtterArt.Picture("tribe-" + name), Width = 88, Opacity = 0.42 }, x, 299);
-        }
-        _stage = new OtterStage(_withHelpmut) { Name = "WizardOtter", Width = 256, Height = 256 };
-        if (_withHelpmut) // room for two
-            _stage.Width = 300;
-        Put(_stage, -30, 142);
+        _stage = new OtterStage(_withHelpmut) { Name = "WizardOtter", Width = _withHelpmut ? 300 : 370, Height = 256 };
+        Put(_stage, _withHelpmut ? -30 : -100, 142);
         return new Grid { Children = { words, picture } };
     }
 
