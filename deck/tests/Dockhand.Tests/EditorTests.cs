@@ -321,13 +321,27 @@ public sealed class EditorTests : IDisposable
             input = Assert.Single(session.Document.Profile.Inputs!);
             Assert.Equal(("knob", 1, "turnRight"), (input.Control, input.Index, input.Kind));
 
-            // Cancelling a change keeps the shortcut.
-            Click(window, "Learn_0");
-            Dispatcher.UIThread.RunJobs();
-            Assert.Null(session.Document.Profile.Inputs);
+            // The shortcut stays until another one is pressed, so cancelling or leaving keeps it.
             Click(window, "Learn_0");
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("F13", Assert.Single(session.Document.Profile.Inputs!).Chord);
+            Click(window, "Learn_0");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("F13", Assert.Single(session.Document.Profile.Inputs!).Chord);
+
+            // What the keyboard needs itself, or another input has, is refused, and it goes on listening.
+            Click(window, "AddInput");
+            Dispatcher.UIThread.RunJobs();
+            string Problem() => window.GetLogicalDescendantsOfType<Avalonia.Controls.TextBlock>().Single(t => t.Name == "InputProblem").Text!;
+            window.KeyPress(Avalonia.Input.Key.A, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.A, "a");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("your keyboard needs too", Problem(), StringComparison.Ordinal);
+            window.KeyPress(Avalonia.Input.Key.F13, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.F13, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains("in use", Problem(), StringComparison.Ordinal);
+            window.KeyPress(Avalonia.Input.Key.F14, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.F14, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["F13", "F14"], session.Document.Profile.Inputs!.Select(i => i.Chord));
 
             if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is { Length: > 0 } output)
             {
@@ -340,10 +354,12 @@ public sealed class EditorTests : IDisposable
 #pragma warning disable CS0618 // simplest way to write a PNG
                 Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Save(Path.Combine(output, "settings-inputs.png"));
 #pragma warning restore CS0618
+                Click(window, "Remove_3");
                 Click(window, "Remove_2");
-                Click(window, "Remove_1");
             }
 
+            Click(window, "Remove_1");
+            Dispatcher.UIThread.RunJobs();
             Click(window, "Remove_0");
             Assert.Null(session.Document.Profile.Inputs);
             window.Close();

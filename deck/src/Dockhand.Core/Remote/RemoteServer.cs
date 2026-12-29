@@ -19,7 +19,7 @@ namespace Dockhand.Core.Remote;
 /// shows up in server logs or browser history sent anywhere; only private network addresses
 /// are answered.
 /// </summary>
-public sealed class RemoteServer(DeckRuntime runtime, ProfileStore profiles, DeckPaths paths, ILogger<RemoteServer> log) : BackgroundService
+public sealed class RemoteServer(DeckRuntime runtime, ProfileStore profiles, DeckPaths paths, ILogger<RemoteServer> log, TakenPorts? taken = null) : BackgroundService
 {
     private const int MaxRequestBytes = 16 * 1024;
     private const int MaxConnections = 32;
@@ -58,6 +58,7 @@ public sealed class RemoteServer(DeckRuntime runtime, ProfileStore profiles, Dec
         if (want == _port)
             return;
         Stop();
+        taken?.Remote = null;
         if (want == 0)
             return;
         try
@@ -72,6 +73,7 @@ public sealed class RemoteServer(DeckRuntime runtime, ProfileStore profiles, Dec
         catch (SocketException ex)
         {
             log.LogWarning("Phone remote could not use port {Port}: {Message}", want, ex.Message);
+            taken?.Remote = want;
             Stop();
         }
     }

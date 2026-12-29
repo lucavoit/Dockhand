@@ -68,6 +68,16 @@ internal sealed class SettingsWindow : Window
             if (e.Key == Avalonia.Input.Key.Escape)
                 Close();
         };
+        var ports = (session.RemotePortTaken, session.ConnectPortTaken);
+        void OnChanged()
+        {
+            if (ports == (session.RemotePortTaken, session.ConnectPortTaken))
+                return;
+            ports = (session.RemotePortTaken, session.ConnectPortTaken);
+            _content.PortsChanged();
+        }
+        session.Changed += OnChanged;
+        Closed += (_, _) => session.Changed -= OnChanged;
         Show(SettingsTab.General);
     }
 
@@ -85,6 +95,7 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
     public void Show(SettingsTab tab)
     {
         _building = true;
+        _tab = tab;
         try
         {
             _panel.Children.Clear();
@@ -164,7 +175,7 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
 
     private List<InputBinding> _inputs = [];
     private int _listening = -1;
-    private string? _before;
+    private string? _inputProblem;
     private bool _inputsLoaded;
 
     private void SaveInputs() => _session.SetInputs(_inputs.Where(i => i.IsValid).ToList());
@@ -231,11 +242,8 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
                 }
                 else
                 {
-                    // Windows would swallow the shortcut before this window sees it, so release it first.
-                    _listening = row;
-                    _before = input.Chord;
-                    input.Chord = null;
-                    SaveInputs();
+                    // The old shortcut stays until a new one is pressed, so leaving this page loses nothing.
+                    (_listening, _inputProblem) = (row, null);
                 }
                 Dispatcher.UIThread.Post(() => Show(SettingsTab.Inputs));
             };
@@ -253,6 +261,8 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
             foreach (var c in new Avalonia.Controls.Control[] { chord, acts, learn, remove })
                 grid.Children.Add(c);
             card.Children.Add(grid);
+            if (_listening == row && _inputProblem is not null)
+                card.Children.Add(new TextBlock { Name = "InputProblem", Text = _inputProblem, Foreground = Ui.Error, FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
         }
         if (_inputs.Count == 0)
             card.Children.Add(new TextBlock { Text = T("Nothing added yet.", "Noch nichts hinzugefügt."), Foreground = Ui.Dim });
@@ -262,19 +272,14 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
         add.Click += (_, _) =>
         {
             _inputs.Add(new InputBinding { Control = "key", Index = Math.Min(_inputs.Count, Math.Max(_session.Keys - 1, 0)), Kind = InputBinding.Press });
-            (_listening, _before) = (_inputs.Count - 1, null);
+            (_listening, _inputProblem) = (_inputs.Count - 1, null);
             Dispatcher.UIThread.Post(() => Show(SettingsTab.Inputs));
         };
         card.Children.Add(add);
     }
 
-    /// <summary>Gives the row its old shortcut back.</summary>
-    private void StopListening()
-    {
-        _inputs[_listening].Chord = _before;
-        _listening = -1;
-        SaveInputs();
-    }
+    /// <summary>The row keeps the shortcut it had.</summary>
+    private void StopListening() => (_listening, _inputProblem) = (-1, null);
 
     /// <summary>While "Learn" is on, takes the next key as the shortcut. True if the key was used up.</summary>
     public bool Capture(Avalonia.Input.Key key, Avalonia.Input.KeyModifiers modifiers)
@@ -290,9 +295,16 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
         if (ChordCapture.Format(key, modifiers) is not { } chord)
             return true; // a modifier on its own: wait for the rest
         var input = _inputs[_listening];
-        input.Chord = chord;
-        _listening = -1;
-        SaveInputs();
+        if (_session.WhyNotInput(chord, input.Chord, _inputs.Where(i => i != input).Select(i => i.Chord)) is { } no)
+        {
+            _inputProblem = no; // and it goes on listening
+        }
+        else
+        {
+            input.Chord = chord;
+            StopListening();
+            SaveInputs();
+        }
         Dispatcher.UIThread.Post(() => Show(SettingsTab.Inputs));
         return true;
     }
@@ -308,7 +320,11 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
                 if (_session.Document.Profile.Remote is { Enabled: true } != shown)
                     Dispatcher.UIThread.Post(() => Show(SettingsTab.Remote));
             });
-        if (profile.Remote is { Enabled: true } remote)
+        if (profile.Remote is { Enabled: true } taken && _session.RemotePortTaken == taken.Port)
+        {
+            remoteCard.Children.Add(PortNote("RemoteTaken", taken.Port));
+        }
+        else if (profile.Remote is { Enabled: true } remote)
         {
             var link = $"http://{RemoteServer.LanAddress() ?? "localhost"}:{remote.Port}/#{RemoteServer.LoadOrCreateToken(_session.Paths.DataDirectory)}";
             var box = new TextBox { Text = link, IsReadOnly = true, FontSize = 12 };
@@ -321,6 +337,23 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
             remoteCard.Children.Add(Field(T("Link", "Link"), box, T("Open it on your phone. Whoever has this link can press your keys, so keep it to yourself.", "Öffne ihn am Handy. Wer diesen Link hat, kann deine Tasten drücken, also behalte ihn für dich.")));
             remoteCard.Children.Add(copy);
         }
+    }
+
+    /// <summary>Says that a server of the deck can't start. Choosing another port tries again by itself.</summary>
+    private static TextBlock PortNote(string name, int port) => new()
+    {
+        Name = name, Foreground = Ui.Error, FontSize = 13, TextWrapping = TextWrapping.Wrap,
+        Text = T($"Another program is using port {port}, so this doesn't work now. Choose another port under More options, or close that program and turn this off and on again.",
+            $"Ein anderes Programm verwendet den Port {port}, deshalb geht das gerade nicht. Wähl unter „Weitere Optionen“ einen anderen Port, oder schließ das Programm und schalt das hier aus und wieder ein."),
+    };
+
+    private SettingsTab _tab;
+
+    /// <summary>The deck found a port taken or free: the page that says so is drawn again.</summary>
+    internal void PortsChanged()
+    {
+        if (_tab is SettingsTab.Remote or SettingsTab.Apps)
+            Show(_tab);
     }
 
     private void BuildBackup(Profile profile)

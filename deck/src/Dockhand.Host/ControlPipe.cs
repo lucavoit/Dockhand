@@ -14,7 +14,7 @@ namespace Dockhand.Host;
 /// Local control endpoint for "Dockhand ctl …" and the editor. A named pipe only your user can
 /// open (<see cref="DeckPipe"/>); no network port. See <see cref="DeckProtocol"/>.
 /// </summary>
-public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dockhand.Core.Connect.ConnectHub connect, Dockhand.Core.Connect.Together together, Dockhand.Core.Popups.IDeckOverlay overlay, IHostApplicationLifetime lifetime, ILogger<ControlPipe> log) : BackgroundService
+public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dockhand.Core.Connect.ConnectHub connect, Dockhand.Core.Connect.Together together, Dockhand.Core.Popups.IDeckOverlay overlay, IHostApplicationLifetime lifetime, ILogger<ControlPipe> log, TakenPorts? taken = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -88,7 +88,7 @@ public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dock
         switch (r.Cmd)
         {
             case "snapshot":
-                return new DeckReply(true, Snapshot: runtime.Snapshot(r.Since ?? -1));
+                return new DeckReply(true, Snapshot: runtime.Snapshot(r.Since ?? -1) with { RemoteTaken = taken?.Remote, ConnectTaken = taken?.Connect });
             case "input":
                 var type = r.Control switch
                 {

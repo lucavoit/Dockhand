@@ -196,4 +196,42 @@ public sealed class DeadEndTests : EditorWindowTests
         ends.Cancel();
         await listening;
     }
+
+    // ---- the sidebar ----
+
+    [Fact]
+    public Task An_open_row_closes_on_a_click() => WithWindow(Session(Plain), async d =>
+    {
+        d.Session.Select(Control.Key(0));
+        await d.Settle();
+        Assert.NotNull(d.Try<StackPanel>("OpenRow"));
+        await d.Click("Row_Press");
+        Assert.Null(d.Try<StackPanel>("OpenRow"));
+        await d.Click("Row_Press");
+        Assert.NotNull(d.Try<StackPanel>("OpenRow"));
+    });
+
+    [Fact]
+    public Task Original_entries_waits_until_the_menu_differs() => WithWindow(Session(Plain), async d =>
+    {
+        var menu = d.Session.Menus.First(m => d.Session.MenuOf(m)!.Preset == ReadyMadeMenus.Music);
+        d.Session.EditMenu(menu);
+        await d.Settle();
+        Assert.False(d.Find<Button>("ResetEntries").IsEnabled);
+        d.Session.ChangeMenu(menu, m => m with { Entries = [.. m.Entries!.Skip(1)] });
+        d.Session.Select(Control.Key(0));
+        d.Session.EditMenu(menu);
+        await d.Settle();
+        Assert.True(d.Find<Button>("ResetEntries").IsEnabled);
+        await d.Click("ResetEntries");
+        Assert.False(d.Find<Button>("ResetEntries").IsEnabled);
+    });
+
+    [Fact]
+    public Task The_deck_never_goes_completely_dark() => WithWindow(Session(Plain), async d =>
+    {
+        d.Session.EditDeckStyle();
+        await d.Settle();
+        Assert.Equal(5, d.Find<Slider>("Brightness").Minimum);
+    });
 }

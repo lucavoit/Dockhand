@@ -16,7 +16,7 @@ namespace Dockhand.Core.Connect;
 /// request carrying an Origin header, or a Host that is not this PC's own address, is refused
 /// (a web page cannot talk to it, not even by DNS tricks).
 /// </summary>
-public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger<ConnectServer> log, Together? together = null) : BackgroundService
+public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger<ConnectServer> log, Together? together = null, Remote.TakenPorts? taken = null) : BackgroundService
 {
     public const string ApiVersion = "1.0";
     private const int MaxHeaderBytes = 16 * 1024;
@@ -56,6 +56,7 @@ public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger
         if (want == _port)
             return;
         Stop();
+        taken?.Connect = null;
         if (want == 0)
             return;
         try
@@ -70,6 +71,7 @@ public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger
         catch (SocketException ex)
         {
             log.LogWarning("Dockhand Connect could not use port {Port}: {Message}", want, ex.Message);
+            taken?.Connect = want;
             Stop();
         }
     }

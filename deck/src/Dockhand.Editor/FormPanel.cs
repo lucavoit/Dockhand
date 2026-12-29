@@ -344,7 +344,11 @@ internal abstract partial class FormPanel : UserControl
         async Task Connect()
         {
             if (string.IsNullOrWhiteSpace(token.Text))
+            {
+                say(T("Paste your token here first.", "Füg hier zuerst deinen Token ein."), true);
+                token.Focus();
                 return;
+            }
             connect.IsEnabled = false;
             say(T("Connecting\u2026", "Verbindet…"), false);
             try
