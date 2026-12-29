@@ -5,13 +5,11 @@
   </picture>
 </p>
 
-<p align="center">
+<p align="right">
   <a href="https://github.com/otterwerk"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-dark.svg">
-    <img alt="Otterwerk's sleeping otter" src="deck/docs/brand/otterwerk-light.svg" height="36">
+    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-line-dark.svg">
+    <img alt="An Otterwerk app. Made by otters, with love." src="deck/docs/brand/otterwerk-line-light.svg" height="42">
   </picture></a>
-  <br>
-  An <a href="https://github.com/otterwerk">Otterwerk</a> app. Made by otters, with love.
 </p>
 
 # Dockhand
