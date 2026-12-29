@@ -12,7 +12,7 @@ namespace Dockhand.Editor;
 /// <summary>What Dockhand shares with Feierabend. The same three switches are in Feierabend, and there is only one of each.</summary>
 internal sealed partial class SettingsPanel
 {
-    private const string FeierabendPage = "https://github.com/lucavoit/feierabend/releases";
+    private const string FeierabendPage = "https://github.com/otterwerk/feierabend/releases";
 
     private DispatcherTimer? _togetherTimer;
 

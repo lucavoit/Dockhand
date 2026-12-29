@@ -232,7 +232,7 @@ public sealed partial class LinuxScreenTests : IDisposable
         await Wait.Until(() => script is not null);
         Assert.Contains(caller!, script);
         var front = host.Services.GetRequiredService<LinuxFront>();
-        await kwin.CallAsync(caller!, "/Front", "io.github.lucavoit.Dockhand.Front", "Tell", "s", (ref MessageWriter w) => w.WriteString("org.kde.kate\n\n0\n0\n0\n0.1"));
+        await kwin.CallAsync(caller!, "/Front", "io.github.otterwerk.Dockhand.Front", "Tell", "s", (ref MessageWriter w) => w.WriteString("org.kde.kate\n\n0\n0\n0\n0.1"));
         await Wait.Until(() => front.Program == "kate");
         var area = host.Services.GetRequiredService<X11Screen>().Ask(() => front.WorkArea(host.Services.GetRequiredService<X11Screen>()), default);
         Assert.Equal(new WorkArea(0, 0, 1600, 810, 1), area); // the panel at the bottom stays free
@@ -258,7 +258,7 @@ public sealed partial class LinuxScreenTests : IDisposable
     [InlineData("com.spotify.Client", "spotify")]
     [InlineData("firefox", "firefox")]
     [InlineData("Gimp-2.10", "gimp-2.10")]
-    [InlineData("io.github.lucavoit.Dockhand", null)]
+    [InlineData("io.github.otterwerk.Dockhand", null)]
     [InlineData("", null)]
     public void Programs_get_short_names(string window, string? expected) => Assert.Equal(expected, LinuxFront.ProgramOf(window));
 

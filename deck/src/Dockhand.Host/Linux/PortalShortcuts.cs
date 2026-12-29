@@ -12,7 +12,7 @@ namespace Dockhand.Host.Linux;
 /// </summary>
 internal sealed class PortalShortcuts(DBusConnection bus, string stateFile, TimeSpan settle, Action<string> press, Action<string> letGo, ILogger log) : IDisposable
 {
-    private const string Portal = "org.freedesktop.portal.GlobalShortcuts", AppId = "io.github.lucavoit.Dockhand";
+    private const string Portal = "org.freedesktop.portal.GlobalShortcuts", AppId = "io.github.otterwerk.Dockhand";
 
     /// <param name="Trigger">Also its id: the desktop keeps the keys of an id, so another shortcut must be another id.</param>
     public sealed record Wanted(string Trigger, string Text);

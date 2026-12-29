@@ -78,7 +78,7 @@ others that wait. A press deals with it. A long press means "not now" and sends 
 | `rain` | rain is likely when you leave | opens *Glance* |
 | `water` | your next glass is due (only once you have counted a first one) | adds it |
 
-`ride`, `in`, `break` and `rain` need [Feierabend](https://github.com/lucavoit/feierabend) running. A press less than
+`ride`, `in`, `break` and `rain` need [Feierabend](https://github.com/otterwerk/feierabend) running. A press less than
 0.4 s after the key changed counts for what it showed before.
 
 While nothing needs you, the key shows the time, the song, or Heli. Helpmut, Heli for short, is an otter

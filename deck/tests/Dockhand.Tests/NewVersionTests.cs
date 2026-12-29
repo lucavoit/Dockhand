@@ -124,6 +124,8 @@ public sealed class NewVersionTests : EditorWindowTests
         var w = new SettingsWindow(session, updates);
         w.Show();
         await Until(() => Words(w).Contains("Dockhand 1.0.0"));
+        Assert.Contains("An Otterwerk app.", Words(w));
+        Find<Button>(w, "MadeByOtters").BringIntoView();
         await Shot(w, "update-settings");
         Find<CheckBox>(w, "LookForVersions").IsChecked = false;
         Assert.False(updates.On);
