@@ -380,7 +380,7 @@ internal sealed partial class Inspector
             Avalonia.Automation.AutomationProperties.SetName(swatch, Of(role.Name));
             swatch.Click += (_, _) =>
             {
-                var picker = new ColorPicker(Shown(), Of(role.Name));
+                var picker = new ColorPicker(Shown(), Of(role.Name), T);
                 picker.Picked += hex => SetColors(c => role.Set(c, hex));
                 FlyoutBase.SetAttachedFlyout(swatch, new Flyout { Content = picker, Placement = PlacementMode.BottomEdgeAlignedLeft });
                 FlyoutBase.ShowAttachedFlyout(swatch);

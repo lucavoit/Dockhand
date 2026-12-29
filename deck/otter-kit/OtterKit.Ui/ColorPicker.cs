@@ -3,12 +3,11 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using static Dockhand.Core.Texts;
 
-namespace Dockhand.Editor;
+namespace OtterKit.Ui;
 
-/// <summary>Picks a color by eye or by its #rrggbb. Small, so the editor needs no extra package for it.</summary>
-internal sealed class ColorPicker : StackPanel
+/// <summary>Picks a color by eye or by its #rrggbb. Small, so an app needs no extra package for it.</summary>
+public sealed class ColorPicker : StackPanel
 {
     private const double Side = 216, Field = 132, Bar = 14;
     private readonly Border _field = new() { Width = Side, Height = Field, CornerRadius = new CornerRadius(8), ClipToBounds = true, Cursor = new Cursor(StandardCursorType.Cross), Name = "PickerField", Focusable = true };
@@ -21,7 +20,9 @@ internal sealed class ColorPicker : StackPanel
 
     public event Action<string>? Picked;
 
-    public ColorPicker(string color, string name)
+    /// <param name="name">What is being coloured, for screen readers.</param>
+    /// <param name="T">The text in the language of the app.</param>
+    public ColorPicker(string color, string name, Func<string, string, string> T)
     {
         Spacing = 10;
         Margin = new Thickness(4);

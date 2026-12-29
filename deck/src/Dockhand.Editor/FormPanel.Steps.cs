@@ -52,7 +52,7 @@ internal abstract partial class FormPanel
         var flyout = new Flyout { Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft };
         flyout.Opening += (_, _) =>
         {
-            var picker = new ColorPicker(current.Length > 0 ? current : Swatches[0].Hex, field.Label);
+            var picker = new ColorPicker(current.Length > 0 ? current : Swatches[0].Hex, field.Label, T);
             picker.Picked += Pick;
             flyout.Content = picker;
         };

@@ -401,7 +401,7 @@ internal abstract partial class FormPanel : UserControl
         void Show(string value)
         {
             preview.Child = IconView(value, 26);
-            caption.Text = value.Length == 0 ? nothing : IconLibrary.Find(value) is { } e ? e.Title : System.IO.Path.GetFileName(value);
+            caption.Text = value.Length == 0 ? nothing : KitIcons.Find(value) is { } e ? e.Title : System.IO.Path.GetFileName(value);
             ToolTip.SetTip(caption, value.Length == 0 ? null : value);
         }
         Show(current);
@@ -411,74 +411,15 @@ internal abstract partial class FormPanel : UserControl
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         choose.Flyout = flyout;
 
-        var search = new TextBox { Name = "IconSearch", Width = 340, PlaceholderText = T("Search icons and brands: mic, folder, spotify\u2026", "Symbole und Marken suchen: mic, folder, spotify…") };
-        var found = new StackPanel { Name = "IconsFound", Spacing = 8, Width = 340 };
-        void Add(string? title, IReadOnlyList<IconLibrary.Entry> entries)
-        {
-            if (entries.Count == 0)
-                return;
-            if (title is not null)
-                found.Children.Add(Ui.Label(title));
-            var grid = new WrapPanel();
-            foreach (var entry in entries)
-            {
-                var b = new Button { Name = "Icon_" + entry.Name, Content = IconView(entry.Name, 22), Width = 42, Height = 42, Padding = new Thickness(0), Margin = new Thickness(0, 0, 4, 4) };
-                b.Classes.Add("ghost");
-                ToolTip.SetTip(b, entry.IsBrand ? entry.Title : entry.Name);
-                Avalonia.Automation.AutomationProperties.SetName(b, entry.IsBrand ? entry.Title : entry.Name);
-                var name = entry.Name;
-                b.Click += (_, _) => { Show(name); apply(name); flyout.Hide(); };
-                grid.Children.Add(b);
-            }
-            found.Children.Add(grid);
-        }
-        void Fill()
-        {
-            found.Children.Clear();
-            if (string.IsNullOrWhiteSpace(search.Text))
-            {
-                Add(T("On your deck", "Auf deinem Deck"), IconSuggestions.OnDeck(_session.Document.Profile));
-                Add(T("Often used", "Oft verwendet"), IconSuggestions.Common);
-                Add(T("Brands", "Marken"), IconSuggestions.Brands);
-                return;
-            }
-            var results = IconLibrary.Search(search.Text, 80);
-            Add(null, results);
-            if (results.Count is 0 or 80)
-                found.Children.Add(new TextBlock { Text = results.Count == 0 ? T($"Nothing called \u201C{search.Text.Trim()}\u201D. Try another word, or use a picture of your own.", $"Nichts mit dem Namen „{search.Text.Trim()}“. Versuch ein anderes Wort (die Namen sind englisch) oder nimm ein eigenes Bild.") : T("These are the first 80. Type more to narrow it down.", "Das sind die ersten 80. Tipp mehr, um die Auswahl einzugrenzen."), Foreground = Ui.Faint, FontSize = 12, TextWrapping = TextWrapping.Wrap });
-        }
-        search.TextChanged += (_, _) => Fill();
-
-        var file = Ui.Button(T("Your own picture\u2026", "Eigenes Bild…"), "ghost", T("A PNG, JPEG or GIF from your PC", "Ein PNG, JPEG oder GIF von deinem PC"));
-        file.Click += async (_, _) =>
-        {
-            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
-                return;
-            var picked = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
-            {
-                Title = T("Key image", "Bild für die Taste"),
-                AllowMultiple = false,
-                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType(T("Images", "Bilder")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif"] }],
-            });
-            if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
-            {
-                Show(path);
-                apply(path);
-                flyout.Hide();
-            }
-        };
-        var none = Ui.Button(nothing, "ghost");
-        none.Click += (_, _) => { Show(""); apply(""); flyout.Hide(); };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        actions.Children.Add(file);
-        actions.Children.Add(none);
-
-        var body = new StackPanel { Spacing = 10, Margin = new Thickness(2) };
-        body.Children.Add(search);
-        body.Children.Add(new ScrollViewer { Content = found, MaxHeight = 340 });
-        body.Children.Add(actions);
-        flyout.Content = body;
-        flyout.Opened += (_, _) => { search.Text = ""; Fill(); search.Focus(); };
+        var menu = new IconMenu(new(T, i => IconBrush(i), Ui.Faint, b => b.Classes.Add("ghost"), () =>
+        [
+            (T("On your deck", "Auf deinem Deck"), IconSuggestions.OnDeck(_session.Document.Profile)),
+            (T("Often used", "Oft verwendet"), IconSuggestions.Common),
+            (T("Brands", "Marken"), IconSuggestions.Brands),
+        ], nothing));
+        menu.Picked += value => { Show(value); apply(value); flyout.Hide(); };
+        flyout.Content = menu;
+        flyout.Opened += (_, _) => menu.Begin();
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         row.Children.Add(preview);
@@ -487,25 +428,13 @@ internal abstract partial class FormPanel : UserControl
         return row;
     }
 
+    private static IBrush IconBrush(KitIcon icon) => IconLibrary.KeyColor(icon.Name) is { } c ? Ui.Tint(Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue)) : Ui.Text;
+
     /// <summary>A built-in icon as crisp vector strokes, or a small image for a file, or nothing.</summary>
     internal static Avalonia.Controls.Control? IconView(string value, double size, IBrush? color = null)
     {
-        if (IconLibrary.Find(value) is { } entry)
-        {
-            var path = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(entry.PathData), Width = 24, Height = 24 };
-            if (entry.IsBrand && IconLibrary.KeyColor(entry.Name) is { } brand)
-            {
-                path.Fill = color ?? Ui.Tint(Color.FromArgb(brand.Alpha, brand.Red, brand.Green, brand.Blue));
-            }
-            else
-            {
-                path.Stroke = color ?? Ui.Text;
-                path.StrokeThickness = 2;
-                path.StrokeLineCap = PenLineCap.Round;
-                path.StrokeJoin = PenLineJoin.Round;
-            }
-            return new Viewbox { Child = new Canvas { Width = 24, Height = 24, Children = { path } }, Width = size, Height = size };
-        }
+        if (KitIcons.Find(value) is { } entry)
+            return IconArt.Draw(entry, size, color ?? IconBrush(entry));
         if (value.Length > 0 && File.Exists(value))
         {
             try

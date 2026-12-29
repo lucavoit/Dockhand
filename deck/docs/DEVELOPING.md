@@ -120,7 +120,7 @@ For a separate program (script, local server), derive from `ProcessService` and 
 The logo is a **D that is also a knob**, turned to the right, in amber `#F59E0B`. Files in
 [brand](brand): the mark (`dockhand-mark.svg`, plus `dockhand-mark-small.svg` with a
 simpler pointer for 16–24 px), logo lockups and wordmarks for dark and light backgrounds. Built-in key icons are [Lucide](https://lucide.dev) (ISC licence) and brand logos [Simple Icons](https://simpleicons.org) (CC0, see its disclaimer), both in
-`src/Dockhand.Core/Rendering/Icons`. The cartoon key preset uses Fredoka
+`otter-kit/OtterKit/Icons`, which Feierabend uses too. The cartoon key preset uses Fredoka
 (SIL Open Font License, `src/Dockhand.Core/Rendering/Fonts`), embedded in the app. The
 wordmark is Sora Bold (SIL Open Font License), converted to outlines so no font is needed. The app
 icon `src/Dockhand.Host/Assets/dockhand.ico` uses the small mark at 16 and 24 px (that is what the

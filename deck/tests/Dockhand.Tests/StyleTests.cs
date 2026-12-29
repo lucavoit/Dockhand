@@ -147,12 +147,12 @@ public sealed class StyleTests : IDisposable
     [Fact]
     public void Built_in_icons_load_search_and_draw()
     {
-        Assert.True(IconLibrary.Entries.Count > 1500);
-        Assert.Equal("mic", IconLibrary.Search("mic")[0].Name);
-        Assert.Contains(IconLibrary.Search("microphone"), e => e.Name == "mic");
-        Assert.Empty(IconLibrary.Search("zzzz-nothing"));
-        Assert.Equal("brand:spotify", IconLibrary.Search("spotify", brands: true)[0].Name);
-        Assert.DoesNotContain(IconLibrary.Search("mic", brands: true), e => !e.IsBrand);
+        Assert.True(KitIcons.All.Count > 1500);
+        Assert.Equal("mic", KitIcons.Search("mic")[0].Name);
+        Assert.Contains(KitIcons.Search("microphone"), e => e.Name == "mic");
+        Assert.Empty(KitIcons.Search("zzzz-nothing"));
+        Assert.Equal("brand:spotify", KitIcons.Search("spotify", brands: true)[0].Name);
+        Assert.DoesNotContain(KitIcons.Search("mic", brands: true), e => !e.IsBrand);
         Assert.Equal(new SKColor(0x1E, 0xD7, 0x60), IconLibrary.KeyColor("brand:spotify"));
         Assert.NotEqual(new SKColor(0x18, 0x17, 0x17), IconLibrary.KeyColor("brand:github")); // too dark for a key: lightened
         Assert.Null(IconLibrary.KeyColor("mic"));

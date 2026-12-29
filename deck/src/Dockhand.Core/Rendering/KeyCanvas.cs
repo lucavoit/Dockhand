@@ -227,7 +227,7 @@ public sealed partial class KeyCanvas
         if (IconLibrary.Path(name) is not { } path)
             return false;
         var u = size / 24f;
-        using var paint = IconLibrary.Find(name)!.IsBrand
+        using var paint = KitIcons.Find(name)!.IsBrand
             ? Fill(IconColor(color))
             : Stroke(IconColor(color), Preset == KeyStyle.Cartoon ? 2.6f : 2f);
         paint.StrokeCap = SKStrokeCap.Round;

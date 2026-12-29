@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Dockhand.Core.Configuration;
-using Dockhand.Core.Rendering;
 
 namespace Dockhand.Editor;
 
@@ -20,12 +19,12 @@ internal static class IconSuggestions
         "notion", "jira", "docker", "toggl",
     ];
 
-    public static IReadOnlyList<IconLibrary.Entry> Common { get; } = Named(CommonNames);
+    public static IReadOnlyList<KitIcon> Common { get; } = KitIcons.Named(CommonNames);
 
-    public static IReadOnlyList<IconLibrary.Entry> Brands { get; } = Named(BrandNames.Select(n => IconLibrary.BrandPrefix + n));
+    public static IReadOnlyList<KitIcon> Brands { get; } = KitIcons.Named(BrandNames.Select(n => KitIcons.BrandPrefix + n));
 
     /// <summary>The icons picked on the pages and in menus of your own, the most used first.</summary>
-    public static IReadOnlyList<IconLibrary.Entry> OnDeck(Profile profile, int max = 16)
+    public static IReadOnlyList<KitIcon> OnDeck(Profile profile, int max = 16)
     {
         var used = new Dictionary<string, int>();
         void Walk(JsonElement value)
@@ -44,8 +43,6 @@ internal static class IconSuggestions
         }
         Walk(JsonSerializer.SerializeToElement(profile.Pages, ProfileJson.Options));
         Walk(JsonSerializer.SerializeToElement(profile.Menus.Where(m => !profile.IsReadyMade(m.Key)).Select(m => m.Value).ToList(), ProfileJson.Options));
-        return Named(used.OrderByDescending(u => u.Value).ThenBy(u => u.Key, StringComparer.Ordinal).Select(u => u.Key)).Take(max).ToList();
+        return KitIcons.Named(used.OrderByDescending(u => u.Value).ThenBy(u => u.Key, StringComparer.Ordinal).Select(u => u.Key)).Take(max).ToList();
     }
-
-    private static List<IconLibrary.Entry> Named(IEnumerable<string> names) => [.. names.Select(IconLibrary.Find).OfType<IconLibrary.Entry>()];
 }
