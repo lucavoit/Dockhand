@@ -221,6 +221,7 @@ internal sealed partial class Inspector
     /// <param name="name">The menu, or null for the selected key's carousel, which has neither fans nor hidden entries.</param>
     private void BuildEntries(string? name)
     {
+        Button? reset = null;
         var key = name ?? $"{_session.Page} {_session.Selected}";
         if (_openEntryOf != key)
             (_openEntryOf, _openEntry) = (key, null);
@@ -356,6 +357,7 @@ internal sealed partial class Inspector
                 {
                     void Changed()
                     {
+                        RefreshReset();
                         if (_session.EntryAt(name, place) is { } now)
                             head.Content = EntryView(now, accent, room);
                         ShowPreview();
@@ -376,6 +378,13 @@ internal sealed partial class Inspector
                 _places.Add(new EntryPlace(fan.Count, i));
             }
             _building = building;
+            RefreshReset();
+        }
+        // There is only something to bring back once the menu differs.
+        void RefreshReset()
+        {
+            if (reset is not null && _session.MenuOf(name)?.Preset is { } preset && ReadyMadeMenus.Get(preset) is { Entries: { } original })
+                reset.IsEnabled = !SameEntries(Entries(), original);
         }
         _refreshPreview = ShowPreview;
         (_entryRows, _entryHint, _showEntries) = (rows, hint, Show);
@@ -431,7 +440,7 @@ internal sealed partial class Inspector
         var more = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { Offer(T("Add an entry", "Eintrag hinzufügen"), "AddEntry", [addAction, addFan, addMenu]) } };
         if (_session.MenuOf(name)?.Preset is { } preset && ReadyMadeMenus.Get(preset) is { Entries: { } original })
         {
-            var reset = Ui.Button(T("Original entries", "Ursprüngliche Einträge"), "ghost", T("Brings back the entries this menu came with. Undo brings yours back.", "Holt die Einträge zurück, mit denen dieses Menü kam. Rückgängig holt deine zurück."));
+            reset = Ui.Button(T("Original entries", "Ursprüngliche Einträge"), "ghost", T("Brings back the entries this menu came with. Undo brings yours back.", "Holt die Einträge zurück, mit denen dieses Menü kam. Rückgängig holt deine zurück."));
             reset.Name = "ResetEntries";
             reset.Padding = new Thickness(8, 5);
             reset.HorizontalAlignment = HorizontalAlignment.Right;
@@ -443,6 +452,7 @@ internal sealed partial class Inspector
                 _session.ChangeMenu(name, m => m with { Entries = original });
                 Show();
             };
+            RefreshReset();
             // Beside the link, above what it offers.
             more = new Grid { Children = { more, reset } };
         }
@@ -454,6 +464,9 @@ internal sealed partial class Inspector
             card.Children.Add(preview);
         }
     }
+
+    private static bool SameEntries(IReadOnlyList<Slot> now, IReadOnlyList<Slot> original) =>
+        System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(now, ProfileJson.Options), System.Text.Json.JsonSerializer.SerializeToNode(original, ProfileJson.Options));
 
     /// <summary>The last row of a fan: what is dropped on it goes in there, and after a click so do the tiles that are clicked.</summary>
     private Grid FanEnd(int fan, Action show)

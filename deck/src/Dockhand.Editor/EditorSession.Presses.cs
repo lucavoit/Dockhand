@@ -8,7 +8,7 @@ using static Dockhand.Core.Texts;
 namespace Dockhand.Editor;
 
 /// <summary>The rows of a control in the sidebar. One is open, and that is the one the shelf's tiles change.</summary>
-public enum ControlRow { Picture, Press, Double, Long }
+public enum ControlRow { Picture, Press, Double, Long, None }
 
 /// <summary>The open row, and what a double and a long press do.</summary>
 public sealed partial class EditorSession

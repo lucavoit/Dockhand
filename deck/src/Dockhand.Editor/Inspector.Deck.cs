@@ -226,7 +226,7 @@ internal sealed partial class Inspector
         }
 
         if (!turn.TakesTurns)
-            Slide(Section(null), T("Brightness", "Helligkeit"), "Brightness", 0, 100, profile.Brightness, _session.SetBrightness);
+            Slide(Section(null), T("Brightness", "Helligkeit"), "Brightness", 5, 100, profile.Brightness, _session.SetBrightness);
 
         var toggle = new ToggleSwitch { Name = "TryKeys", IsChecked = _session.TryKeys, IsEnabled = _session.Live, OnContent = T("On: a click presses the key, also twice or held", "Ein: Ein Klick drückt die Taste, auch doppelt oder gehalten"), OffContent = T("Off: a click selects the key", "Aus: Ein Klick wählt die Taste aus") };
         toggle.IsCheckedChanged += (_, _) =>

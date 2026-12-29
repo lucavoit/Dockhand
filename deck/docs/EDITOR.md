@@ -51,7 +51,7 @@ app's icon or initials.
 left click on the tray icon while no deck is plugged in. The shortcut or Esc closes it.
 
 *Phone remote* in the settings shows a link for your phone (same Wi-Fi): the deck in the browser, no app to install. It is
-off until you turn it on. A macro pad or a keyboard with spare keys can press the deck's controls or get
+off until you turn it on. If another program uses its port, the settings say so. A macro pad or a keyboard with spare keys can press the deck's controls or get
 [keys of its own](PROFILE.md#extra-pads).
 
 ## Backups and another PC

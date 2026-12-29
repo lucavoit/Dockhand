@@ -98,17 +98,36 @@ public sealed partial class EditorSession
         return null;
     }
 
+    /// <summary>Why a shortcut can't press a key of the deck ("Other inputs"), or null. <paramref name="own"/> is the one the row has now.</summary>
+    internal string? WhyNotInput(string chord, string? own, IEnumerable<string?> others)
+    {
+        bool Same(string? other) => string.Equals(other?.Replace(" ", ""), chord, StringComparison.OrdinalIgnoreCase);
+        if (Same(own))
+            return null;
+        var parts = chord.Split('+');
+        // Volume and media keys may be taken: that is what a USB knob sends.
+        if (!parts.SkipLast(1).Any(p => p is "Ctrl" or "Alt" or "Win") && !IsHighF(parts[^1]) && !parts[^1].StartsWith("Volume", StringComparison.Ordinal) && !parts[^1].StartsWith("Media", StringComparison.Ordinal))
+            return T($"That sent {chord}, which your keyboard needs too. Set the device to something like Ctrl+Alt+Shift+F12, then press it again.", $"Das hat {Keys(chord)} gesendet, und das braucht deine Tastatur auch. Stell das Gerät auf etwas wie Strg+Alt+Umschalt+F12 und drück noch einmal.");
+        return others.Any(Same) || IsTaken(Same)
+            ? T($"{chord} is in use in Dockhand already. Press another one.", $"{Keys(chord)} wird in Dockhand schon verwendet. Drück ein anderes.") : null;
+    }
+
+    private static bool IsHighF(string key) => key[0] == 'F' && int.TryParse(key[1..], out var f) && f >= 13;
+
+    private bool IsTaken(Func<string?, bool> same) =>
+        same((Document.Profile.Popup ?? new PopupSettings()).Hotkey) || Document.Profile.AllInputs().Any(i => same(i.Chord)) || Document.Profile.Menus.Values.Any(m => (m.OpenWith ?? []).Any(t => same(t.Input)));
+
     private string? WhyNotChord(string chord)
     {
         var parts = chord.Split('+');
         // Windows takes the shortcut away from every other app, so a plain letter would be gone from the keyboard.
-        if (!parts.SkipLast(1).Any(p => p is "Ctrl" or "Alt" or "Win") && !(parts[^1][0] == 'F' && int.TryParse(parts[^1][1..], out var f) && f >= 13))
+        if (!parts.SkipLast(1).Any(p => p is "Ctrl" or "Alt" or "Win") && !IsHighF(parts[^1]))
             return T($"That sent {chord}, which your keyboard needs too. Set this key of the pad to something like Ctrl+Alt+Shift+F12, then press it again.", $"Das hat {Keys(chord)} gesendet, und das braucht deine Tastatur auch. Stell diese Taste des Pads auf etwas wie Strg+Alt+Umschalt+F12 und drück sie noch einmal.");
         bool Same(string? other) => string.Equals(other?.Replace(" ", ""), chord, StringComparison.OrdinalIgnoreCase);
         foreach (var (control, kind) in PadInputs)
             if (Same(ChordOf(control, kind)))
                 return T($"{chord} already belongs to {PadName(control).ToLowerInvariant()} of this pad. Press the one that is lit, or set it to another shortcut.", $"{Keys(chord)} gehört schon zu {PadName(control)} dieses Pads. Drück die Taste, die leuchtet, oder stell sie auf ein anderes Tastenkürzel.");
-        return Same((Document.Profile.Popup ?? new PopupSettings()).Hotkey) || Document.Profile.AllInputs().Any(i => Same(i.Chord)) || Document.Profile.Menus.Values.Any(m => (m.OpenWith ?? []).Any(t => Same(t.Input)))
+        return IsTaken(Same)
             ? T($"{chord} is in use in Dockhand already. Set this key of the pad to another shortcut, then press it again.", $"{Keys(chord)} wird in Dockhand schon verwendet. Stell diese Taste des Pads auf ein anderes Tastenkürzel und drück sie noch einmal.") : null;
     }
 

@@ -122,7 +122,7 @@ internal sealed partial class Inspector
         header.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         header.Padding = new Thickness(10, 9, 14, 9);
         header.CornerRadius = new CornerRadius(13);
-        header.Click += (_, _) => _session.OpenRow(row);
+        header.Click += (_, _) => _session.OpenRow(isOpen ? ControlRow.None : row);
 
         var stack = new StackPanel { Children = { header } };
         if (isOpen)

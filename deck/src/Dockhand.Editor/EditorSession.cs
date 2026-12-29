@@ -44,6 +44,10 @@ public sealed partial class EditorSession : IDisposable
     /// <summary>The deck is plugged in, but Linux doesn't let the user open it yet.</summary>
     public bool DeckNotAllowed => _live?.NotAllowed == true;
 
+    /// <summary>The ports the running deck could not use for the phone remote and for apps, or null.</summary>
+    public int? RemotePortTaken => _live?.RemoteTaken;
+    public int? ConnectPortTaken => _live?.ConnectTaken;
+
     public int Keys => _live?.Keys ?? 6;
     public int Buttons => _live?.Buttons ?? 3;
     public int Knobs => _live?.Knobs ?? 3;
@@ -684,7 +688,8 @@ public sealed partial class EditorSession : IDisposable
                     Changed?.Invoke();
                 return;
             }
-            var changed = snapshot.Frames is not null || !wasLive || snapshot.Device != Device || snapshot.NotAllowed != DeckNotAllowed;
+            var changed = snapshot.Frames is not null || !wasLive || snapshot.Device != Device || snapshot.NotAllowed != DeckNotAllowed
+                || snapshot.RemoteTaken != RemotePortTaken || snapshot.ConnectTaken != ConnectPortTaken;
             _live = snapshot with { Frames = snapshot.Frames ?? _live?.Frames };
             if (_lastLivePage is not null && !string.Equals(_lastLivePage, snapshot.Page, StringComparison.OrdinalIgnoreCase)
                 && Document.Profile.Pages.ContainsKey(snapshot.Page))

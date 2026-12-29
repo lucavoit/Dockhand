@@ -23,9 +23,11 @@ internal sealed partial class SettingsPanel
         list.Children.Add(new TextBlock { Text = T("Asking Dockhand\u2026", "Fragt Dockhand…"), Foreground = Ui.Dim });
         _ = FillAppsAsync(list);
         AddTogether();
-        SectionCard<ConnectSettings>(T("Let apps connect", "Apps dürfen sich verbinden"),
+        var connect = SectionCard<ConnectSettings>(T("Let apps connect", "Apps dürfen sich verbinden"),
             T("You find their keys under the app's own name, next to the other actions.", "Ihre Tasten findest du unter dem Namen der App, neben den anderen Aktionen."),
             profile.Connect, (p, v) => p.Connect = v, v => v.IsDefault);
+        if ((profile.Connect ?? new ConnectSettings()) is { Enabled: true } on && _session.ConnectPortTaken == on.Port)
+            connect.Children.Add(PortNote("ConnectTaken", on.Port));
     }
 
     private static Border IconBadge(Integration integration)
