@@ -16,7 +16,7 @@ internal sealed partial class SettingsPanel
     private void BuildIntegrations(Profile profile)
     {
         var builtIn = Section(T("Built in", "Eingebaut"), T("Turn off what you don't use. Its actions, menus and Glance cards disappear, and it stops connecting. Turn it on again and everything is back.", "Schalt aus, was du nicht verwendest. Aktionen, Menüs und Glance-Karten verschwinden, und es verbindet sich nicht mehr. Schalt es wieder ein, und alles ist zurück."));
-        foreach (var integration in _session.Integrations.BuiltIn)
+        foreach (var integration in _session.Integrations.BuiltIn.Where(i => HereOnly.HasIntegration(i.Id)))
             builtIn.Children.Add(SwitchRow(integration.Id, integration.Name, integration.About, IconBadge(integration), null));
 
         var list = Section(T("Apps on this PC", "Apps auf diesem PC"), T("Other programs can offer keys for your deck too. An app that is off keeps its permission, and its keys do nothing. The keys of an app you remove stay where they are.", "Auch andere Programme können Tasten für dein Deck anbieten. Eine ausgeschaltete App behält ihre Erlaubnis, ihre Tasten tun nichts. Die Tasten einer entfernten App bleiben, wo sie sind."));

@@ -231,7 +231,9 @@ public sealed class LaunchAction : LabelledAction<LaunchSettings>
     public static ProcessStartInfo StartInfo(LaunchSettings settings)
     {
         if (settings.Path.Contains("://", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(settings.Browser))
-            return new ProcessStartInfo(settings.Browser) { UseShellExecute = true, ArgumentList = { settings.Path } };
+            return LinuxPrograms.Find(settings.Browser, [settings.Path]) ?? new ProcessStartInfo(settings.Browser) { UseShellExecute = true, ArgumentList = { settings.Path } };
+        if (LinuxPrograms.Find(settings.Path, settings.Arguments) is { } linux)
+            return linux;
         var info = new ProcessStartInfo(settings.Path)
         {
             UseShellExecute = !settings.Hidden,

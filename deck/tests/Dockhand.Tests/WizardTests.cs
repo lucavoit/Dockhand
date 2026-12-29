@@ -104,7 +104,6 @@ public sealed class WizardTests : EditorWindowTests
             Assert.Equal("deck.now", session.SlotOf(Control.Key(0))!.Action);
 
             // Nothing happens beside the glowing key; on it, the tile stays there.
-            Assert.False(d.Find<Button>("WizardNext").IsEnabled);
             var tile = d.At(d.Find<Button>("WizardTile_system.launch"));
             void Drag(Point to, bool drop = true)
             {
@@ -126,7 +125,6 @@ public sealed class WizardTests : EditorWindowTests
             d.Window.MouseUp(key, MouseButton.Left);
             await d.Settle();
             Assert.Equal("system.launch", session.SlotOf(Control.Key(5))!.Action);
-            Assert.True(d.Find<Button>("WizardNext").IsEnabled);
             d.Shot("wizard-4-placed.png");
 
             await Next(d);

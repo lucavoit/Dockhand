@@ -1,5 +1,8 @@
+using System.Diagnostics;
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using Dockhand.Actions.Desktop;
 using Dockhand.Core.Configuration;
 using Dockhand.Editor;
 using Control = Dockhand.Device.Control;
@@ -234,4 +237,79 @@ public sealed class DeadEndTests : EditorWindowTests
         await d.Settle();
         Assert.Equal(5, d.Find<Slider>("Brightness").Minimum);
     });
+
+    // ---- first start and Linux ----
+
+    [Fact]
+    public void Skipping_the_wizard_leaves_keys_that_fit_everyone()
+    {
+        var page = ProfileJson.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "profile.example.json"))).Pages.Single().Value;
+        Assert.Equal(["info.clock", "audio.mute", "system.screenshot", "media.key"], page.Keys.OfType<Slot>().Select(s => s.Action));
+    }
+
+    [Fact]
+    public Task Next_places_the_first_key_by_itself_and_then_goes_on()
+    {
+        var session = Session(Plain);
+        Directory.CreateDirectory(session.Paths.DataDirectory);
+        File.WriteAllText(session.Paths.FirstRunPath, "");
+        return WithWindow(session, async d =>
+        {
+            var wizard = d.Window.GetLogicalDescendants().OfType<Wizard>().Single();
+            for (var i = 0; i < 3; i++)
+                await d.Click("WizardNext");
+            Assert.Equal(Wizard.Step.Key, wizard.At);
+            var key = Control.Key(session.FirstEmptyKey!.Value);
+            await d.Click("WizardNext");
+            d.Shot("wizard-4-flying.png");
+            Assert.Null(session.SlotOf(key)); // still on its way
+            Assert.False(d.Find<Button>("WizardNext").IsEnabled);
+            await Until(d, () => session.SlotOf(key) is not null);
+            Assert.Equal(Wizard.Step.Key, wizard.At); // stays to be looked at
+            d.Shot("wizard-4-by-itself.png");
+            await Until(d, () => wizard.At == Wizard.Step.Heli);
+        });
+    }
+
+    private static async Task Until(Driver d, Func<bool> done)
+    {
+        for (var clock = Stopwatch.StartNew(); !done(); await d.Settle())
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(15));
+    }
+
+    [Fact]
+    public void Linux_leaves_out_what_only_works_on_Windows()
+    {
+        Assert.False(HereOnly.HasAction("system.script", windows: false));
+        Assert.False(HereOnly.HasIntegration("sharenot", windows: false));
+        Assert.True(HereOnly.HasAction("system.launch", windows: false));
+        Assert.True(HereOnly.HasAction("system.script", windows: true));
+    }
+
+    [Fact]
+    public async Task On_Linux_a_Windows_program_becomes_the_first_one_that_is_there()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        Assert.Null(LinuxPrograms.Of("code", []));
+        Assert.Equal("xdg-open", LinuxPrograms.Of("explorer.exe", [])!.FileName);
+        var bin = Directory.CreateTempSubdirectory("deck-bin-").FullName;
+        try
+        {
+            var said = Path.Combine(bin, "said");
+            var program = Path.Combine(bin, "kcalc");
+            File.WriteAllText(program, $"#!/bin/sh\necho \"$#:$1\" > {said}\n");
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            var info = LinuxPrograms.Of("calc.exe", ["a b"])!;
+            info.Environment["PATH"] = bin + ":/usr/bin:/bin";
+            using var run = Process.Start(info)!;
+            await run.WaitForExitAsync();
+            Assert.Equal(0, run.ExitCode);
+            Assert.Equal("1:a b", File.ReadAllText(said).Trim());
+        }
+        finally
+        {
+            Directory.Delete(bin, recursive: true);
+        }
+    }
 }
