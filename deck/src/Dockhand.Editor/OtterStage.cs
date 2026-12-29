@@ -56,7 +56,7 @@ internal sealed class OtterStage : Control
             {
                 // As large as each other, and both wave.
                 size = Bounds.Width / 112;
-                OtterArt.DrawFull(context, now, new OtterSpot(52 * size, Bounds.Height - 60 * size, size));
+                OtterArt.DrawFull(context, now, new OtterSpot(52 * size, Bounds.Height - 60 * size, size), stands: true);
                 OtterArt.DrawFull(context, now, new OtterSpot(0, Bounds.Height - 60 * size, size), Otter.Dockmar);
                 return;
             }
