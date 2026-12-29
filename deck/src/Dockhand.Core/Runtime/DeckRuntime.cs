@@ -395,13 +395,35 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
         GoToPage(pages[(index + step + pages.Count) % pages.Count]);
     }
 
+    /// <summary>
+    /// The page from before. One that was deleted or renamed meanwhile is skipped; without any left
+    /// it is the home page, so that a "Back" key always leads somewhere.
+    /// </summary>
     public void Back()
     {
-        string? previous;
+        string? previous = null;
         lock (_gate)
-            previous = _history.Count > 0 ? _history.Pop() : null;
-        if (previous is not null)
-            ShowPage(previous, pushCached: true);
+        {
+            while (previous is null && _history.TryPop(out var before))
+            {
+                if (_profile.Pages.GetValueOrDefault(before) is { Pad: null } && !string.Equals(before, _page, StringComparison.OrdinalIgnoreCase))
+                    previous = before;
+            }
+            previous ??= _profile.FirstPage;
+            if (string.Equals(previous, _page, StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+        ShowPage(previous, pushCached: true);
+    }
+
+    /// <summary>True on a page with nothing to press. Any press leaves it, or the deck would be stuck there.</summary>
+    private bool HasNothingToPress()
+    {
+        lock (_gate)
+        {
+            return _profile.Pages.GetValueOrDefault(_page) is not { } page
+                || (page.Groups is not { Count: > 0 } && page.Keys.Concat(page.Buttons).All(s => s is null || s.IsEmpty));
+        }
     }
 
     private void ShowPage(string page, bool pushCached, bool onlyChanged = false)
@@ -884,6 +906,11 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
             return;
         }
         // The menu stands for the press only: a knob's turns still go to its action.
+        if (binding is null && input.Kind == InputKind.Down && input.Control.Index < InputBinding.PadBase && HasNothingToPress())
+        {
+            Back();
+            return;
+        }
         if (binding is null or { Action: OffAction } || (off && input.Kind != InputKind.Turn))
             return;
 

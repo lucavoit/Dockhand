@@ -172,6 +172,31 @@ public sealed class RuntimeTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task There_is_always_a_way_back()
+    {
+        var host = await StartAsync();
+        var runtime = host.Services.GetRequiredService<DeckRuntime>();
+        File.WriteAllText(Path.Combine(_root, "profile.json"), """{ "brightness": 81, "pages": { "main": { "keys": [ { "action": "info.clock" } ] }, "gone": {}, "empty": {} } }""");
+        await Wait.Until(() => runtime.Brightness == 81, because: "profile reload");
+        runtime.GoToPage("gone");
+        runtime.GoToPage("empty");
+        File.WriteAllText(Path.Combine(_root, "profile.json"), """{ "brightness": 82, "pages": { "main": { "keys": [ { "action": "info.clock" } ] }, "empty": {} } }""");
+        await Wait.Until(() => runtime.Brightness == 82, because: "profile reload");
+
+        // Any press leaves a page without keys, past the page that was deleted.
+        runtime.Simulate(new InputEvent(Control.Key(2), InputKind.Down));
+        Assert.Equal("main", runtime.CurrentPage);
+        runtime.Simulate(new InputEvent(Control.Key(2), InputKind.Down)); // an empty key of a page with keys does nothing
+        Assert.Equal("main", runtime.CurrentPage);
+
+        // Nothing to go back to, as after a restart on this page: the home page.
+        runtime.GoToPage("empty");
+        runtime.Back();
+        runtime.Back();
+        Assert.Equal("main", runtime.CurrentPage);
+    }
+
+    [Fact]
     public async Task Reconnects_after_unplug()
     {
         await StartAsync();

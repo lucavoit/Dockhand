@@ -394,7 +394,13 @@ public sealed partial class MainWindow : Window
                 more.VerticalAlignment = VerticalAlignment.Stretch;
                 Avalonia.Automation.AutomationProperties.SetName(more, T($"What you can do with {page}", $"Was du mit {page} tun kannst"));
                 more.Click += (_, _) => PageMenu(tab).ShowAt(tab);
-                tab.Click += (_, _) => _session.SelectPage(page);
+                tab.Click += (_, _) =>
+                {
+                    if (!_session.OnSaver && string.Equals(page, _session.Page, StringComparison.OrdinalIgnoreCase))
+                        _session.BackToPage();
+                    else
+                        _session.SelectPage(page);
+                };
                 tab.ContextRequested += (_, e) =>
                 {
                     e.Handled = true;
@@ -433,7 +439,13 @@ public sealed partial class MainWindow : Window
         void Then(Func<Flyout> flyout) => Dispatcher.UIThread.Post(() => flyout().ShowAt(tab));
         var isHome = string.Equals(_session.Page, _session.HomePage, StringComparison.OrdinalIgnoreCase);
         var pad = _session.OnPad;
-        var delete = Item(pad ? T("Delete pad", "Pad löschen") : T("Delete page", "Seite löschen"), _session.Document.Pages.Count > 1, _session.DeletePage); // Undo brings it back
+        var delete = Item(pad ? T("Delete pad", "Pad löschen") : T("Delete page", "Seite löschen"), _session.Document.CanDelete(_session.Page), () =>
+        {
+            if (_session.Document.LinksTo(_session.Page) is > 0 and var links)
+                Then(() => DeletePageFlyout(links));
+            else
+                _session.DeletePage();
+        }); // Undo brings it back
         delete.Foreground = Ui.Error;
         var menu = new MenuFlyout();
         menu.Items.Add(Item(T("Rename\u2026", "Umbenennen…"), true, () => Then(RenameFlyout)));
@@ -450,6 +462,37 @@ public sealed partial class MainWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(delete);
         return menu;
+    }
+
+    /// <summary>Says how many keys would lead nowhere before the page goes.</summary>
+    private Flyout DeletePageFlyout(int links)
+    {
+        var delete = Ui.Button(T("Delete the page", "Seite löschen"), "quiet");
+        delete.Name = "DeletePageAnyway";
+        delete.Foreground = Ui.Error;
+        var flyout = new Flyout
+        {
+            Content = new StackPanel
+            {
+                Spacing = 10, Margin = new Thickness(4), MaxWidth = 250,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Name = "PageLinks", TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                        Text = links == 1 ? T("1 key leads to this page. It will do nothing until you change it.", "1 Taste führt zu dieser Seite. Sie tut dann nichts, bis du sie änderst.")
+                            : T($"{links} keys lead to this page. They will do nothing until you change them.", $"{links} Tasten führen zu dieser Seite. Sie tun dann nichts, bis du sie änderst."),
+                    },
+                    delete,
+                },
+            },
+        };
+        delete.Click += (_, _) =>
+        {
+            flyout.Hide();
+            _session.DeletePage();
+        };
+        return flyout;
     }
 
     /// <summary>Rows, columns and knobs of the pad in view.</summary>

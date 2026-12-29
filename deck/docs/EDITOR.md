@@ -13,6 +13,8 @@ settings. A change is saved to `profile.json` and is on the deck within a second
 - **Moving things.** Drag a control onto another to move it; two used ones swap. `Ctrl+C`, `Ctrl+X`, `Ctrl+V` and `Delete`
   work from one page to another, and `Ctrl+Z` and `Ctrl+Y` undo and redo any change. With the keyboard, `Tab` reaches the
   deck and the arrow keys go from control to control.
+- **Getting back.** A new page starts with a *Back* key. On a page without any keys, a press on any of them goes back too.
+  Deleting a page says first how many keys lead to it.
 - **Deck** in the header holds the brightness, the theme and *Try the keys*, where a click presses the control on the
   running deck, also without the hardware.
 - **Screensaver** is always the tab beside the pages. It sets what the deck shows while nobody uses it or the PC is
