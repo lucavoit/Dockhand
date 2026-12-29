@@ -122,18 +122,11 @@ public sealed partial class MainWindow : Window
         session.Changed += OnSessionChanged;
         session.Notice += ShowNotice;
         _noticeTimer.Tick += (_, _) => HideNotice();
-        session.Saved += () => _saved.Text = T($"Saved {DateTime.Now:HH:mm:ss}", $"Gespeichert {DateTime.Now:HH:mm:ss}");
+        session.Saved += () => (_saved.Text, _saved.Foreground, _saveProblem) = (T($"Saved {DateTime.Now:HH:mm:ss}", $"Gespeichert {DateTime.Now:HH:mm:ss}"), Ui.Faint, null);
         _saveTimer.Tick += (_, _) =>
         {
             _saveTimer.Stop();
-            try
-            {
-                _session.SaveIfDirty();
-            }
-            catch (Exception ex)
-            {
-                _saved.Text = T("Not saved: ", "Nicht gespeichert: ") + ex.Message;
-            }
+            TrySave();
         };
         _sceneTimer.Tick += (_, _) => DrawScene();
         _pollTimer.Tick += async (_, _) =>
@@ -153,13 +146,18 @@ public sealed partial class MainWindow : Window
             if (_session.IsFirstRun)
                 ShowWizard();
         };
-        Closing += (_, _) =>
+        Closing += (_, e) =>
         {
+            if (!_closeUnsaved && !TrySave() && e.CloseReason != WindowCloseReason.OSShutdown)
+            {
+                e.Cancel = true;
+                _ = AskAboutUnsavedAsync();
+                return;
+            }
             _pollTimer.Stop();
             _sceneTimer.Stop();
             _edgeScroll.Stop();
             _noticeTimer.Stop();
-            _session.SaveIfDirty();
             if (_wizard is not null)
                 _session.EndFirstRun(); // shown is shown
         };
@@ -201,7 +199,53 @@ public sealed partial class MainWindow : Window
         _inspector.Rebuild();
     }
 
-    internal void Save() => _session.SaveIfDirty();
+    private string? _saveProblem;
+    private bool _closeUnsaved;
+    private bool _asksAboutUnsaved;
+
+    /// <summary>Saves pending edits. If that fails, it says why and the edits stay pending.</summary>
+    internal bool TrySave()
+    {
+        try
+        {
+            _session.SaveIfDirty();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            (_saved.Text, _saved.Foreground) = (T("Not saved", "Nicht gespeichert"), Ui.Error);
+            if (_saveProblem != ex.Message) // once, not after every edit
+                ShowNotice(T($"Your changes are not saved: {ex.Message}", $"Deine Änderungen sind nicht gespeichert: {ex.Message}"), undo: false);
+            _saveProblem = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Closing would lose edits that can't be saved, so the user decides.</summary>
+    private async Task AskAboutUnsavedAsync()
+    {
+        if (_asksAboutUnsaved)
+            return;
+        _asksAboutUnsaved = true;
+        try
+        {
+            while (true)
+            {
+                var choice = await new UnsavedDialog(_saveProblem ?? "", _session.Document.Path).ShowDialog<UnsavedChoice>(this);
+                if (choice == UnsavedChoice.Stay)
+                    return;
+                if (choice == UnsavedChoice.Retry && !TrySave())
+                    continue;
+                _closeUnsaved = choice == UnsavedChoice.Discard;
+                break;
+            }
+        }
+        finally
+        {
+            _asksAboutUnsaved = false;
+        }
+        Close();
+    }
 
     internal bool TestMode => _session.TryKeys;
 

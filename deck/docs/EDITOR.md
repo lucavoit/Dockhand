@@ -60,6 +60,9 @@ off until you turn it on. A macro pad or a keyboard with spare keys can press th
 also saved as a backup in Dockhand's data folder (`backups`), which keeps the last 30. Choose a folder, for example in
 OneDrive, and they go there instead. Exports and backups never contain scripts or secrets.
 
+If `profile.json` is damaged, the editor offers the newest backup that works or a fresh start. The damaged file stays beside
+it, with `.damaged` at the end of its name.
+
 ## Turning integrations off
 
 *Settings > Integrations* has a switch for each built-in integration and for each connected app. While one is off:

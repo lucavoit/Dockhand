@@ -335,6 +335,8 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
         transfer.Children.Add(export);
         transfer.Children.Add(import);
         backupCard.Children.Add(transfer);
+        _transferNote = new TextBlock { Name = "TransferNote", FontSize = 13, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        backupCard.Children.Add(_transferNote);
     }
 
     private StackPanel SectionCard<T>(string title, string? note, T? current, Action<Profile, T?> assign, Func<T, bool> isDefault, Action? edited = null) where T : class, new()
@@ -382,11 +384,50 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
             card.Children.Add(new TextBlock { Text = T($"and {unused.Count - 12} more (Dockhand stats lists them all)", $"und {unused.Count - 12} weitere („Dockhand stats“ listet alle auf)"), Foreground = Ui.Faint, FontSize = 12 });
     }
 
+    private TextBlock? _transferNote;
+
+    private void SayTransfer(string text, bool problem = false)
+    {
+        if (_transferNote is not { } note)
+            return;
+        (note.Text, note.Foreground, note.IsVisible) = (text, problem ? Ui.Error : Ui.Ok, true);
+    }
+
+    /// <summary>Writes the profile to a file and says how it went, below the buttons.</summary>
+    internal void ExportTo(string path)
+    {
+        try
+        {
+            _session.SaveIfDirty();
+            ProfileArchive.Export(File.ReadAllText(_session.Document.Path), path);
+            SayTransfer(T($"Exported to {Path.GetFileName(path)}.", $"Nach {Path.GetFileName(path)} exportiert."));
+        }
+        catch (Exception ex)
+        {
+            SayTransfer(T($"Not exported: {ex.Message}", $"Nicht exportiert: {ex.Message}"), problem: true);
+        }
+    }
+
+    /// <summary>Takes over a profile file. With a wrong one everything stays as it is.</summary>
+    internal void ImportFrom(string path)
+    {
+        try
+        {
+            _session.SaveIfDirty(); // so that the .bak has the latest edits
+            _session.Import(path);
+            Show(SettingsTab.Backup); // it may bring its own settings
+            SayTransfer(T($"{Path.GetFileName(path)} imported. Undo in the main window brings your old setup back.", $"{Path.GetFileName(path)} importiert. „Rückgängig“ im Hauptfenster holt deine alte Einrichtung zurück."));
+        }
+        catch (Exception ex)
+        {
+            SayTransfer(T($"Not imported, your setup is unchanged: {ex.Message}", $"Nicht importiert, deine Einrichtung ist unverändert: {ex.Message}"), problem: true);
+        }
+    }
+
     private async Task ExportAsync()
     {
         if (TopLevel.GetTopLevel(_panel)?.StorageProvider is not { } storage)
             return;
-        _session.SaveIfDirty();
         var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = T("Export profile", "Profil exportieren"),
@@ -395,7 +436,7 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
             FileTypeChoices = [new FilePickerFileType(T("Dockhand profile", "Dockhand-Profil")) { Patterns = ["*" + ProfileArchive.Extension] }],
         });
         if (file?.TryGetLocalPath() is { } path)
-            ProfileArchive.Export(File.ReadAllText(_session.Document.Path), path);
+            ExportTo(path);
     }
 
     private async Task ImportAsync()
@@ -408,6 +449,6 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
             FileTypeFilter = [new FilePickerFileType(T("Dockhand profile", "Dockhand-Profil")) { Patterns = ["*" + ProfileArchive.Extension] }],
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
-            _session.Import(path);
+            ImportFrom(path);
     }
 }

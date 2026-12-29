@@ -11,14 +11,7 @@ internal static class SingleInstance
     /// <summary>A locked file: .NET keeps its mutexes in /tmp, which two starts of a Flatpak don't share.</summary>
     internal static IDisposable? TakeFile(string file)
     {
-        try
-        {
-            return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
+        return LinuxRuntimeFolder.Lock(file);
     }
 
     private static Mutex? TakeMutex()
