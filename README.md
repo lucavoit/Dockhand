@@ -1,19 +1,14 @@
-<h1>
-  <div align="center">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/dockhand-logo-dark.svg">
-      <img alt="Dockhand" src="deck/docs/brand/dockhand-logo-light.svg" height="72">
-    </picture>
-  </div>
-  <div align="right">
-    <a href="https://github.com/otterwerk"><picture>
-      <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-line-dark.svg">
-      <img alt="An Otterwerk app. Made by otters, with love." src="deck/docs/brand/otterwerk-line-light.svg" height="42">
-    </picture></a>
-  </div>
+<h1 align="right">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/images/harbor-dark.svg">
+    <img alt="Dockhand. Helpmut, a pixel otter with a red scarf, sits on a pier where a crane stacks containers that look like keys" src="deck/docs/images/harbor-light.svg" width="100%">
+  </picture>
+  <br>
+  <a href="https://github.com/otterwerk"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-line-dark.svg">
+    <img alt="An Otterwerk app. Made by otters, with love." src="deck/docs/brand/otterwerk-line-light.svg" height="42">
+  </picture></a>
 </h1>
-
-<img align="right" alt="Helpmut, a pixel otter with a red scarf, waves" src="deck/docs/images/helpmut.gif" height="116">
 
 Dockhand puts the things you do all day on a few keys: your next train, the timer, the music, shortcuts, menus. The keys
 can be on a small stream deck, on your screen, on your phone or on a macro pad. It is one small app for Windows and
