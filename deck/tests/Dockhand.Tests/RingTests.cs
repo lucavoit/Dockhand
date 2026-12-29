@@ -435,6 +435,16 @@ public sealed class RingTests : IDisposable
     });
 
     [Fact]
+    public Task A_ring_shows_up_on_a_busy_PC_too() => WithRing(async (_, ring, screen, _, _) =>
+    {
+        var asked = 0;
+        ring.Clock = () => Interlocked.Increment(ref asked) == 1 ? 1000 : 2000; // its first picture is a second late
+        Assert.True(Open(held: true));
+        await Wait.Until(() => screen.Picture is not null);
+        ring.Cancel();
+    });
+
+    [Fact]
     public Task A_staying_ring_runs_on_a_click_and_closes_on_one_far_away() => WithRing(async (_, ring, screen, ran, _) =>
     {
         Open(held: false);
