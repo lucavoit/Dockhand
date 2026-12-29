@@ -81,7 +81,7 @@ internal sealed partial class Wizard
         _stage = new OtterStage(_withHelpmut) { Name = "WizardOtter", Width = 256, Height = 256 };
         if (_withHelpmut) // room for two
             _stage.Width = 300;
-        Put(_stage, _withHelpmut ? -24 : 7, 142);
+        Put(_stage, _withHelpmut ? -30 : 7, 142);
         return new Grid { Children = { words, picture } };
     }
 

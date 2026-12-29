@@ -211,7 +211,7 @@ public sealed class WizardTests : EditorWindowTests
         Assert.Equal(["main"], d.Session.Document.Pages);
     });
 
-    /// <summary>Pictures of Helpmut at fixed moments, in ms.</summary>
+    /// <summary>Pictures of Dockmar at fixed moments, in ms.</summary>
     private static async Task Film(Driver d, string name, params long[] moments)
     {
         foreach (var moment in moments)
@@ -260,6 +260,8 @@ public sealed class WizardTests : EditorWindowTests
     public Task With_Feierabend_Helpmut_stands_beside_him() => WithWindow(First(), async d =>
     {
         Open(d)!.WithHelpmut = true;
+        await d.Settle();
+        d.Find<OtterStage>("WizardOtter").Moment = 1200; // both wave
         await d.Settle();
         d.Shot("wizard-welcome-both.png");
         await Next(d, 3);
