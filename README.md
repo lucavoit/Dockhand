@@ -1,7 +1,7 @@
 <h1 align="right">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="deck/docs/images/harbor-dark.svg">
-    <img alt="Dockhand. Helpmut, a pixel otter with a red scarf, sits on a pier where a crane stacks containers that look like keys" src="deck/docs/images/harbor-light.svg" width="100%">
+    <img alt="Dockhand. Dockmar, a pixel otter with a blue knit cap and yellow oilskins, stands on a pier where a crane stacks containers that look like keys" src="deck/docs/images/harbor-light.svg" width="100%">
   </picture>
   <br>
   <a href="https://github.com/otterwerk"><picture>
