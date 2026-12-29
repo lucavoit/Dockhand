@@ -20,7 +20,7 @@ public sealed class TransitousSource(HttpClient http) : IDepartureSource
     /// <summary>Longest ride that is found.</summary>
     private static readonly TimeSpan Ride = TimeSpan.FromHours(3);
 
-    private static readonly string Agent = $"Dockhand/{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)} (+https://github.com/madebyotters/dockhand)";
+    private static readonly string Agent = $"Dockhand/{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)} (+https://github.com/otterwerk/dockhand)";
 
     /// <summary>Saved stops whose id is gone, with the one they have now.</summary>
     private readonly ConcurrentDictionary<Stop, Stop> _moved = new();

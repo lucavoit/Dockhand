@@ -17,7 +17,7 @@ internal readonly record struct WorkArea(int Left, int Top, int Right, int Botto
 internal sealed class LinuxFront(X11Screen screen, ILogger<LinuxFront> log) : IHostedService
 {
     private const string KWin = "org.kde.KWin", Scripting = "org.kde.kwin.Scripting", ScriptName = "dockhand-front", PointerScript = "dockhand-pointer";
-    private const string Path = "/Front", Interface = "io.github.madebyotters.Dockhand.Front";
+    private const string Path = "/Front", Interface = "io.github.otterwerk.Dockhand.Front";
 
     private sealed record Place(string Monitor, double Left, double Top, double GapRight, double GapBottom);
 

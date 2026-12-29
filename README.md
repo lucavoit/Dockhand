@@ -9,11 +9,12 @@
 
 <img align="right" alt="Helpmut, a pixel otter with a red scarf, waves" src="deck/docs/images/helpmut.gif" height="116">
 
-Dockhand runs an Ajazz Stream Dock (AKP03 family: six display keys, three buttons, three knobs) without the official
-software. It is one small app for Windows and Linux, in English and German.
+Dockhand puts the things you do all day on a few keys: your next train, the timer, the music, shortcuts, menus. The keys
+can be on a small stream deck, on your screen, on your phone or on a macro pad. It is one small app for Windows and
+Linux, in English and German.
 
 **Helpmut**, Heli for short, is an otter who visits one of the keys. He waits there until something needs you,
-such as your train or a break. His home is the meadow in [Feierabend](https://github.com/madebyotters/feierabend), a small
+such as your train or a break. His home is the meadow in [Feierabend](https://github.com/otterwerk/feierabend), a small
 work time tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
 
 > **For research purposes only.** This is a personal, unofficial project. It is not affiliated with,
@@ -28,21 +29,26 @@ work time tracker. With both running, Dockhand knows when your workday ends and 
 
 ## Install it
 
-Get the newest version from the [releases](https://github.com/madebyotters/dockhand/releases): the `.msi` for Windows, or a Flatpak,
-AppImage, `.deb` or `.rpm` for Linux. Quit the Stream Dock software first, because only one program can use the deck.
-On Linux you also allow the deck once with one command.
+Get the newest version from the [releases](https://github.com/otterwerk/dockhand/releases): the `.msi` for Windows, or a Flatpak,
+AppImage, `.deb` or `.rpm` for Linux.
 
 [How to install it](deck/docs/INSTALL.md) has the steps, and what works on which Linux desktop. Dockhand tells you when there
-is a newer version and can install it. No deck at hand? It also works on screen.
+is a newer version and can install it.
+
+You don't need a deck: `Ctrl+Alt+D` opens the keys on your screen. If you have one, see
+[which decks work](deck/docs/INSTALL.md#with-a-deck).
 
 ## What it does
 
-**The keys are there at once.** The last picture of every key is saved and sent as soon as the deck opens: at sign-in, after
-sleep, and when you plug the cable back in.
-
 **You set it up by dragging.** Drop an action on a key: the top sets its picture, the bottom what a press does, the middle
-both. Every change is on the deck within a second and can be undone. A short tour helps with the first keys.
+both. Every change shows within a second and can be undone. A short tour helps with the first keys.
 [The editor](deck/docs/EDITOR.md)
+
+**It works where you are.** The same keys open on your screen with `Ctrl+Alt+D` and on your phone, and a macro pad gets
+its own. [Without the dock](deck/docs/EDITOR.md#without-the-dock)
+
+**A deck lights up at once.** The last picture of every key is saved and sent as soon as the deck opens: at sign-in, after
+sleep, and when you plug the cable back in.
 
 ### One key for whatever needs you
 
@@ -86,7 +92,6 @@ muted. Halloween, Christmas, New Year and Easter have moving themes that come an
 - Volume, mute, now playing, screenshots, and recordings with [ShareNot](https://github.com/Cosebdd/ShareNot)
 - Clock, timers, PC load, Toggl, and what you used of Claude Code and GitHub Copilot
 - Pages that follow the program in front, and a screensaver for the keys
-- The deck on screen with `Ctrl+Alt+D`, on your phone, or on a macro pad
 - Keys from [other apps](deck/docs/CONNECT.md), each after you allowed it once
 
 [All actions and their settings](deck/docs/PROFILE.md#actions)

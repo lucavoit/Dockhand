@@ -13,7 +13,7 @@ namespace Dockhand.Core.Linux;
 public static class OutsideSandbox
 {
     private const string Service = "org.freedesktop.Flatpak", KWin = "org.kde.KWin", ScriptName = "dockhand-close", Answers = "/Close";
-    private const string Interface = "io.github.madebyotters.Dockhand.Close";
+    private const string Interface = "io.github.otterwerk.Dockhand.Close";
 
     /// <summary>A program is run; a document or folder opens in the program that it belongs to.</summary>
     private const string Open = """if [ -d "$1" ] || { [ -f "$1" ] && [ ! -x "$1" ]; }; then exec xdg-open "$1"; fi; exec "$@" """;

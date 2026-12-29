@@ -121,7 +121,7 @@ jobs:
       - name: Build one from the old publisher
         shell: bash
         run: |
-          sed -i 's/WithPublisher("Made by Otters"/WithPublisher("lucavoit"/' deck/installer/Dockhand.Installer/Program.cs
+          sed -i 's/WithPublisher("Otterwerk"/WithPublisher("lucavoit"/' deck/installer/Dockhand.Installer/Program.cs
           $BUILD -p:Version=0.0.9
           mv $MSI 0.0.9.msi
           git checkout deck/installer/Dockhand.Installer/Program.cs
@@ -135,13 +135,13 @@ jobs:
           if ($old -notmatch 'lucavoit') { throw 'the old one is not in the old folder' }
           Msi '/i' 0.1.0.msi
           $new = (Get-Process Dockhand | Select-Object -First 1).Path; "after: $new"
-          if ($new -notmatch 'Made by Otters') { throw 'the new one is not in the new folder' }
+          if ($new -notmatch 'Otterwerk') { throw 'the new one is not in the new folder' }
           if (Test-Path $old) { throw 'the old program is still there' }
           $listed = @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Dockhand' })
           "listed: $($listed | ForEach-Object { $_.DisplayVersion + ' ' + $_.Publisher })"
           if ($listed.Count -ne 1) { throw "listed $($listed.Count) times" }
           $task = (schtasks /Query /TN Dockhand /XML) -join ' '
-          if ($task -notmatch 'Made by Otters') { throw "the logon task still has the old folder: $task" }
+          if ($task -notmatch 'Otterwerk') { throw "the logon task still has the old folder: $task" }
           Msi '/x' 0.1.0.msi
           Remove-Item "$env:LOCALAPPDATA\Dockhand", "$env:APPDATA\Dockhand" -Recurse -Force -ErrorAction SilentlyContinue
       - name: Install

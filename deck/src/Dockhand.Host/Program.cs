@@ -227,7 +227,7 @@ static int DetectOnLinux()
     foreach (var d in found)
         Console.WriteLine($"{d.Vendor:X4}:{d.Product:X4}  {d.Name}  ->  {DeviceModels.Find(d.Vendor, d.Product)?.ToString() ?? "unknown model, please report"}  {d.Path}{(d.IsDeck ? "" : "  (not the deck's own interface)")}");
     if (found.Count == 0)
-        Console.WriteLine("No Ajazz/Mirabox deck found. Is it plugged in?");
+        Console.WriteLine("No deck found. Is it plugged in?");
     foreach (var c in source.Enumerate())
     {
         try
@@ -261,7 +261,7 @@ static int Detect()
             Console.WriteLine($"    interface max in/out {d.GetMaxInputReportLength()}/{d.GetMaxOutputReportLength()}  {d.DevicePath}");
     }
     if (!found)
-        Console.WriteLine("No Ajazz/Mirabox deck found. Is it plugged in (and the Stream Dock software closed)?");
+        Console.WriteLine("No deck found. Is it plugged in (and the Stream Dock software closed)?");
     using var source = new HidSharpDeviceSource();
     foreach (var c in source.Enumerate())
         Console.WriteLine($"Usable: {c.Model} serial={c.SerialNumber ?? "-"}");

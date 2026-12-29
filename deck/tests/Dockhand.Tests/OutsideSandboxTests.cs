@@ -80,7 +80,7 @@ public sealed class OutsideSandboxTests : IDisposable
                 default:
                     TestBus.Reply(c);
                     var to = script!.Split("callDBus(\"")[1].Split('"')[0];
-                    _ = kwin!.CallAsync(to, "/Close", "io.github.madebyotters.Dockhand.Close", "Closed", "s", (ref MessageWriter w) => w.WriteString(found));
+                    _ = kwin!.CallAsync(to, "/Close", "io.github.otterwerk.Dockhand.Close", "Closed", "s", (ref MessageWriter w) => w.WriteString(found));
                     break;
             }
         });

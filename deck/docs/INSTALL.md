@@ -1,15 +1,18 @@
 # Install Dockhand
 
-Every [release](https://github.com/madebyotters/dockhand/releases) has an installer for Windows and four packages for Linux.
-Quit the Stream Dock software first, because only one program can use the deck at a time.
+Every [release](https://github.com/otterwerk/dockhand/releases) has an installer for Windows and four packages for Linux.
+
+## With a deck
+
+Dockhand also works without one. It can drive the Ajazz AKP03 family: six display keys, three buttons and three knobs. It
+runs on a real AKP03E rev. 2 (`0300:3002`); the others in [the device table](DEVICE.md#transport-and-identity) should work
+but are untested. Quit the maker's software (Stream Dock) first, because only one program can use the deck at a time. On
+Linux you allow the deck once, see [below](#linux).
 
 ## Windows
 
-Open `Dockhand-x.y.z-x64.msi`. The deck lights up at the end, and Dockhand starts by itself when you sign in; the settings
+Open `Dockhand-x.y.z-x64.msi`. A deck lights up at the end, and Dockhand starts by itself when you sign in; the settings
 have a switch for that. The first start opens the editor with a short tour. Removing Dockhand keeps your profile.
-
-Dockhand runs on a real AKP03E rev. 2 (`0300:3002`). The other decks in [the device table](DEVICE.md#transport-and-identity)
-should work but are untested.
 
 ## New versions
 
@@ -40,19 +43,19 @@ Flatpak, keys can't start programs until you allow it (step 4 below); closing th
 Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`),
 **AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
 
-1. Let your user open the deck, once. `Dockhand udev` prints the rule, so for the Flatpak that is
-   `flatpak run io.github.madebyotters.Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules && sudo udevadm control --reload && sudo udevadm trigger`,
+1. If you have a deck: let your user open it, once. `Dockhand udev` prints the rule, so for the Flatpak that is
+   `flatpak run io.github.otterwerk.Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules && sudo udevadm control --reload && sudo udevadm trigger`,
    then plug the deck in again. Without it the editor, the tray menu, the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
    The deck lights up by itself once the rule works; there is no need to restart Dockhand.
-2. Start it: `flatpak run io.github.madebyotters.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
+2. Start it: `flatpak run io.github.otterwerk.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
    The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension, and a click there always opens the menu).
    Starting Dockhand again from the application menu opens the editor. After an update that start also ends the old
    version, which a Flatpak or an AppImage leaves running, and the new one takes its place.
 3. Autostart at login: the switch *Start Dockhand when I sign in* in the settings does it, or
    `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
-   (`flatpak run io.github.madebyotters.Dockhand autostart enable` for the Flatpak).
+   (`flatpak run io.github.otterwerk.Dockhand autostart enable` for the Flatpak).
 4. Flatpak only, if keys should start programs or connected apps:
-   `flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.madebyotters.Dockhand`, then start Dockhand again.
+   `flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.otterwerk.Dockhand`, then start Dockhand again.
    It lets Dockhand run any command as you, outside the Flatpak's sandbox. Closing by force needs it too. Undo it with
    `--no-talk-name` in place of `--talk-name`.
 

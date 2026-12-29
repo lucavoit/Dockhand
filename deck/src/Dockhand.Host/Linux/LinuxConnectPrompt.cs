@@ -35,11 +35,11 @@ internal static class LinuxConnectPrompt
         {
             w.WriteString("Dockhand");
             w.WriteUInt32(0);
-            w.WriteString("io.github.madebyotters.Dockhand");
+            w.WriteString("io.github.otterwerk.Dockhand");
             w.WriteString(T("Allow an app to use your deck?", "Darf eine App dein Deck verwenden?"));
             w.WriteString(can.Contains("body-markup") ? Escape(text) : text);
             w.WriteArray(new[] { Allow, T("Allow", "Erlauben"), "dockhand-deny", T("Don't allow", "Nicht erlauben") });
-            w.WriteDictionary(new Dictionary<string, VariantValue> { ["urgency"] = Critical, ["desktop-entry"] = "io.github.madebyotters.Dockhand" });
+            w.WriteDictionary(new Dictionary<string, VariantValue> { ["urgency"] = Critical, ["desktop-entry"] = "io.github.otterwerk.Dockhand" });
             w.WriteInt32(0); // never by itself
         }, static (m, _) => m.GetBodyReader().ReadUInt32()).WaitAsync(ct);
         try
