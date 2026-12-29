@@ -1,6 +1,6 @@
 # Install Dockhand
 
-Every [release](https://github.com/lucavoit/dockhand/releases) has an installer for Windows and four packages for Linux.
+Every [release](https://github.com/madebyotters/dockhand/releases) has an installer for Windows and four packages for Linux.
 Quit the Stream Dock software first, because only one program can use the deck at a time.
 
 ## Windows
@@ -41,18 +41,18 @@ Which package: **Flatpak** on Bazzite and other immutable systems (`flatpak inst
 **AppImage** if you want one file without installing, **.deb** for Debian and Ubuntu, **.rpm** for Fedora and openSUSE.
 
 1. Let your user open the deck, once. `Dockhand udev` prints the rule, so for the Flatpak that is
-   `flatpak run io.github.lucavoit.Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules && sudo udevadm control --reload && sudo udevadm trigger`,
+   `flatpak run io.github.madebyotters.Dockhand udev | sudo tee /etc/udev/rules.d/70-dockhand.rules && sudo udevadm control --reload && sudo udevadm trigger`,
    then plug the deck in again. Without it the editor, the tray menu, the log, `Dockhand detect` and `Dockhand ctl status` say so and show the command for your copy.
    The deck lights up by itself once the rule works; there is no need to restart Dockhand.
-2. Start it: `flatpak run io.github.lucavoit.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
+2. Start it: `flatpak run io.github.madebyotters.Dockhand` (Flatpak), the AppImage file, or `dockhand` (packages).
    The tray icon has the same menu as on Windows (KDE shows it by itself, GNOME needs its AppIndicator extension, and a click there always opens the menu).
    Starting Dockhand again from the application menu opens the editor. After an update that start also ends the old
    version, which a Flatpak or an AppImage leaves running, and the new one takes its place.
 3. Autostart at login: the switch *Start Dockhand when I sign in* in the settings does it, or
    `Dockhand autostart enable` writes `~/.config/autostart/dockhand.desktop`
-   (`flatpak run io.github.lucavoit.Dockhand autostart enable` for the Flatpak).
+   (`flatpak run io.github.madebyotters.Dockhand autostart enable` for the Flatpak).
 4. Flatpak only, if keys should start programs or connected apps:
-   `flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.lucavoit.Dockhand`, then start Dockhand again.
+   `flatpak override --user --talk-name=org.freedesktop.Flatpak io.github.madebyotters.Dockhand`, then start Dockhand again.
    It lets Dockhand run any command as you, outside the Flatpak's sandbox. Closing by force needs it too. Undo it with
    `--no-talk-name` in place of `--talk-name`.
 

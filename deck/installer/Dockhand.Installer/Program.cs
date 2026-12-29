@@ -4,9 +4,9 @@ using InstallKit;
 // AppImage and Flatpak (PupNet). Only what differs between the systems is in Windows and Linux.
 return InstallerHost.Run(args, plan =>
     plan.App(AppBuilder.Create("Dockhand")
-        .WithPublisher("lucavoit", "57569295+lucavoit@users.noreply.github.com") // Linux packages must name a contact
+        .WithPublisher("Made by Otters", "madebyotters@gmail.com") // Linux packages must name a contact
         .WithDescription("Drives the Ajazz AKP03 stream controller: keys, knobs and menus.")
-        .WithAppId("io.github.lucavoit.Dockhand")            // for Flatpak; never change this
+        .WithAppId("io.github.madebyotters.Dockhand")            // for Flatpak; never change this
         .WithMainExecutable("Dockhand")                      // .exe is added on Windows
         .WithIcon("icon.png")
         .Content(c => c.Payload("Dockhand.Host"))

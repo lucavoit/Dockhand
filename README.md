@@ -13,7 +13,7 @@ Dockhand runs an Ajazz Stream Dock (AKP03 family: six display keys, three button
 software. It is one small app for Windows and Linux, in English and German.
 
 **Helpmut**, Heli for short, is an otter who visits one of the keys. He waits there until something needs you,
-such as your train or a break. His home is the meadow in [Feierabend](https://github.com/lucavoit/feierabend), a small
+such as your train or a break. His home is the meadow in [Feierabend](https://github.com/madebyotters/feierabend), a small
 work time tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
 
 > **For research purposes only.** This is a personal, unofficial project. It is not affiliated with,
@@ -28,7 +28,7 @@ work time tracker. With both running, Dockhand knows when your workday ends and 
 
 ## Install it
 
-Get the newest version from the [releases](https://github.com/lucavoit/dockhand/releases): the `.msi` for Windows, or a Flatpak,
+Get the newest version from the [releases](https://github.com/madebyotters/dockhand/releases): the `.msi` for Windows, or a Flatpak,
 AppImage, `.deb` or `.rpm` for Linux. Quit the Stream Dock software first, because only one program can use the deck.
 On Linux you also allow the deck once with one command.
 
