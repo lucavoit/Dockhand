@@ -1,11 +1,11 @@
 {
-  "commit": "6822160db8dbcb0df26e9bb895bafd5243eca229",
+  "commit": "376087d40ff7632f4db36b05ede47e5d76c2a1af",
   "files": {
     ".gitattributes": "09af704fa665145f67f694847a0eba01be38071987fa559c68a5647014e3e81a",
     "OtterKit/App/AppStart.cs": "0467d5fe9b87168ccfed9361ec1e7d5f605d43f7ddd715e2ef56b35168bcfd6d",
     "OtterKit/App/LinuxAutostart.cs": "08d835e638d19e7dcc48fe61a863136aed72d53551aa6530ecd8fd5a4477a0b8",
     "OtterKit/App/Package.cs": "fa3a023b09efe3f770546203d95363a7afe4a8fc91cc3b2b929c1f8e5e301d82",
-    "OtterKit/App/Updates.cs": "9cefdc109ff7d2cc54a632312e0131e9f7cff765083231f3357880f41fdcdd6a",
+    "OtterKit/App/Updates.cs": "167aad8d42383b2a8895fb4c3042633e28b66d5ffd11630e07252718a86695e2",
     "OtterKit/Icons/KitIcons.cs": "441f756803a487095f8ce7b1eba74178f3c4da483c198f081b9abd1f4b39004b",
     "OtterKit/Icons/Lucide-LICENSE.txt": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
     "OtterKit/Icons/SimpleIcons-DISCLAIMER.md": "f921095158b73e61e675ff99b327930fa95ad6f4cf667d414ffe8ae585205724",
