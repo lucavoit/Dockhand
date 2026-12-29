@@ -71,7 +71,7 @@ public static class ProfileArchive
     /// </summary>
     public static string Import(string archivePath, string assetsDirectory)
     {
-        using var zip = ZipFile.OpenRead(archivePath);
+        using var zip = OpenArchive(archivePath);
         var profileEntry = zip.GetEntry(ProfileEntry) ?? throw new InvalidDataException(T($"{Path.GetFileName(archivePath)} has no {ProfileEntry}.", $"{Path.GetFileName(archivePath)} enthält kein {ProfileEntry}."));
         string json;
         using (var reader = new StreamReader(profileEntry.Open()))
@@ -96,6 +96,18 @@ public static class ProfileArchive
             ? Path.Combine(target, value[AssetScheme.Length..].Replace('/', Path.DirectorySeparatorChar))
             : null);
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private static ZipArchive OpenArchive(string path)
+    {
+        try
+        {
+            return ZipFile.OpenRead(path);
+        }
+        catch (InvalidDataException) // .NET's own words are about zip files
+        {
+            throw new InvalidDataException(T($"{Path.GetFileName(path)} is not a Dockhand profile.", $"{Path.GetFileName(path)} ist kein Dockhand-Profil."));
+        }
     }
 
     /// <summary>A short hash of the profile and its files, to skip identical backups.</summary>

@@ -31,9 +31,42 @@ public sealed class EditorApp : Application
             var ends = new CancellationTokenSource();
             desktop.Exit += (_, _) => ends.Cancel();
             _ = _updates.KeepLookingAsync(ends.Token);
-            desktop.MainWindow = NewWindow();
+            desktop.MainWindow = FirstWindow(desktop);
+            _ = OneEditor.ListenAsync(() => Avalonia.Threading.Dispatcher.UIThread.Post(() => BringForward(desktop.MainWindow)), ends.Token);
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>The editor, or the window that repairs a profile it can't read.</summary>
+    private static Avalonia.Controls.Window FirstWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        try
+        {
+            return NewWindow();
+        }
+        catch (Exception ex) when (DamagedProfile.IsDamage(ex))
+        {
+            RepairWindow repair = null!;
+            repair = new RepairWindow(new DamagedProfile(Paths, Path.Combine(AppContext.BaseDirectory, "profile.example.json")), () =>
+            {
+                var window = NewWindow();
+                desktop.MainWindow = window;
+                window.Show();
+                repair.Close();
+            });
+            return repair;
+        }
+    }
+
+    private static void BringForward(Avalonia.Controls.Window? window)
+    {
+        if (window is null)
+            return;
+        if (window.WindowState == Avalonia.Controls.WindowState.Minimized)
+            window.WindowState = Avalonia.Controls.WindowState.Normal;
+        window.Activate();
+        // A dialog on top is where the next click has to go.
+        window.OwnedWindows.LastOrDefault()?.Activate();
     }
 
     private static MainWindow NewWindow() =>
@@ -44,7 +77,8 @@ public sealed class EditorApp : Application
     {
         if (Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop || desktop.MainWindow != old)
             return;
-        old.Save();
+        if (!old.TrySave())
+            return; // the old window says why
         var window = NewWindow();
         (window.Width, window.Height, window.WindowState) = (old.Width, old.Height, old.WindowState);
         (window.WindowStartupLocation, window.Position) = (Avalonia.Controls.WindowStartupLocation.Manual, old.Position);
@@ -62,9 +96,12 @@ public sealed class EditorApp : Application
     /// <summary>Entry point for "Dockhand edit". One editor at a time.</summary>
     public static int Run(DeckPaths paths, string[] args)
     {
-        using var single = new Mutex(initiallyOwned: true, @"Local\Dockhand.Editor", out var first);
-        if (!first)
+        using var single = OneEditor.TryTake();
+        if (single is null)
+        {
+            OneEditor.ShowOther();
             return 0;
+        }
         Paths = paths;
         CrashLog.Watch(paths.LogsDirectory);
         return Build().StartWithClassicDesktopLifetime(args);

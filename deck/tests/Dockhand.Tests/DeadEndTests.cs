@@ -96,4 +96,104 @@ public sealed class DeadEndTests : EditorWindowTests
         await ClickTab();
         Assert.Null(d.Session.EditingMenu);
     });
+
+    // ---- files ----
+
+    [Fact]
+    public async Task A_wrong_file_is_refused_and_a_right_one_confirmed()
+    {
+        await HeadlessApp.Session.Dispatch(() =>
+        {
+            using var session = Session(Plain);
+            var folder = Path.GetDirectoryName(session.Document.Path)!;
+            var before = session.Document.Serialize();
+            var panel = new SettingsPanel(session);
+            panel.Show(SettingsTab.Backup);
+            TextBlock Note() => panel.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == "TransferNote");
+            var wrong = Path.Combine(folder, "holiday.dockhand");
+            File.WriteAllText(wrong, "not a zip");
+            panel.ImportFrom(wrong);
+            Assert.Contains("holiday.dockhand is not a Dockhand profile", Note().Text, StringComparison.Ordinal);
+            Assert.Equal(before, session.Document.Serialize());
+
+            var right = Path.Combine(folder, "mine.dockhand");
+            panel.ExportTo(right);
+            Assert.Contains("Exported to mine.dockhand", Note().Text, StringComparison.Ordinal);
+            session.SetBrightness(33);
+            panel.ImportFrom(right);
+            Assert.Contains("mine.dockhand imported", Note().Text, StringComparison.Ordinal);
+            Assert.NotEqual(33, session.Document.Profile.Brightness);
+            return true;
+        }, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Closing_with_edits_that_cannot_be_saved_asks_first()
+    {
+        await HeadlessApp.Session.Dispatch(async () =>
+        {
+            using var session = Session(Plain);
+            var window = new MainWindow(session) { Width = 1180, Height = 900 };
+            window.Show();
+            var driver = new Driver(window, session);
+            await driver.Settle();
+            session.SetBrightness(33);
+            Directory.CreateDirectory(session.Document.Path + ".tmp"); // in the way of every save
+            window.Close();
+            await driver.Settle();
+            var dialog = Assert.IsType<UnsavedDialog>(Assert.Single(window.OwnedWindows));
+            Assert.True(window.IsVisible);
+            Button Of(string name) => dialog.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == name);
+
+            Directory.Delete(session.Document.Path + ".tmp");
+            Of("RetrySave").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await driver.Settle();
+            Assert.False(window.IsVisible);
+            Assert.Contains("\"brightness\": 33", File.ReadAllText(session.Document.Path));
+            return true;
+        }, CancellationToken.None);
+    }
+
+    [Fact]
+    public void A_damaged_profile_comes_back_from_the_newest_backup_that_works()
+    {
+        using var session = Session(Plain);
+        var paths = session.Paths;
+        ProfileArchive.Export(Plain, Path.Combine(paths.BackupsDirectory, "profile-20260101-100000.dockhand"));
+        File.WriteAllText(Path.Combine(paths.BackupsDirectory, "profile-20260102-100000.dockhand"), "broken too");
+        const string damage = """{ "pages": { "main": """;
+        File.WriteAllText(paths.ProfilePath, damage);
+        Assert.True(DamagedProfile.IsDamage(Record.Exception(() => new ProfileDocument(paths.ProfilePath))!));
+
+        var damaged = new DamagedProfile(paths, "none");
+        Assert.EndsWith("profile-20260101-100000.dockhand", damaged.RestoreBackup());
+        Assert.Equal("system.url", new ProfileDocument(paths.ProfilePath).Get("main", Control.Key(0))!.Action);
+        Assert.Equal(damage, File.ReadAllText(Assert.Single(Directory.GetFiles(Path.GetDirectoryName(paths.ProfilePath)!, "*.damaged"))));
+    }
+
+    [Fact]
+    public void Starting_fresh_keeps_the_damaged_file_and_opens_the_wizard()
+    {
+        using var session = Session(Plain);
+        File.WriteAllText(session.Paths.ProfilePath, "{");
+        new DamagedProfile(session.Paths, Path.Combine(AppContext.BaseDirectory, "profile.example.json")).StartFresh();
+        Assert.True(FirstRun.IsPending(session.Paths));
+        Assert.NotNull(new ProfileDocument(session.Paths.ProfilePath).Get("main", Control.Key(0)));
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(session.Paths.ProfilePath)!, "*.damaged"));
+    }
+
+    [Fact]
+    public async Task A_second_start_brings_the_open_editor_forward()
+    {
+        var name = "dockhand-editor-" + Guid.NewGuid().ToString("N");
+        var shown = 0;
+        using var ends = new CancellationTokenSource();
+        var listening = OneEditor.ListenAsync(() => Interlocked.Increment(ref shown), ends.Token, name);
+        Assert.True(await Task.Run(() => OneEditor.ShowOther(name)));
+        await Wait.Until(() => shown == 1);
+        Assert.True(await Task.Run(() => OneEditor.ShowOther(name)));
+        await Wait.Until(() => shown == 2);
+        ends.Cancel();
+        await listening;
+    }
 }

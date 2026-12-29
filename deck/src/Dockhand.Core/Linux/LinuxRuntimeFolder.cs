@@ -12,6 +12,19 @@ public static class LinuxRuntimeFolder
     /// <summary>The programs that were in front since the sign-in, one per line. Null without a folder.</summary>
     public static string? ProgramsFile => Path is null ? null : System.IO.Path.Combine(Path, "dockhand-programs");
 
+    /// <summary>Holds a file until disposed. Null while another process holds it.</summary>
+    public static IDisposable? Lock(string file)
+    {
+        try
+        {
+            return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
     internal static string? Find(string? runtime, string? flatpak)
     {
         if (string.IsNullOrEmpty(runtime))

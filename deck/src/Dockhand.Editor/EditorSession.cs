@@ -510,7 +510,9 @@ public sealed partial class EditorSession : IDisposable
         var json = ProfileArchive.Import(archivePath, Paths.AssetsDirectory);
         if (File.Exists(Document.Path))
             File.Copy(Document.Path, $"{Document.Path}.{DateTime.Now:yyyyMMdd-HHmmss}.bak");
-        File.WriteAllText(Document.Path, json);
+        var temp = Document.Path + ".tmp";
+        File.WriteAllText(temp, json);
+        File.Move(temp, Document.Path, overwrite: true); // whole or not at all
         Document.Reload(undoable: true);
         LeaveSaver();
         Page = Document.Profile.FirstPage;
@@ -652,7 +654,7 @@ public sealed partial class EditorSession : IDisposable
         {
             Document.Reload();
         }
-        catch (JsonException)
+        catch (Exception ex) when (DamagedProfile.IsDamage(ex) || ex is IOException or UnauthorizedAccessException)
         {
             return; // half-written or broken by hand; try again later
         }
