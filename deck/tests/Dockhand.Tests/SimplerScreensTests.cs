@@ -166,7 +166,7 @@ public sealed class SimplerScreensTests : EditorWindowTests
     public void Suggested_icons_exist()
     {
         Assert.Equal(IconSuggestions.CommonNames, IconSuggestions.Common.Select(e => e.Name));
-        Assert.Equal(IconSuggestions.BrandNames.Select(n => IconLibrary.BrandPrefix + n), IconSuggestions.Brands.Select(e => e.Name));
+        Assert.Equal(IconSuggestions.BrandNames.Select(n => KitIcons.BrandPrefix + n), IconSuggestions.Brands.Select(e => e.Name));
         var profile = ProfileJson.Parse("""{ "pages": { "main": { "keys": [ { "action": "system.url", "settings": { "icon": "rocket" } }, { "action": "system.url", "settings": { "icon": "brand:spotify" }, "double": { "action": "system.url", "icon": "rocket" } }, { "action": "system.url", "settings": { "icon": "C:\\mine.png" } } ] } } }""");
         Assert.Equal(["rocket", "brand:spotify"], IconSuggestions.OnDeck(profile).Select(e => e.Name));
     }
