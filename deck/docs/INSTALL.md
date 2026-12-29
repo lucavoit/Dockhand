@@ -15,8 +15,13 @@ should work but are untested.
 
 When there is a newer version, the editor shows it beside the status and the tray menu has an entry for it. One click
 gets it, checks it against the checksums of the release and installs it, then the editor opens again with a short list
-of what is new. As a Flatpak you copy one command instead, and a .deb or .rpm opens in your system's software app.
+of what is new. As a Flatpak you copy one command instead, which installs it and starts Dockhand again. A .deb or .rpm
+opens in your system's software app.
 Your profile stays as it is.
+
+If you download a newer Flatpak yourself, install it in a terminal with `flatpak install --user ./Dockhand-x.y.z-x86_64.flatpak`.
+Opening the file in Bazaar, the store on Bazzite, only says that Dockhand is already installed. If you installed it with
+the store the first time, use `--system` instead of `--user`.
 
 Dockhand asks GitHub once a day which version is the newest. The settings can turn that off, and then it only looks when
 you press *Look now*.
