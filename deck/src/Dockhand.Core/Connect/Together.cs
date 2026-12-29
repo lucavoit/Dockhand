@@ -36,13 +36,19 @@ public sealed record WorkdayStatus
     /// <summary>The app's window is the one in use.</summary>
     public bool Front { get; init; }
 
-    /// <summary>Heli walked out of the app's window and is on his way to the deck.</summary>
+    /// <summary>Helpmut walked out of the app's window and is on his way to the deck.</summary>
     public bool HeliLeft { get; init; }
+
+    /// <summary>It is a good moment for Dockmar to come over, and the app shows him then.</summary>
+    public bool Invites { get; init; }
+
+    /// <summary>Dockmar walked out of the app's window and is on his way back to the deck.</summary>
+    public bool DockmarLeft { get; init; }
 
     /// <summary>The app introduced Helpmut already.</summary>
     public bool Met { get; init; }
 
-    /// <summary>Heli is in the app's reward for the end of the day. He goes there even when something calls.</summary>
+    /// <summary>The app shows its reward for the end of the day. An invited Dockmar goes there even when something calls.</summary>
     public bool InReward { get; init; }
 
     /// <summary>"vacation", "sick" or "rest" while nobody clocked in on a day off.</summary>
@@ -63,7 +69,7 @@ public sealed record TogetherInfo(bool Online, TogetherLinks Links, bool Met);
 
 /// <summary>
 /// The connection between Dockhand and Feierabend. It uses Dockhand Connect: Feierabend sends its workday, and gets the
-/// switches, the ride home and where Heli is. The switches are kept here, once for both apps.
+/// switches, the ride home and where the two otters are. The switches are kept here, once for both apps.
 /// </summary>
 public sealed class Together
 {
@@ -83,7 +89,7 @@ public sealed class Together
     private readonly Book _book;
     private WorkdayStatus? _status;
     private RideHome? _ride;
-    private string _heli = InBoth;
+    private string _heli = InBoth, _dockmar = OnDeck;
     private string? _sent;
 
     public Together(ConnectHub hub, DeckPaths paths, ILogger<Together>? log = null)
@@ -110,15 +116,13 @@ public sealed class Together
     /// <summary>When the workday ends, if that is shared and still ahead of being over.</summary>
     public DateTimeOffset? DayEnds => Links.End && Day is { AtWork: true, DayEnds: { } end } ? end : null;
 
-    /// <summary>True while Heli can walk over to the other app.</summary>
+    /// <summary>True while the otters can visit each other.</summary>
     public bool HeliMayVisit => Links.Heli && Day is not null;
 
+    /// <summary>Helpmut introduced himself in Dockhand. He did until version 1.2; now Dockmar does.</summary>
     public bool Met { get { lock (_gate) return _book.Met; } }
 
     public TogetherInfo Info => new(IsOnline, Links, Day?.Met == true);
-
-    /// <summary>Whether Helpmut introduced himself in Dockhand, for the editor, which has no connection of its own.</summary>
-    public static bool WasMet(DeckPaths paths) => Read(Path.Combine(paths.DataDirectory, "together.json"))?.Met == true;
 
     public void Update(WorkdayStatus status)
     {
@@ -148,18 +152,6 @@ public sealed class Together
         return true;
     }
 
-    public void WasIntroduced()
-    {
-        lock (_gate)
-        {
-            if (_book.Met)
-                return;
-            _book.Met = true;
-            Write();
-        }
-        Send();
-    }
-
     /// <summary>The ride to show in the other app; null for none.</summary>
     public void Offer(RideHome? ride)
     {
@@ -168,15 +160,19 @@ public sealed class Together
         Send();
     }
 
-    /// <summary>Says where Heli is: <see cref="OnDeck"/>, <see cref="InApp"/>, or <see cref="InBoth"/> while each app has its own.</summary>
-    public void HeliIs(string where)
+    /// <summary>
+    /// Says where the otters are: <see cref="OnDeck"/> or <see cref="InApp"/>, and for Helpmut also <see cref="InBoth"/>
+    /// while the deck doesn't care. Null leaves one where it was.
+    /// </summary>
+    public void OttersAre(string? heli = null, string? dockmar = null)
     {
         lock (_gate)
-            _heli = where;
+            (_heli, _dockmar) = (heli ?? _heli, dockmar ?? _dockmar);
         Send();
     }
 
     internal string Heli { get { lock (_gate) return _heli; } }
+    internal string Dockmar { get { lock (_gate) return _dockmar; } }
 
     /// <summary>Sends what the other app should know, if it is news.</summary>
     private void Send(bool always = false)
@@ -191,6 +187,7 @@ public sealed class Together
                 ["links"] = new JsonObject { [TogetherLinks.EndName] = links.End, [TogetherLinks.RideName] = links.Ride, [TogetherLinks.HeliName] = links.Heli },
                 ["ride"] = ride is null ? null : new JsonObject { ["line"] = ride.Line, ["leave"] = ride.Leave.ToString("o"), ["departs"] = ride.Departs.ToString("o") },
                 ["heli"] = links.Heli ? _heli : InBoth,
+                ["dockmar"] = links.Heli ? _dockmar : OnDeck,
                 ["met"] = _book.Met,
             };
             var text = news.ToJsonString();

@@ -731,7 +731,6 @@ public sealed partial class EditorSession : IDisposable
     public Task SetLinkAsync(string name, bool on) => _client.SendAsync(new DeckRequest("together.set", Name: name, Value: on ? 1 : 0));
 
     /// <summary>Helpmut introduced himself here, so Feierabend needn't do it again.</summary>
-    public Task HeliWasIntroducedAsync() => _client.SendAsync(new DeckRequest("together.met"));
 
     /// <summary>Takes an app's permission away. False if the deck isn't running or doesn't know the app.</summary>
     public async Task<bool> RevokeAppAsync(string app) =>

@@ -267,7 +267,7 @@ public sealed class DeadEndTests : EditorWindowTests
             await Until(d, () => session.SlotOf(key) is not null);
             Assert.Equal(Wizard.Step.Key, wizard.At); // stays to be looked at
             d.Shot("wizard-4-by-itself.png");
-            await Until(d, () => wizard.At == Wizard.Step.Heli);
+            await Until(d, () => wizard.At == Wizard.Step.Otter);
         });
     }
 

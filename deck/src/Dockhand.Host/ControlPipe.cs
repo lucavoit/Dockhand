@@ -141,9 +141,6 @@ public sealed class ControlPipe(DeckRuntime runtime, ProfileStore profiles, Dock
                 return new DeckReply(true, Together: together.Info);
             case "together.set":
                 return together.Switch(r.Name ?? "", r.Value == 1) ? new DeckReply(true, Together: together.Info) : new DeckReply(false, "No such switch");
-            case "together.met":
-                together.WasIntroduced();
-                return new DeckReply(true);
             case "brightness":
                 runtime.SetBrightness(r.Value ?? runtime.Brightness);
                 return new DeckReply(true);

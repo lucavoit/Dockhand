@@ -22,9 +22,9 @@ namespace Dockhand.Editor;
 /// </summary>
 internal sealed partial class Wizard : Panel
 {
-    internal enum Step { Welcome, Dock, Layout, Key, Heli, Screen, Pad, Done }
+    internal enum Step { Welcome, Dock, Layout, Key, Otter, Screen, Pad, Done }
 
-    private static string[] Names => [T("Welcome", "Willkommen"), T("Your dock", "Dein Dock"), T("Starter layout", "Startbelegung"), T("Place a key", "Taste belegen"), "Helpmut", T("Without a dock", "Ohne Dock"), T("Extra pad", "Zusätzliches Pad"), T("All set", "Fertig")];
+    private static string[] Names => [T("Welcome", "Willkommen"), T("Your dock", "Dein Dock"), T("Starter layout", "Startbelegung"), T("Place a key", "Taste belegen"), "Dockmar", T("Without a dock", "Ohne Dock"), T("Extra pad", "Zusätzliches Pad"), T("All set", "Fertig")];
     private static (string Action, string Icon, string Name, string? Settings)[] Tiles =>
     [
         ("audio.mute", "volume-x", T("Mute", "Ton aus"), null), ("system.screenshot", "scissors", T("Screenshot", "Screenshot"), null),
@@ -239,7 +239,7 @@ internal sealed partial class Wizard : Panel
             Step.Dock => Dock_(),
             Step.Layout => Layout_(),
             Step.Key => Key_(),
-            Step.Heli => Heli_(),
+            Step.Otter => Otter_(),
             Step.Screen => Screen_(),
             Step.Pad => Pad_(),
             _ => Done_(),

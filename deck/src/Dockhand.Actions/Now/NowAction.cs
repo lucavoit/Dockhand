@@ -17,11 +17,12 @@ namespace Dockhand.Actions.Now;
 [SharedSettings(HomeSettings.Name, typeof(HomeSettings))]
 public sealed class NowSettings
 {
-    public const string Heli = "heli", Clock = "clock", Song = "song";
+    /// <summary>Called "heli" since the time when Helpmut lived here.</summary>
+    public const string Otter = "heli", Clock = "clock", Song = "song";
 
     [DisplayName("While nothing needs you")]
-    [Choices(Heli + "|Heli visits", Clock + "|The time", Song + "|The song that plays")]
-    public string Quiet { get; set; } = Heli;
+    [Choices(Otter + "|Dockmar works there", Clock + "|The time", Song + "|The song that plays")]
+    public string Quiet { get; set; } = Otter;
 
     [DisplayName("What may speak up")]
     [Description("One at a time, the topmost first. A press deals with it, a long press sends it away for 15 minutes.")]
@@ -40,9 +41,9 @@ public sealed class NowSettings
 
 /// <summary>
 /// deck.now: shows whatever needs you right now, and a press deals with it. One thing at a time; dots say how many
-/// more wait. While there is nothing, Heli visits.
+/// more wait. While there is nothing, Dockmar does his work there.
 /// </summary>
-public sealed class NowAction(NowBoard board, HeliLife heli, Together together, RainReason rain, IServiceProvider services, ProfileStore profiles, FinishedTimers timers) : DeckAction<NowSettings>
+public sealed class NowAction(NowBoard board, OtterLife otters, Together together, RainReason rain, IServiceProvider services, ProfileStore profiles, FinishedTimers timers) : DeckAction<NowSettings>
 {
     public const string Id = "deck.now";
 
@@ -61,7 +62,7 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
     /// <summary>What needed you a while ago must not show up at the next start.</summary>
     public override bool IsAnimated => true;
 
-    private bool HasHeli => Settings.Quiet == NowSettings.Heli;
+    private bool HasOtter => Settings.Quiet == NowSettings.Otter;
 
     public override Task OnAppearAsync()
     {
@@ -76,8 +77,8 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
         _hold = new Timer(_ => SendAway());
         RedrawEvery(TimeSpan.FromSeconds(2));
         Look();
-        if (HasHeli)
-            heli.MoveIn(Control, Redraw);
+        if (HasOtter)
+            otters.MoveIn(Control, Redraw);
         return Task.CompletedTask;
     }
 
@@ -88,13 +89,13 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
         if (_media is not null)
             _media.Changed -= Redraw;
         _hold?.Dispose();
-        heli.MoveOut(Control);
+        otters.MoveOut(Control);
         return Task.CompletedTask;
     }
 
     private void Look()
     {
-        TellHeli(Calls());
+        TellOtters(Calls());
         Redraw();
     }
 
@@ -110,26 +111,26 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
         return calls;
     }
 
-    private void TellHeli(IReadOnlyList<NowCall> calls)
+    private void TellOtters(IReadOnlyList<NowCall> calls)
     {
-        if (HasHeli && heli.LivesOn(Control))
-            heli.Update(DayOf(together.Day, board.Now) with { Calling = calls.Count > 0, Rain = rain.RainsWhenLeaving(board.Now) });
+        if (HasOtter && otters.LivesOn(Control))
+            otters.Update(DayOf(together.Day, board.Now) with { Calling = calls.Count > 0, HomeTime = calls.Count > 0 && calls[0].Reason == "ride", Rain = rain.RainsWhenLeaving(board.Now) });
     }
 
     /// <summary>He sleeps before and after work, and has a cup while you have a break.</summary>
-    private HeliDay DayOf(WorkdayStatus? day, DateTimeOffset now)
+    private OtterDay DayOf(WorkdayStatus? day, DateTimeOffset now)
     {
-        _over = day?.Status == WorkdayStatus.Over ? _over ?? now : null;
+        _over = day?.Status != WorkdayStatus.Over ? null : day.InReward ? now : _over ?? now; // the goodbye comes after the reward
         var late = day?.DayEnds is { } end ? end - now < TimeSpan.FromMinutes(70) : now.Hour >= 17;
         var mood = day?.Status switch
         {
-            null => now.Hour is >= 22 or < 6 ? HeliMood.Asleep : HeliMood.Awake,
-            WorkdayStatus.OnBreak => HeliMood.Drinking,
-            WorkdayStatus.Over => now - _over < TimeSpan.FromSeconds(20) ? HeliMood.Waving : HeliMood.Asleep,
-            WorkdayStatus.NotIn => HeliMood.Asleep,
-            _ => HeliMood.Awake,
+            null => now.Hour is >= 22 or < 6 ? OtterMood.Asleep : OtterMood.Awake,
+            WorkdayStatus.OnBreak => OtterMood.Drinking,
+            WorkdayStatus.Over => now - _over < TimeSpan.FromSeconds(20) ? OtterMood.Waving : OtterMood.Asleep,
+            WorkdayStatus.NotIn => OtterMood.Asleep,
+            _ => OtterMood.Awake,
         };
-        return new HeliDay(mood, Late: late,
+        return new OtterDay(mood, Late: late,
             Off: day?.DayOff switch { "vacation" => DayOff.Vacation, "sick" => DayOff.Sick, "rest" => DayOff.Rest, _ => null },
             Win: day?.Cheer switch { "goal" => SmallWin.Goal, "plus" => SmallWin.BackInPlus, _ => null }, Calm: day?.Calm == true);
     }
@@ -164,11 +165,11 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
         }
         if (call is null)
         {
-            heli.React(together.Day?.DayOff == "sick" ? "blink2" : "giggle");
+            otters.React(together.Day?.DayOff == "sick" ? "blink2" : "giggle");
             return;
         }
         await call.Act(new NowPress(Deck, Control, Settings.LockPc));
-        heli.React(call.Move);
+        otters.React(call.Move);
         Look();
     }
 
@@ -192,25 +193,25 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
     public override void Render(KeyCanvas canvas)
     {
         var calls = Calls();
-        TellHeli(calls);
+        TellOtters(calls);
         if (calls.FirstOrDefault() is not { } call)
         {
             DrawQuiet(canvas);
             return;
         }
-        DrawCall(canvas, call, calls, HasHeli ? heli : null, Control);
+        DrawCall(canvas, call, calls, HasOtter ? otters : null, Control);
     }
 
-    internal static void DrawCall(KeyCanvas canvas, NowCall call, IReadOnlyList<NowCall> calls, HeliLife? heli, Dockhand.Device.Control key)
+    internal static void DrawCall(KeyCanvas canvas, NowCall call, IReadOnlyList<NowCall> calls, OtterLife? otters, Dockhand.Device.Control key)
     {
         // Dark and tinted, so that the color says from afar what it is about.
         var face = KeyCanvas.Mix(new SKColor(0x10, 0x14, 0x1D), call.Color, 0.22f);
         canvas.Canvas.Clear(face);
         canvas.StandOn(face);
-        heli?.DrawCalling(canvas, key);
+        otters?.DrawCalling(canvas, key);
         canvas.RoundRectOutline(3, 3, 138, 138, 15, 6, call.Color);
         canvas.Text(canvas.Fit(call.Label, 122, 20, FontWeight.SemiBold), KeyCanvas.Center, 32, 20, Theme.Text, FontWeight.SemiBold);
-        canvas.Text(call.Value, KeyCanvas.Center, heli is not null ? 70 : 90, canvas.FitSize(call.Value, 122, 38, 22, FontWeight.Bold), call.Color, FontWeight.Bold);
+        canvas.Text(call.Value, KeyCanvas.Center, otters is not null ? 70 : 90, canvas.FitSize(call.Value, 122, 38, 22, FontWeight.Bold), call.Color, FontWeight.Bold);
         for (var i = 1; i < calls.Count; i++)
             canvas.Circle(KeyCanvas.Center + (i - calls.Count / 2f) * 13, 130, 4, calls[i].Color);
     }
@@ -230,7 +231,7 @@ public sealed class NowAction(NowBoard board, HeliLife heli, Together together, 
                 new ClockAction().Render(canvas);
                 break;
             default:
-                heli.DrawHome(canvas, Control);
+                otters.DrawHome(canvas, Control);
                 break;
         }
     }

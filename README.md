@@ -14,9 +14,10 @@ Dockhand puts the things you do all day on a few keys: your next train, the time
 can be on a small stream deck, on your screen, on your phone or on a macro pad. It is one small app for Windows and
 Linux, in English and German.
 
-**Helpmut**, Heli for short, is an otter who visits one of the keys. He waits there until something needs you,
-such as your train or a break. His home is the meadow in [Feierabend](https://github.com/otterwerk/feierabend), a small
-work time tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
+**Dockmar** is the otter who works on one of the keys. He looks around on his pier until something needs you,
+such as your train or a break. His friend Helpmut lives in [Feierabend](https://github.com/otterwerk/feierabend), a small
+work time tracker. With both apps running the two visit each other: Helpmut tells when your workday ends and comes by when
+it is time to go, and Dockmar brings him your ride home.
 
 > **For research purposes only.** This is a personal, unofficial project. It is not affiliated with,
 > endorsed by or supported by Ajazz, Mirabox, Elgato, GitHub, Anthropic or Toggl. Device protocol
@@ -54,9 +55,9 @@ sleep, and when you plug the cable back in.
 ### One key for whatever needs you
 
 The *Right now* key shows your ride home, a break, a timer that ended, rain or your next glass of water when it is time for
-it, and a press deals with it. The rest of the time Heli is there. [The right now key](deck/docs/KEYS.md#the-right-now-key)
+it, and a press deals with it. The rest of the time Dockmar works there. [The right now key](deck/docs/KEYS.md#the-right-now-key)
 
-![Heli on the key, and the key calling for a train, a break, a timer, rain and water](deck/docs/images/right-now.png)
+![Dockmar on the key, and the key calling for a train, a break, a timer, rain and water](deck/docs/images/right-now.png)
 
 ### More from six keys
 

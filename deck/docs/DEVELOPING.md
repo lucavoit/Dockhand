@@ -57,7 +57,7 @@ which is how CI tries a real update. The code in `otter-kit` is a copy: change i
 Dockhand runs all day, so it should cost next to nothing. `Dockhand loadtest` runs the real app for about
 a minute and a half on a deck that exists only in memory, and prints processor use, pictures and data sent, memory, and
 the time from a press to the first picture. It covers a resting deck, running timers and PC stats with and
-without visuals, quick presses and page changes, a new album cover every three seconds, six GIFs, a holiday theme, Heli sitting and walking, and 300
+without visuals, quick presses and page changes, a new album cover every three seconds, six GIFs, a holiday theme, Dockmar sitting and walking, and 300
 page changes in a row to find memory that is never given back. It leaves your deck, profile and running
 Dockhand alone, and also says what that one uses.
 

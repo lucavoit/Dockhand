@@ -5,21 +5,22 @@ using SkiaSharp;
 
 namespace Dockhand.Core.Companion;
 
-public enum HeliMood { Awake, Asleep, Drinking, Waving }
+public enum OtterMood { Awake, Asleep, Drinking, Waving }
 
-/// <summary>What Heli knows about the day, from the key he visits.</summary>
-public sealed record HeliDay(HeliMood Mood = HeliMood.Awake, bool Calling = false, bool Rain = false, bool Late = false, DayOff? Off = null, SmallWin? Win = null, bool Calm = false);
+/// <summary>What Dockmar knows about the day, from his key. <paramref name="HomeTime"/>: what calls is the ride home.</summary>
+public sealed record OtterDay(OtterMood Mood = OtterMood.Awake, bool Calling = false, bool HomeTime = false, bool Rain = false, bool Late = false, DayOff? Off = null, SmallWin? Win = null, bool Calm = false);
 
 /// <summary>
-/// Heli on the deck. His home is Feierabend. Here he visits the "right now" key, walks behind what the other keys show,
-/// and goes home while Feierabend's window is in front. A clock looks eight times a second what he does, but a key is drawn again only when
-/// that changed, and nothing runs while nobody can see him.
+/// The otters on the deck. Dockmar lives on the "right now" key, walks behind what the other keys show, and goes over to
+/// Feierabend when he is invited there. Helpmut comes from Feierabend when it is time to go home. A clock looks eight times
+/// a second what they do, but a key is drawn again only when that changed, and nothing runs while nobody can see them.
 /// </summary>
-public sealed class HeliLife : IDisposable
+public sealed class OtterLife : IDisposable
 {
     internal const int TickMs = 120;
     private const int SteamMs = 960; // each puff is a new picture for the deck, so they are slow
     private const int Gap = 7, StrollEveryMs = 180_000, WaitForHimMs = 3000;
+    private const int HostAside = 14, GuestAside = 12; // where the two stand beside each other, from the middle of the key
 
     private readonly Together? _together;
     private readonly Func<long> _now;
@@ -28,9 +29,12 @@ public sealed class HeliLife : IDisposable
     private readonly object _gate = new();
     private readonly Dictionary<Control, Action> _homes = [];
     private Control? _home;
-    private HeliDay _day = new();
-    private bool _away;            // he is with the other app
+    private OtterDay _day = new();
+    private bool _away;            // Dockmar is with the other app
     private long? _calledAt;       // he was asked to come back from there
+    private int? _guest;           // where Helpmut is while he visits, as _x
+    private long? _guestAskedAt;
+    private bool _guestMoves, _guestLeaves;
     private bool _moving, _left, _strolling, _strollBack;
     private int _x, _step;
     private long _quietSince, _homelessSince = -1;
@@ -40,10 +44,10 @@ public sealed class HeliLife : IDisposable
     private int[] _walkedOver = [];
 
     [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
-    public HeliLife(Together together) : this(together, null, null) { }
+    public OtterLife(Together together) : this(together, null, null) { }
 
     /// <summary>For tests: the time in milliseconds and the time of day.</summary>
-    internal HeliLife(Together? together, Func<long>? now, Func<DateTime>? clock, bool runs = true)
+    internal OtterLife(Together? together, Func<long>? now, Func<DateTime>? clock, bool runs = true)
     {
         (_together, _now, _clock) = (together, now ?? (() => Environment.TickCount64), clock ?? (() => DateTime.Now));
         _timer = new Timer(_ => Tick());
@@ -59,6 +63,9 @@ public sealed class HeliLife : IDisposable
 
     internal bool IsAway { get { lock (_gate) return _away; } }
     internal bool IsWalking { get { lock (_gate) return _moving; } }
+
+    /// <summary>Helpmut is here, also while he still walks in or out.</summary>
+    internal bool HasGuest { get { lock (_gate) return _guest is not null; } }
 
     // ---- his key ----
 
@@ -89,13 +96,13 @@ public sealed class HeliLife : IDisposable
         if (home == _home)
             return;
         _home = home;
-        (_moving, _strolling, _quietSince) = (false, false, _now());
+        (_moving, _strolling, _quietSince, _guest, _guestAskedAt) = (false, false, _now(), null, null);
         _homelessSince = home is null ? _now() : -1;
         if (home is { } key)
             _x = HomeX(key);
     }
 
-    public void Update(HeliDay day)
+    public void Update(OtterDay day)
     {
         lock (_gate)
         {
@@ -143,7 +150,7 @@ public sealed class HeliLife : IDisposable
 
     // ---- the clock ----
 
-    private int Pixels => HeliPainter.PixelsOn(Deck().KeySize);
+    private int Pixels => OtterPainter.PixelsOn(Deck().KeySize);
     private int KeyAt(int column) => column * (Pixels + Gap);
     private int HomeX(Control home) => KeyAt(home.Index % Deck().Columns) + Pixels / 2;
 
@@ -163,7 +170,7 @@ public sealed class HeliLife : IDisposable
                     {
                         _homelessSince = -1;
                         (_away, _calledAt) = (false, null);
-                        _together?.HeliIs(Together.InBoth);
+                        _together?.OttersAre(heli: Together.InBoth, dockmar: Together.OnDeck);
                         _timer.Change(Timeout.Infinite, Timeout.Infinite);
                     }
                     return;
@@ -174,11 +181,12 @@ public sealed class HeliLife : IDisposable
                     return;
                 }
                 Walk(key, now);
+                Visit(key, now);
                 var over = Covered(key);
                 redraw.AddRange(over.Union(_walkedOver).Where(k => k != key.Index));
                 _walkedOver = over;
                 var seen = Look(now);
-                if (seen != _seen || _moving)
+                if (seen != _seen || _moving || _guestMoves)
                     home = _homes[key];
                 _seen = seen;
             }
@@ -195,30 +203,31 @@ public sealed class HeliLife : IDisposable
     {
         var (columns, homeX) = (Deck().Columns, HomeX(key));
         var edge = KeyAt(columns) + 34;
-        var front = _together is { HeliMayVisit: true } t && t.Day!.Front;
-        var reward = front && _together!.Day!.InReward;
-        var visit = front && !_day.Calling || reward;
+        var day = _together is { HeliMayVisit: true } t ? t.Day : null;
+        var reward = day is { Invites: true, InReward: true };
+        var visit = day is { Invites: true } && (!_day.Calling || _day.HomeTime) || reward; // he tells the ride home over there
         if (_away)
         {
             _moving = false;
             if (visit)
             {
                 _calledAt = null;
-                _together!.HeliIs(Together.InApp);
                 return;
             }
             // He walks out of the other window first. If that takes too long, or it was closed, he comes anyway.
             _calledAt ??= now;
-            _together!.HeliIs(Together.OnDeck);
-            if (_together is { HeliMayVisit: true, Day.HeliLeft: false } && now - _calledAt < WaitForHimMs)
+            _together!.OttersAre(dockmar: Together.OnDeck);
+            if (_together is { HeliMayVisit: true, Day.DockmarLeft: false } && now - _calledAt < WaitForHimMs)
                 return;
             (_away, _calledAt, _x) = (false, null, edge);
         }
         else
         {
-            _together?.HeliIs(Together.OnDeck);
+            _together?.OttersAre(dockmar: Together.OnDeck);
         }
-        if (_day.Calling || visit || _day.Mood != HeliMood.Awake || _reaction is not null || _win is not null)
+        if (_guest is not null)
+            homeX -= HostAside; // he makes room
+        if (_day.Calling || visit || _guest is not null || _day.Mood != OtterMood.Awake || _reaction is not null || _win is not null)
             (_quietSince, _strolling) = (now, false);
         else if (!_strolling && _x == homeX && now - _quietSince > StrollEveryMs)
             (_strolling, _strollBack) = (true, false);
@@ -236,7 +245,7 @@ public sealed class HeliLife : IDisposable
         if (visit)
         {
             _away = true;
-            _together!.HeliIs(Together.InApp);
+            _together!.OttersAre(dockmar: Together.InApp);
         }
         else if (_strolling && !_strollBack)
             _strollBack = true;
@@ -244,26 +253,72 @@ public sealed class HeliLife : IDisposable
             (_strolling, _quietSince) = (false, now); // the next walk is minutes away
     }
 
-    /// <summary>The keys he is behind while he walks.</summary>
+    /// <summary>Helpmut comes from Feierabend when it is time to go home and when the day is over, unless its window is in use: then he is needed there.</summary>
+    private void Visit(Control key, long now)
+    {
+        var edge = KeyAt(Deck().Columns) + 34;
+        var day = _together is { HeliMayVisit: true } t ? t.Day : null;
+        var wanted = day is { Front: false, InReward: false } && !_away && (_day.HomeTime || _day.Mood == OtterMood.Waving);
+        _guestMoves = false;
+        if (_guest is not { } at)
+        {
+            if (!wanted)
+            {
+                _guestAskedAt = null;
+                _together?.OttersAre(heli: Together.InApp);
+                return;
+            }
+            // He walks out of the other window first, as Dockmar does.
+            _guestAskedAt ??= now;
+            _together!.OttersAre(heli: Together.OnDeck);
+            if (!day!.HeliLeft && now - _guestAskedAt < WaitForHimMs)
+                return;
+            (at, _guestAskedAt) = (edge, null);
+        }
+        var goal = wanted ? HomeX(key) + GuestAside : edge;
+        var way = goal - at;
+        (_guestMoves, _guestLeaves) = (way != 0, !wanted);
+        if (_guestMoves && !_moving)
+            _step++;
+        _guest = at + Math.Sign(way) * Math.Min(day is { InReward: true } ? 20 : _day.Calling ? 14 : 8, Math.Abs(way));
+        if (wanted || _guest != edge)
+            return;
+        (_guest, _guestMoves) = (null, false);
+        _together?.OttersAre(heli: Together.InApp);
+    }
+
+    /// <summary>The keys they are behind while they walk.</summary>
     private int[] Covered(Control home)
     {
-        if (!_moving)
-            return [];
         var (keys, columns, _) = Deck();
         var row = home.Index / columns * columns;
-        return [.. Enumerable.Range(0, columns).Where(c => row + c < keys && _x + 36 > KeyAt(c) && _x - 36 < KeyAt(c) + Pixels).Select(c => row + c)];
+        IEnumerable<int> Under(int x) => Enumerable.Range(0, columns).Where(c => row + c < keys && x + 36 > KeyAt(c) && x - 36 < KeyAt(c) + Pixels).Select(c => row + c);
+        return [.. (_moving ? Under(_x) : []).Union(_guestMoves ? Under(_guest!.Value) : [])];
     }
 
     private double Hour => _clock().TimeOfDay.TotalHours;
 
-    private Visitor? VisitorNow(long now) => _day is { Mood: HeliMood.Awake, Rain: false, Calling: false } ? Moves.Passing(now) : null;
+    private Visitor? VisitorNow(long now) => _day is { Mood: OtterMood.Awake, Rain: false, Calling: false } ? Moves.Passing(now) : null;
+
+    /// <summary>With a guest on the key both are further away, so that there is room for two.</summary>
+    private Otter Host => _guest is null ? Otter.Dockmar : Otter.Dockmar.Small;
+
+    private string Steps => _step / 2 % 2 == 0 ? "walk0" : "walk1";
+
+    private string GuestPose(long now) => _guestMoves ? Steps : _day.Calling ? now % 1500 < 700 ? "happy" : "laugh" : Moves.Waving(now);
+
+    /// <summary>In the evening he has his lantern with him.</summary>
+    private string WithLamp(string pose) => _guest is not null || !OtterPainter.IsEvening(Hour) ? pose
+        : Otter.Dockmar.Poses.Contains("lamp" + pose) ? "lamp" + pose : pose is "scratch0" or "scratch1" or "ear" ? "lampsit" : pose;
 
     private string Pose(long now)
     {
         if (_moving)
-            return _step / 2 % 2 == 0 ? "walk0" : "walk1";
+            return Steps;
         if (_day.Calling)
-            return "alert";
+            return _guest is null ? "alert" : now % 1500 < 700 ? "laugh" : "happy"; // no room for four arms
+        if (_guest is not null)
+            return now % 2600 < 1700 ? "happy" : "sit";
         if (Winning(now) is { } act)
             return act.Pose;
         if (_reaction is { } r)
@@ -276,9 +331,9 @@ public sealed class HeliLife : IDisposable
             return Moves.Off(off, now).Pose;
         switch (_day.Mood)
         {
-            case HeliMood.Asleep: return Moves.Asleep(now);
-            case HeliMood.Drinking: return Moves.Drinking(now);
-            case HeliMood.Waving: return Moves.Waving(now);
+            case OtterMood.Asleep: return Moves.Asleep(now);
+            case OtterMood.Drinking: return Moves.Drinking(now);
+            case OtterMood.Waving: return Moves.Waving(now);
         }
         return VisitorNow(now) is { } v ? Moves.Toward((v.Along - 0.5) * Pixels) : Moves.Idle(now, _day.Late);
     }
@@ -301,39 +356,42 @@ public sealed class HeliLife : IDisposable
     /// <summary>Everything his key shows of him, in short: it is drawn again when this changes.</summary>
     private string Look(long now) => _away && _day.Rain is false
         ? $"away {(int)Hour} {VisitorNow(now)?.Along}"
-        : $"{(_away ? "away" : Pose(now))} {_x} {_day.Rain} {(int)Hour} {VisitorNow(now)?.Along} {Hop(now)} {(_day.Rain && !_day.Calling ? now / 480 : 0)} {(_win is not null && !_moving && !_day.Calling ? now / TickMs : _day.Off == DayOff.Sick ? now / SteamMs : 0)}";
+        : $"{(_away ? "away" : Pose(now))} {_x} {(_guest is null ? "" : GuestPose(now))}{_guest} {_day.Rain} {(int)Hour} {VisitorNow(now)?.Along} {Hop(now)} {(_day.Rain && !_day.Calling ? now / 480 : 0)} {(_win is not null && !_moving && !_day.Calling ? now / TickMs : _day.Off == DayOff.Sick ? now / SteamMs : 0)}";
 
     // ---- drawing ----
 
-    /// <summary>His meadow, with him on it unless he is out. Covers the key.</summary>
+    /// <summary>His pier, with him on it unless he is out. Covers the key.</summary>
     public void DrawHome(KeyCanvas canvas, Control key)
     {
         lock (_gate)
         {
             var (now, size) = (_now(), Pixels);
             var sheet = new PixelSheet(size, size);
-            HeliPainter.Meadow(sheet, Hour);
+            OtterPainter.Harbor(sheet, Hour, afar: _guest is not null);
             if (_day.Rain)
-                HeliPainter.Rain(sheet, now / 480);
+                OtterPainter.Rain(sheet, now / 480);
             else if (VisitorNow(now) is { } visitor)
                 Moves.Draw(sheet, visitor, size / 5, Hour is < 7 or >= 18);
             if (_home is null) // drawn before he moved in
-                HeliPainter.Stand(sheet, "sit", size / 2, size - 1);
+                OtterPainter.Stand(sheet, Otter.Dockmar, WithLamp("sit"), size / 2, size - 1);
             else if (_home == key && !_away)
             {
                 var (act, x) = (Winning(now), _x - KeyAt(key.Index % Deck().Columns));
                 if (act is not null && _win is { Jumps: true } win)
                     Moves.Sparkle(sheet, win.Win, now - win.At, x, size / 2);
                 // On a small key there is little room to jump: his ears may leave it for a moment.
-                HeliPainter.Stand(sheet, Pose(now), x, size - (_moving ? 0 : 1) - (int)Math.Round((act?.Up ?? 0) * Math.Clamp(size - 56, 5, 12)), Hat, _moving && _left);
+                var feet = size - (_guest is null ? 1 : OtterPainter.Afar);
+                OtterPainter.Stand(sheet, Host, WithLamp(Pose(now)), x, feet - (int)Math.Round((act?.Up ?? 0) * Math.Clamp(size - 56, 5, 12)), Hat, _moving && _left);
                 if (_day is { Off: DayOff.Sick, Rain: false } && !_moving && act is null)
                     Moves.Steam(sheet, now / SteamMs * SteamMs, x, size - 21);
+                if (_guest is { } guest)
+                    OtterPainter.Stand(sheet, Otter.Helpmut.Small, GuestPose(now), guest - KeyAt(key.Index % Deck().Columns), feet, _day.Rain ? Otter.RainHat : null, _guestMoves && !_guestLeaves);
             }
-            HeliPainter.Draw(canvas.Canvas, sheet);
+            OtterPainter.Draw(canvas.Canvas, sheet);
         }
     }
 
-    /// <summary>He looks in from below, under what the key says.</summary>
+    /// <summary>They look in from below, under what the key says.</summary>
     public void DrawCalling(KeyCanvas canvas, Control key)
     {
         lock (_gate)
@@ -342,11 +400,11 @@ public sealed class HeliLife : IDisposable
                 return;
             var (now, size) = (_now(), Pixels);
             var sheet = new PixelSheet(size, size);
-            if (_moving)
-                HeliPainter.Stand(sheet, Pose(now), _x - KeyAt(key.Index % Deck().Columns), size, Hat, _left);
-            else
-                HeliPainter.Stand(sheet, "alert", size / 2, size + 27 - Hop(now), Hat);
-            HeliPainter.Draw(canvas.Canvas, sheet);
+            var column = KeyAt(key.Index % Deck().Columns);
+            OtterPainter.Stand(sheet, Host, Pose(now), _moving || _guest is not null ? _x - column : size / 2, _guest is not null ? size + 12 - Hop(now) : _moving ? size : size + 27 - Hop(now), Hat, _moving && _left);
+            if (_guest is { } guest)
+                OtterPainter.Stand(sheet, Otter.Helpmut.Small, GuestPose(now), guest - column, size + 12 - Hop(now + 750), _day.Rain ? Otter.RainHat : null, _guestMoves && !_guestLeaves);
+            OtterPainter.Draw(canvas.Canvas, sheet);
         }
     }
 
@@ -356,12 +414,15 @@ public sealed class HeliLife : IDisposable
         PixelSheet sheet;
         lock (_gate)
         {
-            if (!_moving || _away || _home is not { } home || home.Index == key || !Covered(home).Contains(key))
+            if (!_moving && !_guestMoves || _away || _home is not { } home || home.Index == key || !Covered(home).Contains(key))
                 return null;
             sheet = new PixelSheet(Pixels, Pixels);
-            HeliPainter.Stand(sheet, Pose(_now()), _x - KeyAt(key % Deck().Columns), Pixels, Hat, _left);
+            if (_moving)
+                OtterPainter.Stand(sheet, Host, Steps, _x - KeyAt(key % Deck().Columns), Pixels, Hat, _left);
+            if (_guestMoves)
+                OtterPainter.Stand(sheet, Otter.Helpmut.Small, Steps, _guest!.Value - KeyAt(key % Deck().Columns), Pixels, _day.Rain ? Otter.RainHat : null, !_guestLeaves);
         }
-        return canvas => HeliPainter.Draw(canvas, sheet);
+        return canvas => OtterPainter.Draw(canvas, sheet);
     }
 
     public void Dispose() => _timer.Dispose();

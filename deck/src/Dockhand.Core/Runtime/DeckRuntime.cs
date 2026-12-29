@@ -35,7 +35,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private readonly IServiceProvider _provider;
     private readonly ILoggerFactory _loggers;
     private readonly PopupMenus? _popups;
-    private readonly HeliLife? _heli;
+    private readonly OtterLife? _heli;
     private readonly ILogger _log;
     private readonly object _gate = new();
     private readonly Dictionary<Control, Binding> _bindings = new();
@@ -72,7 +72,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private static readonly TimeSpan RanDuration = TimeSpan.FromSeconds(1);
 
     public DeckRuntime(DeviceWatcher watcher, ProfileStore profiles, ActionRegistry registry, ServiceSupervisor supervisor,
-        FrameCache cache, IServiceProvider provider, ILoggerFactory loggers, PressStats? stats = null, PopupMenus? popups = null, HeliLife? heli = null)
+        FrameCache cache, IServiceProvider provider, ILoggerFactory loggers, PressStats? stats = null, PopupMenus? popups = null, OtterLife? heli = null)
     {
         _heli = heli;
         _popups = popups;

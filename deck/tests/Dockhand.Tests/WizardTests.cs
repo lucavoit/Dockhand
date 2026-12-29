@@ -128,7 +128,7 @@ public sealed class WizardTests : EditorWindowTests
             d.Shot("wizard-4-placed.png");
 
             await Next(d);
-            await Film(d, "wizard-heli", 0, 1500, 2300, 3000, 4300, 6500, 14500);
+            await Film(d, "wizard-otter", 0, 1500, 2300, 3000, 4300, 6500, 14500);
             await Next(d);
             d.Shot("wizard-5-screen.png");
             await Next(d);
@@ -224,7 +224,7 @@ public sealed class WizardTests : EditorWindowTests
     }
 
     [Fact]
-    public Task Heli_moves_onto_a_key_of_an_empty_page() => WithWindow(First(), async d =>
+    public Task Dockmar_moves_onto_a_key_of_an_empty_page() => WithWindow(First(), async d =>
     {
         await Next(d, 2);
         await d.Click("WizardCard_empty");
@@ -232,12 +232,12 @@ public sealed class WizardTests : EditorWindowTests
         await d.Click("WizardTile_audio.mute");
         await Next(d);
         Assert.Equal("deck.now", d.Session.SlotOf(Control.Key(1))!.Action);
-        var lives = d.Find<ToggleSwitch>("WizardHeliLives");
+        var lives = d.Find<ToggleSwitch>("WizardOtterLives");
         Assert.True(lives.IsChecked);
         lives.IsChecked = false;
         await d.Settle();
         Assert.Equal("clock", d.Session.SlotOf(Control.Key(1))!.Settings!.Value.GetProperty("quiet").GetString());
-        d.Find<ToggleSwitch>("WizardHeliLives").IsChecked = true;
+        d.Find<ToggleSwitch>("WizardOtterLives").IsChecked = true;
         await d.Settle();
         Assert.Null(d.Session.SlotOf(Control.Key(1))!.Settings);
     });
@@ -250,22 +250,22 @@ public sealed class WizardTests : EditorWindowTests
         await d.Click("WizardTile_audio.mute");
         await Next(d);
         Assert.DoesNotContain(Enumerable.Range(0, 6), i => d.Session.SlotOf(Control.Key(i))?.Action == "deck.now");
-        Assert.False(d.Find<ToggleSwitch>("WizardHeliLives").IsChecked);
-        d.Find<ToggleSwitch>("WizardHeliLives").IsChecked = true;
+        Assert.False(d.Find<ToggleSwitch>("WizardOtterLives").IsChecked);
+        d.Find<ToggleSwitch>("WizardOtterLives").IsChecked = true;
         await d.Settle();
         Assert.Contains(Enumerable.Range(0, 6), i => d.Session.SlotOf(Control.Key(i))?.Action == "deck.now");
     });
 
     [Fact]
-    public Task If_Feierabend_introduced_him_he_is_short_about_it() => WithWindow(First(), async d =>
+    public Task With_Feierabend_Helpmut_stands_beside_him() => WithWindow(First(), async d =>
     {
-        Open(d)!.KnowsHim = true;
+        Open(d)!.WithHelpmut = true;
         await d.Settle();
-        d.Shot("wizard-known-welcome.png");
+        d.Shot("wizard-welcome-both.png");
         await Next(d, 3);
         await d.Click("WizardTile_system.launch");
         await Next(d);
-        await Film(d, "wizard-known-heli", 900, 1900, 3000);
+        await Film(d, "wizard-with-helpmut", 900, 1900, 3000);
     });
 
     [Fact]

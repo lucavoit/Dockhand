@@ -350,7 +350,7 @@ public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger
             switch (request.Method, segments)
             {
                 case ("GET", ["v1"]):
-                    return Ok(new { version = ApiVersion, maxUpdatesPerSecond = 10, helpmut = together?.Met == true });
+                    return Ok(new { version = ApiVersion, maxUpdatesPerSecond = 10, helpmut = together?.Met == true, dockmar = true });
                 case ("POST", ["v1", "apps"]):
                     return await RegisterAsync(request, ct);
             }
