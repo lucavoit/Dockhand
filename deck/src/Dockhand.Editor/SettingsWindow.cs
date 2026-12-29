@@ -137,6 +137,7 @@ internal sealed partial class SettingsPanel(EditorSession session, Updates? upda
                 button.Click += (_, _) => click();
                 return button;
             }));
+        _panel.Children.Add(new MadeByOtters(UpdateParts.Look));
     }
 
     private void BuildAutostart()

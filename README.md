@@ -5,6 +5,15 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/otterwerk"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-dark.svg">
+    <img alt="Otterwerk's sleeping otter" src="deck/docs/brand/otterwerk-light.svg" height="36">
+  </picture></a>
+  <br>
+  An <a href="https://github.com/otterwerk">Otterwerk</a> app. Made by otters, with love.
+</p>
+
 # Dockhand
 
 <img align="right" alt="Helpmut, a pixel otter with a red scarf, waves" src="deck/docs/images/helpmut.gif" height="116">
