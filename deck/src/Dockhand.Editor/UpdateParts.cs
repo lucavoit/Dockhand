@@ -7,5 +7,5 @@ internal static class UpdateParts
 {
     public static UpdateLook Look { get; } = new("Dockhand", T,
         () => new(Ui.Card, Ui.Text, Ui.Dim, Ui.Line, Ui.Raised, Ui.Amber, Ui.AmberHover, Ui.OnAmber, Ui.AmberInk, Ui.AmberSoft, Ui.AmberSoft, Ui.AmberInk),
-        () => T("Your keys and pages stay as they are.", "Deine Tasten und Seiten bleiben, wie sie sind."), () => Otter.Helpmut, 9);
+        () => T("Your keys and pages stay as they are.", "Deine Tasten und Seiten bleiben, wie sie sind."), () => Otter.Dockmar, 9);
 }

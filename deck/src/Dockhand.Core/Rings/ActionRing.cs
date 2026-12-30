@@ -49,6 +49,9 @@ public sealed class ActionRing : IDisposable
         _timer = new Timer(_ => Tick());
     }
 
+    /// <summary>The time in milliseconds, for tests.</summary>
+    internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
+
     /// <summary>Never waits: the mouse hook asks this for every event of the PC.</summary>
     public bool IsOpen => _open;
 
@@ -79,7 +82,7 @@ public sealed class ActionRing : IDisposable
             _size = style?.Scale ?? 1;
             _place = PlaceIn(area, settings.At == DeckMenu.AtCenter ? ((area.Left + area.Right) / 2, (area.Top + area.Bottom) / 2) : pointer, _size);
             _from = _at = pointer;
-            _openedAt = _movedAt = Environment.TickCount64;
+            _openedAt = _movedAt = Clock();
             _open = true;
             _liveAt = 0;
             _title = menu.Title;
@@ -141,7 +144,7 @@ public sealed class ActionRing : IDisposable
                 return;
             _moved = true;
             _at = (x, y);
-            (_movedAt, _stillSeen) = (Environment.TickCount64, false);
+            (_movedAt, _stillSeen) = (Clock(), false);
             Point(still: false);
             _timer.Change(0, FrameMs);
         }
@@ -311,7 +314,7 @@ public sealed class ActionRing : IDisposable
     {
         if (_choice is null)
             return;
-        var now = Environment.TickCount64;
+        var now = Clock();
         if (_liveAt == 0 || now - _liveAt >= LiveMs)
             (_faces, _liveAt) = ([.. _entries.Select(FaceOf)], now);
         _screen.Show(new RingPicture(_title, _accent, _faces, _choice.Slice, _choice.Entry, _style, _size,
@@ -326,14 +329,14 @@ public sealed class ActionRing : IDisposable
             {
                 if (_choice is null)
                     return;
-                var now = Environment.TickCount64;
+                var now = Clock();
                 var fading = now - _openedAt < FadeMs + 2 * FrameMs;
                 if (_moved && !_stillSeen && now - _movedAt >= StillMs)
                 {
                     _stillSeen = true;
                     Point(still: true);
                 }
-                if (fading || (now - _liveAt >= LiveMs && _entries.Any(e => e.Now is not null || e.Fan.Any(f => f.Now is not null))))
+                if (fading || _liveAt == 0 || (now - _liveAt >= LiveMs && _entries.Any(e => e.Now is not null || e.Fan.Any(f => f.Now is not null))))
                     Draw();
                 if (!fading && (_stillSeen || !_moved))
                     _timer.Change(LiveMs, LiveMs); // nothing moves: only the states

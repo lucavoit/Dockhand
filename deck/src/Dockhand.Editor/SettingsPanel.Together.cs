@@ -18,7 +18,7 @@ internal sealed partial class SettingsPanel
 
     private void AddTogether()
     {
-        var card = Section(T("Together with Feierabend", "Gemeinsam mit Feierabend"));
+        var card = Section(T("Dockmar and Helpmut", "Dockmar und Helpmut"));
         _ = FillTogetherAsync(card);
         // Feierabend can be started or closed while this is open.
         _togetherTimer?.Stop();
@@ -38,16 +38,24 @@ internal sealed partial class SettingsPanel
             card.Tag = (info, true);
             card.Children.RemoveRange(1, card.Children.Count - 1); // the heading stays
             var on = info?.Online == true;
-            card.Children.Add(new TextBlock
+            var pair = new OtterPair(Otter.Dockmar, Otter.Helpmut) { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, -26, 0, 0), Opacity = on ? 1 : 0.45 };
+            Grid.SetColumn(pair, 1);
+            var state = new TextBlock
             {
                 Name = "TogetherState", Text = on ? T("● Connected", "● Verbunden") : T("Not running", "Läuft nicht"), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = on ? Ui.Ok : Ui.Dim,
-            });
+            };
+            var what = new TextBlock
+            {
+                Text = T("Dockhand and Feierabend help each other: their otters go on visits.", "Dockhand und Feierabend helfen einander: Ihre Otter besuchen sich."),
+                Foreground = Ui.Dim, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            };
+            card.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { new StackPanel { Spacing = 4, Children = { state, what } }, pair } });
             if (!on)
             {
                 card.Children.Add(new TextBlock
                 {
                     Name = "TogetherWhy", TextWrapping = TextWrapping.Wrap, Foreground = Ui.Text, FontSize = 13,
-                    Text = T("Feierabend isn't running. It is a small work time tracker that can tell Dockhand when your day ends.", "Feierabend läuft nicht. Das ist eine kleine Zeiterfassung, die Dockhand sagen kann, wann dein Tag endet."),
+                    Text = T("Feierabend isn't running. It is a small work time tracker, and Helpmut's home. He can tell Dockmar when your day ends.", "Feierabend läuft nicht. Das ist eine kleine Zeiterfassung und Helpmuts Zuhause. Er kann Dockmar sagen, wann dein Tag endet."),
                 });
                 var get = Ui.Button(T("Get Feierabend", "Feierabend holen"), "ghost", FeierabendPage);
                 get.Name = "GetFeierabend";
@@ -56,9 +64,9 @@ internal sealed partial class SettingsPanel
                 card.Children.Add(get);
             }
             var links = info?.Links ?? new TogetherLinks();
-            card.Children.Add(Row(TogetherLinks.EndName, T("When your workday ends", "Wann dein Arbeitstag endet"), T("The “Way home” and “Right now” keys plan with it.", "Die Tasten „Heimweg“ und „Gerade jetzt“ planen damit."), links.End, on));
-            card.Children.Add(Row(TogetherLinks.RideName, T("Your ride home", "Deine Fahrt nach Hause"), T("Feierabend shows it under your day.", "Feierabend zeigt sie unter deinem Tag."), links.Ride, on));
-            card.Children.Add(Row(TogetherLinks.HeliName, T("Heli walks between them", "Heli geht hin und her"), T("Off: each app has its own.", "Aus: Jede App hat ihren eigenen."), links.Heli, on));
+            card.Children.Add(Row(TogetherLinks.EndName, T("Helpmut tells when your day ends", "Helpmut sagt, wann dein Tag endet"), T("The “Way home” and “Right now” keys plan with it.", "Die Tasten „Heimweg“ und „Gerade jetzt“ planen damit."), links.End, on));
+            card.Children.Add(Row(TogetherLinks.RideName, T("Dockmar brings your ride home", "Dockmar bringt deine Fahrt nach Hause"), T("Feierabend shows it under your day.", "Feierabend zeigt sie unter deinem Tag."), links.Ride, on));
+            card.Children.Add(Row(TogetherLinks.HeliName, T("The otters visit each other", "Die Otter besuchen einander"), T("Off: each stays at home.", "Aus: Jeder bleibt zu Hause."), links.Heli, on));
         });
     }
 

@@ -66,7 +66,7 @@ public sealed class ActionCatalogView : IDisposable
         services.AddSingleton<Dockhand.Core.Connect.IConnectApproval, Dockhand.Core.Connect.DenyConnectApproval>();
         services.AddSingleton<Dockhand.Core.Connect.ConnectHub>();
         services.AddSingleton<Dockhand.Core.Connect.Together>();
-        services.AddSingleton<Dockhand.Core.Companion.HeliLife>();
+        services.AddSingleton<Dockhand.Core.Companion.OtterLife>();
         services.AddSingleton<Dockhand.Core.Popups.IDeckOverlay, Dockhand.Core.Popups.NoDeckOverlay>();
         extra?.Invoke(services);
         _provider = services.BuildServiceProvider();

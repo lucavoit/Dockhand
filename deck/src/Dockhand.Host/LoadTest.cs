@@ -104,7 +104,7 @@ internal static class LoadTest
         {
             while (true)
             {
-                b.Heli.Stroll();
+                b.Otters.Stroll();
                 await Task.Delay(200, ct);
             }
         }
@@ -120,8 +120,8 @@ internal static class LoadTest
             new("Six GIFs", "Every key moves all the time", Pages(pictures, "{}"), 25),
             new("Holiday theme", "A scene moves behind all six keys, about three presses a second", Holiday(calm, "full"), 25, Presses),
             new("Holiday theme, now and then", "The same keys, with something passing by every few seconds", Holiday(calm, "calm"), 20),
-            new("Heli at home", "Heli on the first key, breathing, blinking and looking around", home, 4),
-            new("Heli on a walk", "He walks behind the keys of his row without a pause; normally a few seconds every three minutes", home, 12, Walks),
+            new("Dockmar at home", "Dockmar on the first key, breathing, blinking and looking around", home, 4),
+            new("Dockmar on a walk", "He walks behind the keys of his row without a pause; normally a few seconds every three minutes", home, 12, Walks),
         ];
     }
 
@@ -280,7 +280,7 @@ internal static class LoadTest
 
         public MemoryDeck Stream { get; }
         public IDeckController Deck { get; }
-        public Dockhand.Core.Companion.HeliLife Heli => _host.Services.GetRequiredService<Dockhand.Core.Companion.HeliLife>();
+        public Dockhand.Core.Companion.OtterLife Otters => _host.Services.GetRequiredService<Dockhand.Core.Companion.OtterLife>();
         public TimeSpan FirstPicture { get; private init; }
 
         /// <summary>The middle one of all measured presses, in milliseconds.</summary>

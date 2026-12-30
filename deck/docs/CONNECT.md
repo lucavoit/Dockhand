@@ -79,7 +79,7 @@ The version is in the path. Changes inside `v1` only add things: ignore unknown 
 
 ### `GET /v1`
 
-No token. `{ "version": "1.0", "maxUpdatesPerSecond": 10, "helpmut": false }`. Use it to check that Dockhand is there. `helpmut` says whether Helpmut the otter introduced himself here, so that Feierabend can greet you as someone you know.
+No token. `{ "version": "1.0", "maxUpdatesPerSecond": 10, "helpmut": false, "dockmar": true }`. Use it to check that Dockhand is there. `dockmar` says that this version has Dockmar the otter, so that Feierabend can introduce him at its first start. `helpmut` is from the time when Helpmut lived here too: it says whether he introduced himself.
 
 ### `POST /v1/apps`: register
 
@@ -240,12 +240,12 @@ Two calls and one event are only for the app `feierabend`. They keep a few switc
 
 ```json
 { "status": "working", "dayEnds": "2026-12-28T16:42:00+01:00", "clockInDue": false, "breakDue": false,
-  "front": false, "heliLeft": false, "met": true }
+  "front": false, "heliLeft": false, "dockmarLeft": true, "met": true }
 ```
 
-`status` is `notIn`, `working`, `break` or `done`. `front` means that the app's window is the one in use. `heliLeft` means that Heli walked out of that window, and `met` that the app introduced him already.
+`status` is `notIn`, `working`, `break` or `done`. `front` means that the app's window is the one in use. `heliLeft` means that Helpmut isn't in that window, `dockmarLeft` the same for Dockmar, and `met` that the app introduced Helpmut already.
 
-Four more are only sent while they are true: `inReward` (Heli is in the reward for the end of the day, so he leaves the deck even when something calls), `dayOff` (`vacation`, `sick` or `rest`, while nobody clocked in), and `cheer` (`goal` or `plus`) for the few seconds of a small win, with `calm` when he shouldn't jump.
+Five more are only sent while they are true: `invites` (a good moment for Dockmar to come over, and the app shows him then), `inReward` (Helpmut is in a reward; an invited Dockmar goes there even when something calls), `dayOff` (`vacation`, `sick` or `rest`, while nobody clocked in), and `cheer` (`goal` or `plus`) for the few seconds of a small win, with `calm` when the otters shouldn't jump.
 
 `PUT /v1/apps/feierabend/links` changes switches, e.g. `{ "ride": false }`. Dockhand keeps them.
 
@@ -254,10 +254,10 @@ The event `together` comes after `hello` and whenever something changed:
 ```json
 { "event": "together", "links": { "end": true, "ride": true, "heli": true },
   "ride": { "line": "S1", "leave": "2026-12-28T16:44:00+01:00", "departs": "2026-12-28T16:52:00+01:00" },
-  "heli": "deck", "met": false }
+  "heli": "app", "dockmar": "deck", "met": false }
 ```
 
-`ride` is `null` without a ride to show. `heli` says who draws him: `deck`, `app`, or `both` while each app has its own.
+`ride` is `null` without a ride to show. `heli` says who draws Helpmut: `deck`, `app`, or `both` while the deck has no key for him. `dockmar` says who draws Dockmar: `deck` or `app`. An otter walks out of one app before it comes into the other.
 
 ## Live key content
 

@@ -23,8 +23,8 @@ using Control = Dockhand.Device.Control;
 
 namespace Dockhand.Tests;
 
-/// <summary>Heli on the deck, the connection to Feierabend, and what the "right now" and "way home" keys say.</summary>
-public sealed class HeliTests : IDisposable
+/// <summary>The otters on the deck, the connection to Feierabend, and what the "right now" and "way home" keys say.</summary>
+public sealed class OtterTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("dockhand-heli-").FullName;
     private readonly ConnectHub _hub;
@@ -36,7 +36,7 @@ public sealed class HeliTests : IDisposable
         public Task<bool> AskAsync(ConnectApprovalRequest request, CancellationToken ct) => Task.FromResult(true);
     }
 
-    public HeliTests()
+    public OtterTests()
     {
         _paths = new DeckPaths(Path.Combine(_dir, "profile.json"), Path.Combine(_dir, "data"));
         _hub = new ConnectHub(_paths, new Yes(), NullLogger<ConnectHub>.Instance);
@@ -84,11 +84,9 @@ public sealed class HeliTests : IDisposable
         Assert.True(_together.Switch("ride", false));
         Assert.Null(events().Single()["ride"]);
         Assert.False(_together.Switch("tea", true));
-        _together.WasIntroduced();
 
         _together = new Together(_hub, _paths);
         Assert.Equal(new TogetherLinks(Ride: false), _together.Links);
-        Assert.True(Together.WasMet(_paths));
     }
 
     [Fact]
@@ -107,29 +105,29 @@ public sealed class HeliTests : IDisposable
     public void Reads_a_win_the_reward_and_a_day_off()
     {
         // As Feierabend sends it (its test Tells_Dockhand_about_a_win_and_the_reward).
-        var day = System.Text.Json.JsonSerializer.Deserialize<WorkdayStatus>("""{"status":"notIn","front":true,"heliLeft":false,"met":true,"inReward":true,"dayOff":"sick","cheer":"plus","calm":true}""", ConnectJson.Options)!;
-        Assert.Equal((true, true, "sick", "plus", true), (day.Front, day.InReward, day.DayOff, day.Cheer, day.Calm));
+        var day = System.Text.Json.JsonSerializer.Deserialize<WorkdayStatus>("""{"status":"notIn","front":true,"heliLeft":false,"met":true,"inReward":true,"invites":true,"dockmarLeft":true,"dayOff":"sick","cheer":"plus","calm":true}""", ConnectJson.Options)!;
+        Assert.Equal((true, true, true, true, "sick", "plus", true), (day.Front, day.InReward, day.Invites, day.DockmarLeft, day.DayOff, day.Cheer, day.Calm));
         Assert.Equal(new WorkdayStatus(), System.Text.Json.JsonSerializer.Deserialize<WorkdayStatus>("{}", ConnectJson.Options));
     }
 
-    // ---- Heli ----
+    // ---- the otters ----
 
     private sealed class Stage(Together? together)
     {
         public long Now = 1_000_000;
         public int Drawn, Behind;
-        public HeliLife Life = null!;
+        public OtterLife Life = null!;
 
         public Stage Start()
         {
-            Life = new HeliLife(together, () => Now, () => Noon.DateTime, runs: false) { Redraw = keys => Behind += keys.Count };
+            Life = new OtterLife(together, () => Now, () => Noon.DateTime, runs: false) { Redraw = keys => Behind += keys.Count };
             Life.MoveIn(Control.Key(0), () => Drawn++);
             return this;
         }
 
         public void Run(double seconds, Func<bool>? until = null)
         {
-            for (var end = Now + seconds * 1000; Now < end && until?.Invoke() != true; Now += HeliLife.TickMs)
+            for (var end = Now + seconds * 1000; Now < end && until?.Invoke() != true; Now += OtterLife.TickMs)
                 Life.Tick();
         }
     }
@@ -149,7 +147,7 @@ public sealed class HeliTests : IDisposable
         Assert.InRange(stage.Drawn / 150.0, 0.5, 2.5);
         Assert.InRange(most, 1, 25);
 
-        stage.Life.Update(new HeliDay(HeliMood.Asleep));
+        stage.Life.Update(new OtterDay(OtterMood.Asleep));
         stage.Run(1);
         var asleep = stage.Drawn;
         stage.Run(60);
@@ -179,46 +177,84 @@ public sealed class HeliTests : IDisposable
     }
 
     [Fact]
-    public async Task He_visits_Feierabend_and_comes_back_when_something_calls()
+    public async Task Dockmar_goes_to_Feierabend_when_invited_and_comes_back_when_something_calls()
     {
         await FeierabendStarts();
-        _together.Update(AtWork with { Front = true });
         var stage = new Stage(_together).Start();
-        stage.Run(0.3);
-        Assert.Equal(Together.OnDeck, _together.Heli);
-        stage.Run(10, () => stage.Life.IsAway);
-        Assert.Equal(Together.InApp, _together.Heli);
+        _together.Update(AtWork with { Front = true });
+        stage.Run(10);
+        Assert.False(stage.Life.IsAway); // the window alone is no reason
+        Assert.Equal((Together.InApp, Together.OnDeck), (_together.Heli, _together.Dockmar));
 
-        stage.Life.Update(new HeliDay(Calling: true));
+        _together.Update(AtWork with { Front = true, Invites = true });
+        stage.Run(10, () => stage.Life.IsAway);
+        Assert.Equal((Together.InApp, Together.InApp), (_together.Heli, _together.Dockmar));
+
+        stage.Life.Update(new OtterDay(Calling: true));
         stage.Run(1);
-        Assert.Equal(Together.OnDeck, _together.Heli);
+        Assert.Equal(Together.OnDeck, _together.Dockmar);
         Assert.True(stage.Life.IsAway); // he is still walking out over there
-        _together.Update(AtWork with { Front = true, HeliLeft = true });
+        _together.Update(AtWork with { Front = true, DockmarLeft = true });
         stage.Run(0.3);
         Assert.False(stage.Life.IsAway);
         stage.Run(10, () => !stage.Life.IsWalking);
 
-        // With the switch off, each app has its own.
+        // With the switch off, both stay at home.
         _together.Switch("heli", false);
-        stage.Life.Update(new HeliDay());
+        _together.Update(AtWork with { Front = true, Invites = true });
+        stage.Life.Update(new OtterDay());
         stage.Run(10);
         Assert.False(stage.Life.IsAway);
     }
 
     [Fact]
-    public async Task He_joins_the_reward_even_when_something_calls_and_comes_back()
+    public async Task Helpmut_comes_when_it_is_time_to_go_home_and_leaves_again()
     {
         await FeierabendStarts();
         var stage = new Stage(_together).Start();
-        stage.Life.Update(new HeliDay(Calling: true));
-        _together.Update(new WorkdayStatus { Status = WorkdayStatus.Over, Front = true, InReward = true });
+        _together.Update(AtWork);
+        stage.Life.Update(new OtterDay(Calling: true));
+        stage.Run(5);
+        Assert.False(stage.Life.HasGuest); // a timer is nothing for him
+
+        stage.Life.Update(new OtterDay(Calling: true, HomeTime: true));
+        stage.Run(1);
+        Assert.Equal(Together.OnDeck, _together.Heli);
+        Assert.False(stage.Life.HasGuest); // he is still walking out over there
+        _together.Update(AtWork with { HeliLeft = true });
+        stage.Run(6);
+        Assert.True(stage.Life.HasGuest);
+        Shoot(stage, "both");
+        Shoot(stage, "home-time", new NowCall("ride", "S1 16:52", "8 min", KeyCanvas.Color("#ff7a59"), _ => Task.CompletedTask));
+
+        stage.Life.Update(new OtterDay(OtterMood.Waving));
+        stage.Run(1);
+        Shoot(stage, "goodbye");
+        var before = stage.Drawn;
+        stage.Run(10);
+        Assert.InRange(stage.Drawn - before, 5, 40);
+
+        // Feierabend's window is in use: he is needed there.
+        _together.Update(AtWork with { Front = true, HeliLeft = true });
+        stage.Run(8);
+        Assert.False(stage.Life.HasGuest);
+        Assert.Equal(Together.InApp, _together.Heli);
+    }
+
+    [Fact]
+    public async Task Dockmar_joins_the_reward_even_when_something_calls_and_comes_back()
+    {
+        await FeierabendStarts();
+        var stage = new Stage(_together).Start();
+        stage.Life.Update(new OtterDay(Calling: true));
+        _together.Update(new WorkdayStatus { Status = WorkdayStatus.Over, Front = true, InReward = true, Invites = true });
         stage.Run(2);
         Assert.True(stage.Life.IsAway);
-        Assert.Equal(Together.InApp, _together.Heli);
-        _together.Update(new WorkdayStatus { Status = WorkdayStatus.Over, HeliLeft = true });
+        Assert.Equal(Together.InApp, _together.Dockmar);
+        _together.Update(new WorkdayStatus { Status = WorkdayStatus.Over, DockmarLeft = true });
         stage.Run(1);
         Assert.False(stage.Life.IsAway);
-        Assert.Equal(Together.OnDeck, _together.Heli);
+        Assert.Equal(Together.OnDeck, _together.Dockmar);
     }
 
     [Fact]
@@ -227,25 +263,25 @@ public sealed class HeliTests : IDisposable
         var stage = new Stage(null).Start();
         stage.Run(1);
         Shoot(stage, "home");
-        stage.Life.Update(new HeliDay(Win: SmallWin.Goal));
+        stage.Life.Update(new OtterDay(Win: SmallWin.Goal));
         var before = stage.Drawn;
         stage.Run(0.8);
         Assert.InRange(stage.Drawn - before, 5, 8);
         Shoot(stage, "goal");
         stage.Run(3);
-        stage.Life.Update(new HeliDay(Win: SmallWin.Goal)); // still told, but over
+        stage.Life.Update(new OtterDay(Win: SmallWin.Goal)); // still told, but over
         before = stage.Drawn;
         stage.Run(5);
         Assert.InRange(stage.Drawn - before, 1, 25);
-        stage.Life.Update(new HeliDay());
-        stage.Life.Update(new HeliDay(Win: SmallWin.BackInPlus));
+        stage.Life.Update(new OtterDay());
+        stage.Life.Update(new OtterDay(Win: SmallWin.BackInPlus));
         stage.Run(1);
         Shoot(stage, "plus");
         stage.Run(4);
 
         foreach (var off in Enum.GetValues<DayOff>())
         {
-            stage.Life.Update(new HeliDay(HeliMood.Asleep, Off: off));
+            stage.Life.Update(new OtterDay(OtterMood.Asleep, Off: off));
             before = stage.Drawn;
             stage.Run(10);
             Assert.InRange(stage.Drawn - before, 1, 25); // about two pictures a second at most
@@ -253,13 +289,16 @@ public sealed class HeliTests : IDisposable
         }
     }
 
-    private static void Shoot(Stage stage, string name)
+    private static void Shoot(Stage stage, string name, NowCall? call = null)
     {
         using var bitmap = new SKBitmap(240, 240); // as sharp as four of the deck's pixels each
         using (var canvas = new SKCanvas(bitmap))
         {
             canvas.Scale(240 / KeyCanvas.Size);
-            stage.Life.DrawHome(new KeyCanvas(canvas), Control.Key(0));
+            if (call is not null)
+                NowAction.DrawCall(new KeyCanvas(canvas), call, [call], stage.Life, Control.Key(0));
+            else
+                stage.Life.DrawHome(new KeyCanvas(canvas), Control.Key(0));
         }
         if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is not { Length: > 0 } folder)
             return;
@@ -276,14 +315,14 @@ public sealed class HeliTests : IDisposable
             Assert.NotNull(Moves.During(move, 0));
             for (var ms = 0; Moves.During(move, ms) is { } pose; ms += 60)
             {
-                Assert.True(Otter.Helpmut.Picture(pose, out _).Pixels.Count(p => p != 0) > 500, pose);
+                Assert.True(Otter.Dockmar.Picture(pose, out _).Pixels.Count(p => p != 0) > 500, pose);
                 Assert.True(ms < 10_000, move);
             }
         }
         for (var ms = 0L; ms < 120_000; ms += 120)
         {
             foreach (var pose in new[] { Moves.Idle(ms), Moves.Idle(ms, late: true), Moves.Asleep(ms), Moves.Drinking(ms) })
-                Assert.NotNull(Otter.Helpmut.Picture(pose, out _));
+                Assert.NotNull(Otter.Dockmar.Picture(pose, out _));
         }
     }
 
@@ -391,19 +430,19 @@ public sealed class HeliTests : IDisposable
     [Fact]
     public void What_the_key_looks_like()
     {
-        var life = new HeliLife(null, () => 1_000_000, () => Noon.DateTime, runs: false);
+        var life = new OtterLife(null, () => 1_000_000, () => Noon.DateTime, runs: false);
         life.MoveIn(Control.Key(0), () => { });
         var pictures = new Dictionary<string, byte[]>();
-        void Take(string name, HeliDay day)
+        void Take(string name, OtterDay day)
         {
             life.Update(day);
             pictures[name] = KeyRenderer.RenderPreviewPng(c => life.DrawHome(c, Control.Key(0)));
         }
-        Take("awake", new HeliDay());
-        Take("asleep", new HeliDay(HeliMood.Asleep));
-        Take("coffee", new HeliDay(HeliMood.Drinking));
-        Take("waving", new HeliDay(HeliMood.Waving));
-        Take("rain", new HeliDay(Rain: true));
+        Take("awake", new OtterDay());
+        Take("asleep", new OtterDay(OtterMood.Asleep));
+        Take("coffee", new OtterDay(OtterMood.Drinking));
+        Take("waving", new OtterDay(OtterMood.Waving));
+        Take("rain", new OtterDay(Rain: true));
         Assert.Equal(pictures.Count, pictures.Values.Select(Convert.ToBase64String).Distinct().Count());
         if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is { Length: > 0 } output)
         {
@@ -425,10 +464,10 @@ public sealed class HeliTests : IDisposable
         byte[]? before = null, picture = null;
         await WithDeck("""{ "startPage": "main", "pages": { "main": { "keys": [ { "action": "deck.now", "settings": { "order": ["-water"] } } ] } } }""", async (host, runtime) =>
         {
-            var life = host.Services.GetRequiredService<HeliLife>();
+            var life = host.Services.GetRequiredService<OtterLife>();
             await Wait.Until(() => life.LivesOn(Control.Key(0)));
-            life.Update(new HeliDay(Calling: true));
             before = KeyRenderer.RenderPreviewPng(c => life.DrawHome(c, Control.Key(0)));
+            life.Update(new OtterDay(Calling: true)); // right before the picture: the key itself knows of no call
             picture = KeyRenderer.RenderPreviewPng(c => NowAction.DrawCall(c, call, [call], life, Control.Key(0)));
         });
         Assert.NotEqual(before, picture);
@@ -438,7 +477,7 @@ public sealed class HeliTests : IDisposable
 }
 
 /// <summary>The settings of the "right now" key and the card "Together with Feierabend".</summary>
-public sealed class HeliEditorTests : EditorWindowTests
+public sealed class OtterEditorTests : EditorWindowTests
 {
     private static async Task Shot(Driver d, Window window, string name)
     {

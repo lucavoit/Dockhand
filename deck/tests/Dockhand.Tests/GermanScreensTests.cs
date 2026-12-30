@@ -18,7 +18,7 @@ public sealed class GermanScreensTests : EditorWindowTests
     /// <summary>Words that are the same in both languages, and names.</summary>
     private static readonly HashSet<string> Same = new(StringComparer.Ordinal)
     {
-        "+ Pad", "Helpmut", "Details", "Desktop", "Name", "Optional", "START", "Alt",
+        "+ Pad", "Helpmut", "Dockmar", "Details", "Desktop", "Name", "Optional", "START", "Alt",
         "GIF", "MP4", "Git", "Debug", "Format", "Terminal", "Play",
         "Solarized", "Monokai", "Ocean", "Eighties", "Mocha", "Tomorrow", "Winamp Skin Museum",
         "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "Code", "code", "Cursor", "Spotify", "Spotifast",

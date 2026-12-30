@@ -16,7 +16,7 @@ using static Dockhand.Core.Texts;
 namespace Dockhand.Actions.Now;
 
 /// <summary>Something that needs you right now: two short lines for the key, and what a press does about it.</summary>
-/// <param name="Move">What Heli does after the press.</param>
+/// <param name="Move">What Dockmar does after the press.</param>
 public sealed record NowCall(string Reason, string Label, string Value, SKColor Color, Func<NowPress, Task> Act, string Move = "giggle");
 
 /// <summary>What a press on the key can use.</summary>
@@ -164,7 +164,7 @@ public sealed class RainReason(WeatherService weather, WayHome home, Together to
         });
     }
 
-    /// <summary>For Heli's hat: true while it rains when you leave.</summary>
+    /// <summary>For Dockmar's hat: true while it rains when you leave.</summary>
     public bool RainsWhenLeaving(DateTimeOffset now) => together.Day?.AtWork == true && !integrations.IsActionOff("info.weather")
         && (home.Rides().FirstOrDefault()?.Leave ?? together.DayEnds) is { } at && at - now <= TimeSpan.FromMinutes(75)
         && Place() is { } place && weather.Board(place).Forecast is { } forecast && RainAt(place, forecast, at) is not null;

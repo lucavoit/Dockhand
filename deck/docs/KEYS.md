@@ -60,7 +60,7 @@ you click or drop on it from then on are added. A carousel can't hold another ca
 
 ## The right now key
 
-![Heli on the key, and the key calling for a train, a break, a timer, rain and water](images/right-now.png)
+![Dockmar on the key, and the key calling for a train, a break, a timer, rain and water](images/right-now.png)
 
 ```jsonc
 { "action": "deck.now", "settings": { "quiet": "heli", "order": ["ride", "timer", "in", "break", "-rain", "water"], "lockPc": false } }
@@ -81,10 +81,10 @@ others that wait. A press deals with it. A long press means "not now" and sends 
 `ride`, `in`, `break` and `rain` need [Feierabend](https://github.com/otterwerk/feierabend) running. A press less than
 0.4 s after the key changed counts for what it showed before.
 
-While nothing needs you, the key shows the time, the song, or Heli. Helpmut, Heli for short, is an otter
-from Feierabend who comes to visit, also when only Dockhand is installed. He breathes, blinks, looks over when you press another key, and walks behind the keys of his row every few minutes. When something
-comes up he looks in from below. With Feierabend running he cheers when you reach your goal, dresses for your days off
-and leaves the deck to join the reward when you clock out. He needs nothing from you. A key is only drawn again when he moved, and nothing is
+While nothing needs you, the key shows the time, the song, or Dockmar (`heli` in the settings). He is the otter who
+lives in Dockhand, on a pier. He breathes, blinks, looks over when you press another key, and walks behind the keys of his
+row every few minutes. From five in the afternoon he has his lantern with him. When something comes up he looks in from
+below. With Feierabend running he cheers when you reach your goal and dresses for your days off. He needs nothing from you. A key is only drawn again when he moved, and nothing is
 drawn while the deck sleeps, is locked or shows the screensaver.
 
 ### The way home
@@ -95,8 +95,10 @@ without, simply the next one.
 
 ### Together with Feierabend
 
-*Settings > Integrations* has three switches for what the two apps share: when your workday ends, your ride home, and
-whether Heli walks over when Feierabend's window is in front. Feierabend shows the same three, and changing one there
+*Settings > Integrations* has three switches for what the two apps share: Helpmut
+tells when your workday ends, Dockmar brings your ride home, and the two visit each other. Helpmut comes to Dockmar's key
+when it is time to go home and when you clocked out. Dockmar goes to Helpmut's meadow while Feierabend's window is in front:
+in your break, shortly before you have to leave, and for the reward at the end of the day. Feierabend shows the same three, and changing one there
 changes it here. While the other app isn't running they are gray, nothing is shared, and your choices stay.
 The messages are described in [CONNECT.md](CONNECT.md#together-with-feierabend).
 

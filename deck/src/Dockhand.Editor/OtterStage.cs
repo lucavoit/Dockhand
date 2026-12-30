@@ -9,22 +9,19 @@ using static Dockhand.Core.Texts;
 namespace Dockhand.Editor;
 
 /// <summary>
-/// Helpmut in the getting-started wizard. On the first page he waves at full size; on his own page he turns into pixels
-/// and hops onto the key he visits, and that key shows what he does there.
+/// Dockmar in the getting-started wizard. On the first page he is in the middle of his tribe, or waves beside Helpmut if
+/// Feierabend runs. On his own page he turns into pixels and hops onto his key, and that key shows what he does there.
 /// </summary>
-internal sealed class HeliStage : Control
+internal sealed class OtterStage : Control
 {
-    /// <summary>How long he takes to walk in when he is known already and comes small.</summary>
-    private const int WalksIn = 1500, HopsUp = 800;
-
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(40) };
-    private readonly bool _known;
+    private readonly bool _withHelpmut;
 
-    /// <param name="known">Feierabend introduced him already.</param>
-    public HeliStage(bool known)
+    /// <param name="withHelpmut">Helpmut visits: Feierabend runs.</param>
+    public OtterStage(bool withHelpmut)
     {
-        _known = known;
+        _withHelpmut = withHelpmut;
         IsHitTestVisible = false;
         _timer.Tick += (_, _) => InvalidateVisual();
         AttachedToVisualTree += (_, _) => _timer.Start();
@@ -53,9 +50,16 @@ internal sealed class HeliStage : Control
         var now = Now;
         if (Key is null)
         {
-            // Beside the text, with his feet near the bottom.
-            var size = Math.Min(Bounds.Width, Bounds.Height) / 64;
-            OtterArt.DrawFull(context, now, new OtterSpot((Bounds.Width - 56 * size) / 2, Bounds.Height - 60 * size, size));
+            if (!_withHelpmut)
+            {
+                var each = Bounds.Width / OtterHuddle.Width;
+                OtterHuddle.Draw(context, now, new Point(0, Bounds.Height - OtterHuddle.Height * each), each);
+                return;
+            }
+            // As large as each other, and both wave.
+            var size = Bounds.Width / 112;
+            OtterArt.DrawFull(context, now, new OtterSpot(52 * size, Bounds.Height - 60 * size, size), stands: true);
+            OtterArt.DrawFull(context, now, new OtterSpot(0, Bounds.Height - 60 * size, size), Otter.Dockmar);
             return;
         }
         if (!Lives || Key.TranslatePoint(default, this) is not { } corner || Key.TranslatePoint(new Point(Key.Bounds.Width, Key.Bounds.Height), this) is not { } end)
@@ -63,25 +67,16 @@ internal sealed class HeliStage : Control
         var key = new Rect(corner, end);
         const int pixels = 60;
         var to = new OtterSpot(key.X + (pixels / 2 - 25) * key.Width / pixels, key.Bottom - 57 * key.Height / pixels, key.Width / pixels);
-        var arrived = _known ? WalksIn + HopsUp : OtterArt.Arrived;
+        const int arrived = OtterArt.Arrived;
         if (now >= arrived)
         {
             DrawKey(context, key, now - arrived);
             return;
         }
-        DrawKey(context, key, null); // his meadow, before he is there
+        DrawKey(context, key, null); // his pier, before he is there
         var room = Bounds.Width * 0.42; // the left part, beside the picture of the deck
-        if (!_known)
-        {
-            var size = Math.Min(4, room / 62);
-            OtterArt.DrawChange(context, now, new OtterSpot((room - 56 * size) / 2, (Bounds.Height - 58 * size) / 2, size), to);
-            return;
-        }
-        var (stop, feet) = (room - 70, Bounds.Height / 2 + 56);
-        if (now < WalksIn)
-            OtterArt.Stand(context, now / 130 % 2 == 0 ? "walk0" : "walk1", 40 + (stop - 40) * now / WalksIn, feet, 2);
-        else
-            OtterArt.DrawHop(context, (now - WalksIn) / (double)HopsUp, new OtterSpot(stop - 50, feet - 112, 2), to);
+        var large = Math.Min(4, room / 62);
+        OtterArt.DrawChange(context, now, new OtterSpot((room - 56 * large) / 2, (Bounds.Height - 58 * large) / 2, large), to, Otter.Dockmar);
     }
 
     /// <summary>His life in short: he sits, calls because the tea is ready, is happy, and has a cup.</summary>
@@ -95,9 +90,9 @@ internal sealed class HeliStage : Control
         if (calls)
             sheet.Fill(0, 0, 60, 60, 0xFF3A2A12);
         else
-            HeliPainter.Meadow(sheet, 12);
+            OtterPainter.Harbor(sheet, 12);
         if (arrived is not null)
-            HeliPainter.Stand(sheet, pose, 30, calls ? 87 - (ms / 220 % 3 == 0 ? 1 : 0) : 59);
+            OtterPainter.Stand(sheet, Otter.Dockmar, pose, 30, calls ? 87 - (ms / 220 % 3 == 0 ? 1 : 0) : 59);
         using var clip = context.PushClip(new RoundedRect(key, 8));
         OtterArt.Draw(context, sheet, key.X, key.Y, key.Width / 60);
         if (!calls)

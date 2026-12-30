@@ -1,30 +1,23 @@
-<p align="center">
+<h1 align="right">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/dockhand-logo-dark.svg">
-    <img alt="Dockhand" src="deck/docs/brand/dockhand-logo-light.svg" height="72">
+    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/images/harbor-dark.svg">
+    <img alt="Dockhand. Dockmar, a pixel otter with a blue knit cap and yellow oilskins, stands on a pier where a crane stacks containers that look like keys" src="deck/docs/images/harbor-light.svg" width="100%">
   </picture>
-</p>
-
-<p align="center">
-  <a href="https://github.com/otterwerk"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-dark.svg">
-    <img alt="Otterwerk's sleeping otter" src="deck/docs/brand/otterwerk-light.svg" height="36">
-  </picture></a>
   <br>
-  An <a href="https://github.com/otterwerk">Otterwerk</a> app. Made by otters, with love.
-</p>
-
-# Dockhand
-
-<img align="right" alt="Helpmut, a pixel otter with a red scarf, waves" src="deck/docs/images/helpmut.gif" height="116">
+  <a href="https://github.com/otterwerk"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="deck/docs/brand/otterwerk-line-dark.svg">
+    <img alt="An Otterwerk app. Made by otters, with love." src="deck/docs/brand/otterwerk-line-light.svg" height="42">
+  </picture></a>
+</h1>
 
 Dockhand puts the things you do all day on a few keys: your next train, the timer, the music, shortcuts, menus. The keys
 can be on a small stream deck, on your screen, on your phone or on a macro pad. It is one small app for Windows and
 Linux, in English and German.
 
-**Helpmut**, Heli for short, is an otter who visits one of the keys. He waits there until something needs you,
-such as your train or a break. His home is the meadow in [Feierabend](https://github.com/otterwerk/feierabend), a small
-work time tracker. With both running, Dockhand knows when your workday ends and finds your ride home.
+**Dockmar** is the otter who works on one of the keys. He looks around on his pier until something needs you,
+such as your train or a break. His friend Helpmut lives in [Feierabend](https://github.com/otterwerk/feierabend), a small
+work time tracker. With both apps running the two visit each other: Helpmut tells when your workday ends and comes by when
+it is time to go, and Dockmar brings him your ride home.
 
 > **For research purposes only.** This is a personal, unofficial project. It is not affiliated with,
 > endorsed by or supported by Ajazz, Mirabox, Elgato, GitHub, Anthropic or Toggl. Device protocol
@@ -62,9 +55,9 @@ sleep, and when you plug the cable back in.
 ### One key for whatever needs you
 
 The *Right now* key shows your ride home, a break, a timer that ended, rain or your next glass of water when it is time for
-it, and a press deals with it. The rest of the time Heli is there. [The right now key](deck/docs/KEYS.md#the-right-now-key)
+it, and a press deals with it. The rest of the time Dockmar works there. [The right now key](deck/docs/KEYS.md#the-right-now-key)
 
-![Heli on the key, and the key calling for a train, a break, a timer, rain and water](deck/docs/images/right-now.png)
+![Dockmar on the key, and the key calling for a train, a break, a timer, rain and water](deck/docs/images/right-now.png)
 
 ### More from six keys
 

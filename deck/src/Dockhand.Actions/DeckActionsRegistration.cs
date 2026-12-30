@@ -70,7 +70,7 @@ public static class DeckActionsRegistration
         services.AddSingleton<INowReason>(sp => sp.GetRequiredService<RainReason>());
         services.AddSingleton<INowReason, WaterReason>();
         services.AddSingleton<NowBoard>();
-        services.AddDeckAction<NowAction>(NowAction.Id, "Right now", "Deck", "Shows whatever needs you, such as your ride home or a timer that ended. A press deals with it. Heli the otter visits it meanwhile.");
+        services.AddDeckAction<NowAction>(NowAction.Id, "Right now", "Deck", "Shows whatever needs you, such as your ride home or a timer that ended. A press deals with it. Dockmar the otter works there meanwhile.");
 
         // Info
         services.AddDeckAction<ClockAction>("info.clock", "Clock", "Info", "Time and date.", ActionPlacement.Screen);
