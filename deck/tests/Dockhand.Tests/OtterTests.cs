@@ -177,6 +177,50 @@ public sealed class OtterTests : IDisposable
     }
 
     [Fact]
+    public async Task Calmilla_joins_him_while_Pensum_is_in_focus_mode()
+    {
+        var focus = new FocusTogether(_hub);
+        var changes = 0;
+        focus.Changed += () => changes++;
+        var now = 1_000_000L;
+        var life = new OtterLife(null, () => now, () => Noon.DateTime, runs: false, focus) { Redraw = _ => { } };
+        life.MoveIn(Control.Key(0), () => { });
+        void Run(double seconds)
+        {
+            for (var end = now + seconds * 1000; now < end; now += OtterLife.TickMs)
+                life.Tick();
+        }
+        byte[] Picture() => KeyRenderer.RenderPreviewPng(c => life.DrawHome(c, Control.Key(0)));
+
+        focus.Update(new(On: true, Visits: true, Quiet: true));
+        Assert.False(focus.Visiting); // Pensum isn't listening
+        await _hub.RegisterAsync(new RegisterRequest { App = FocusTogether.Partner, Name = "Pensum" }, null, default);
+        _hub.Subscribe(FocusTogether.Partner, out var stop);
+        Assert.True(focus.Visiting);
+        Assert.True(focus.Quiet);
+        var alone = Picture();
+        Run(20);
+        Assert.True(life.HasGuest);
+        var together = Picture();
+        Assert.NotEqual(alone, together);
+        if (Environment.GetEnvironmentVariable("DOCKHAND_SCREENSHOTS") is { Length: > 0 } output)
+            File.WriteAllBytes(Path.Combine(output, "key-calmilla.png"), together);
+
+        focus.Update(new(On: true, Visits: false, Quiet: true));
+        Run(20);
+        Assert.False(life.HasGuest);
+
+        focus.Update(new(On: true, Visits: true, Quiet: true));
+        Run(20);
+        var before = changes;
+        stop(); // Pensum was closed
+        Assert.False(focus.Quiet);
+        Assert.True(changes > before);
+        Run(20);
+        Assert.False(life.HasGuest);
+    }
+
+    [Fact]
     public async Task Dockmar_goes_to_Feierabend_when_invited_and_comes_back_when_something_calls()
     {
         await FeierabendStarts();

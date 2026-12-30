@@ -1,5 +1,5 @@
 {
-  "commit": "275674b83a8c3a44645055cae042a222a2627ff1",
+  "commit": "33941ea82d87fbe7c935dfe50a330e04f032d8fc",
   "files": {
     ".gitattributes": "09af704fa665145f67f694847a0eba01be38071987fa559c68a5647014e3e81a",
     "OtterKit/App/AppStart.cs": "0467d5fe9b87168ccfed9361ec1e7d5f605d43f7ddd715e2ef56b35168bcfd6d",
@@ -17,6 +17,7 @@
     "OtterKit/Otters/Moves.cs": "6392ce183ea552823d600d4cb27cc3a4a30108f18ad59e78735cdd4365e84b60",
     "OtterKit/Otters/Otter.cs": "26b26f0908a86e55736f6c17a351b17de3eb446f095cb1860fb3c0f3ba0bac17",
     "OtterKit/Otters/PixelSheet.cs": "e34ea7775859f0eeed2e731e052c50fc0a36b84873d622e29079f9aca0cfcb73",
+    "OtterKit/Otters/calmilla-small.txt": "c31285b4893288311b6254123ea0371636f16664137da53219fc9663770116c7",
     "OtterKit/Otters/dark.txt": "797739e2b902f742be88a2d64fc6459f02823cbfc99fba2d86ead1f88184826e",
     "OtterKit/Otters/dockmar-small.txt": "1fc4e210970c32f468463851ac5075082ecdd8ec9c88d0bafc3d35269f9cb3f9",
     "OtterKit/Otters/dockmar.txt": "5cf64e1fc5de08b90feb873f24f7f6b751ca87b90c208903efe31eb148e27dd9",

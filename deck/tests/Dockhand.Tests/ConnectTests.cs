@@ -420,6 +420,55 @@ public sealed class ConnectTests : IAsyncDisposable
         Assert.Null(catalog.Registry.Find("app.nobody.start"));
     }
 
+    [Fact]
+    public async Task Pensum_can_quiet_the_deck_and_no_other_app_can()
+    {
+        var port = FreePort();
+        var host = await StartAsync($$"""{ "connect": { "port": {{port}} } }""", port);
+        var server = Server(host);
+        async Task<(int Status, string Token)> Register(string app)
+        {
+            var r = await server.HandleAsync(Req("POST", "/v1/apps", $$"""{"app":"{{app}}","name":"{{app}}"}"""), 8766, default);
+            return (r.Status, (string)Body(r)["token"]!);
+        }
+        var (_, pensum) = await Register("pensum");
+        var (_, other) = await Register("other");
+        var focus = host.Services.GetRequiredService<FocusTogether>();
+        host.Services.GetRequiredService<ConnectHub>().Subscribe("pensum", out _);
+        const string on = """{"on":true,"visits":true,"quiet":true}""";
+        Assert.Equal(404, (await server.HandleAsync(Req("PUT", "/v1/apps/other/focus", on, other), 8766, default)).Status);
+        Assert.False(focus.Quiet);
+        var real = new ConnectServer(host.Services.GetRequiredService<ConnectHub>(), host.Services.GetRequiredService<ProfileStore>(), NullLogger<ConnectServer>.Instance, focus: focus);
+        Assert.Equal(200, (await real.HandleAsync(Req("PUT", "/v1/apps/pensum/focus", on, pensum), 8766, default)).Status);
+        Assert.True(focus.Quiet);
+    }
+
+    [Fact]
+    public async Task In_focus_mode_the_other_keys_are_dimmed_and_Pensums_are_not()
+    {
+        var port = FreePort();
+        var host = await StartAsync("""{ "pages": { "main": { "keys": [ { "action": "system.text", "settings": { "text": "a" } }, { "action": "app.pensum.done" } ] } } }""", port);
+        var runtime = host.Services.GetRequiredService<DeckRuntime>();
+        var hub = host.Services.GetRequiredService<ConnectHub>();
+        await Wait.Until(() => runtime.Snapshot().Frames?.GetValueOrDefault(1) is not null, because: "the deck is drawn");
+        byte[] Frame(int key) => runtime.Snapshot().Frames![key]!;
+        var (other, mine) = (Frame(0), Frame(1));
+        await hub.RegisterAsync(new RegisterRequest { App = "pensum", Name = "Pensum" }, null, default);
+        hub.Subscribe("pensum", out var stop);
+        host.Services.GetRequiredService<FocusTogether>().Update(new(On: true, Quiet: true));
+        await Wait.Until(() => !Frame(0).SequenceEqual(other), because: "another app's key is dimmed");
+        Assert.True(Brightness(Frame(0)) < Brightness(other) / 2);
+        Assert.True(Brightness(Frame(1)) > Brightness(mine) / 2);
+        stop();
+        await Wait.Until(() => Brightness(Frame(0)) > Brightness(other) / 2, because: "Pensum was closed");
+
+        static double Brightness(byte[] frame)
+        {
+            using var picture = SkiaSharp.SKBitmap.Decode(frame);
+            return picture.Pixels.Average(p => (double)(p.Red + p.Green + p.Blue));
+        }
+    }
+
     // ---- the C# sample connector -----------------------------------------------------------------
 
     [Fact]
