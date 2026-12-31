@@ -31,6 +31,7 @@ public static class DeckServiceCollectionExtensions
         services.TryAddSingleton<ConnectHub>();
         services.TryAddSingleton<Dockhand.Core.Remote.TakenPorts>();
         services.TryAddSingleton<Together>();
+        services.TryAddSingleton<FocusTogether>();
         services.TryAddSingleton<Companion.OtterLife>();
         services.TryAddSingleton<IExternalActionSource>(sp => sp.GetRequiredService<ConnectHub>());
         services.TryAddSingleton(sp =>

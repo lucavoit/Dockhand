@@ -1,3 +1,4 @@
+using Dockhand.Core.Connect;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -58,6 +59,7 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private bool _sleptWhileLocked;
     private readonly Timer _resumeTimer;
     private volatile bool _resuming;
+    private readonly FocusTogether? _quiet;
     private string? _frontApp;
     private string? _autoPage;   // the page shown because of the app in front
     private string? _returnPage; // the page before that
@@ -72,8 +74,11 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
     private static readonly TimeSpan RanDuration = TimeSpan.FromSeconds(1);
 
     public DeckRuntime(DeviceWatcher watcher, ProfileStore profiles, ActionRegistry registry, ServiceSupervisor supervisor,
-        FrameCache cache, IServiceProvider provider, ILoggerFactory loggers, PressStats? stats = null, PopupMenus? popups = null, OtterLife? heli = null)
+        FrameCache cache, IServiceProvider provider, ILoggerFactory loggers, PressStats? stats = null, PopupMenus? popups = null, OtterLife? heli = null, FocusTogether? focus = null)
     {
+        _quiet = focus;
+        if (focus is not null)
+            focus.Changed += RedrawAll;
         _heli = heli;
         _popups = popups;
         Stats = stats ?? new PressStats(null);
@@ -1452,6 +1457,9 @@ public sealed partial class DeckRuntime : IHostedService, IDeckController, IDeck
                 canvas.RoundRectOutline(4, 4, 136, 136, 14, 8, Theme.Accent);
             CarouselAction.DrawDots(canvas, dots, at);
             DrawStatus(canvas, binding, live);
+            // While Pensum's focus mode is on, everything but its keys and Dockmar's steps back.
+            if (_quiet is { Quiet: true } && binding.Slot.Action?.StartsWith($"app.{FocusTogether.Partner}.", StringComparison.Ordinal) != true && _heli?.LivesOn(control) != true)
+                canvas.Rect(0, 0, KeyCanvas.Size, KeyCanvas.Size, SKColors.Black.WithAlpha(175));
 
             void DrawPresses()
             {

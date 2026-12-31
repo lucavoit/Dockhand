@@ -78,6 +78,9 @@ public sealed class ConnectHub : IExternalActionSource, IDisposable
     /// <summary>An app opened an event stream.</summary>
     public event Action<string>? Subscribed;
 
+    /// <summary>An app's event stream ended.</summary>
+    public event Action<string>? Unsubscribed;
+
     public IReadOnlyList<DeckActionRegistration> Actions
     {
         get
@@ -436,6 +439,7 @@ public sealed class ConnectHub : IExternalActionSource, IDisposable
             lock (_gate)
                 _apps.GetValueOrDefault(app)?.Streams.Remove(channel);
             channel.Writer.TryComplete();
+            Unsubscribed?.Invoke(app);
         };
         return channel.Reader;
     }

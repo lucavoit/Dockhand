@@ -12,7 +12,8 @@ public sealed record OtterDay(OtterMood Mood = OtterMood.Awake, bool Calling = f
 
 /// <summary>
 /// The otters on the deck. Dockmar lives on the "right now" key, walks behind what the other keys show, and goes over to
-/// Feierabend when he is invited there. Helpmut comes from Feierabend when it is time to go home. A clock looks eight times
+/// Feierabend when he is invited there. Helpmut comes from Feierabend when it is time to go home, and Calmilla from Pensum while its
+/// focus mode is on. A clock looks eight times
 /// a second what they do, but a key is drawn again only when that changed, and nothing runs while nobody can see them.
 /// </summary>
 public sealed class OtterLife : IDisposable
@@ -23,6 +24,8 @@ public sealed class OtterLife : IDisposable
     private const int HostAside = 14, GuestAside = 12; // where the two stand beside each other, from the middle of the key
 
     private readonly Together? _together;
+    private readonly FocusTogether? _focus;
+    private bool _student;          // the guest is Calmilla, not Helpmut
     private readonly Func<long> _now;
     private readonly Func<DateTime> _clock;
     private readonly Timer _timer;
@@ -44,11 +47,12 @@ public sealed class OtterLife : IDisposable
     private int[] _walkedOver = [];
 
     [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
-    public OtterLife(Together together) : this(together, null, null) { }
+    public OtterLife(Together together, FocusTogether? focus = null) : this(together, null, null, focus: focus) { }
 
     /// <summary>For tests: the time in milliseconds and the time of day.</summary>
-    internal OtterLife(Together? together, Func<long>? now, Func<DateTime>? clock, bool runs = true)
+    internal OtterLife(Together? together, Func<long>? now, Func<DateTime>? clock, bool runs = true, FocusTogether? focus = null)
     {
+        _focus = focus;
         (_together, _now, _clock) = (together, now ?? (() => Environment.TickCount64), clock ?? (() => DateTime.Now));
         _timer = new Timer(_ => Tick());
         Runs = runs;
@@ -205,7 +209,8 @@ public sealed class OtterLife : IDisposable
         var edge = KeyAt(columns) + 34;
         var day = _together is { HeliMayVisit: true } t ? t.Day : null;
         var reward = day is { Invites: true, InReward: true };
-        var visit = day is { Invites: true } && (!_day.Calling || _day.HomeTime) || reward; // he tells the ride home over there
+        var visit = (day is { Invites: true } && (!_day.Calling || _day.HomeTime) || reward) // he tells the ride home over there
+            && _focus is not { Visiting: true }; // unless he has company at home
         if (_away)
         {
             _moving = false;
@@ -258,8 +263,13 @@ public sealed class OtterLife : IDisposable
     {
         var edge = KeyAt(Deck().Columns) + 34;
         var day = _together is { HeliMayVisit: true } t ? t.Day : null;
-        var wanted = day is { Front: false, InReward: false } && !_away && (_day.HomeTime || _day.Mood == OtterMood.Waving);
+        var heli = day is { Front: false, InReward: false } && !_away && (_day.HomeTime || _day.Mood == OtterMood.Waving);
+        var studies = !heli && _focus is { Visiting: true } && !_away && !_day.Calling;
         _guestMoves = false;
+        if (_guest is null)
+            _student = studies;
+        // Whoever is here leaves before the other comes.
+        var wanted = _student ? studies : heli;
         if (_guest is not { } at)
         {
             if (!wanted)
@@ -268,12 +278,17 @@ public sealed class OtterLife : IDisposable
                 _together?.OttersAre(heli: Together.InApp);
                 return;
             }
-            // He walks out of the other window first, as Dockmar does.
-            _guestAskedAt ??= now;
-            _together!.OttersAre(heli: Together.OnDeck);
-            if (!day!.HeliLeft && now - _guestAskedAt < WaitForHimMs)
-                return;
-            (at, _guestAskedAt) = (edge, null);
+            if (_student)
+                at = edge;
+            else
+            {
+                // He walks out of the other window first, as Dockmar does.
+                _guestAskedAt ??= now;
+                _together!.OttersAre(heli: Together.OnDeck);
+                if (!day!.HeliLeft && now - _guestAskedAt < WaitForHimMs)
+                    return;
+                (at, _guestAskedAt) = (edge, null);
+            }
         }
         var goal = wanted ? HomeX(key) + GuestAside : edge;
         var way = goal - at;
@@ -305,7 +320,9 @@ public sealed class OtterLife : IDisposable
 
     private string Steps => _step / 2 % 2 == 0 ? "walk0" : "walk1";
 
-    private string GuestPose(long now) => _guestMoves ? Steps : _day.Calling ? now % 1500 < 700 ? "happy" : "laugh" : Moves.Waving(now);
+    private Otter GuestOtter => _student ? Otter.Named("calmilla-small") : Otter.Helpmut.Small;
+
+    private string GuestPose(long now) => _guestMoves ? Steps : _student ? now % 6000 < 5600 ? "read" : "read1" : _day.Calling ? now % 1500 < 700 ? "happy" : "laugh" : Moves.Waving(now);
 
     /// <summary>In the evening he has his lantern with him.</summary>
     private string WithLamp(string pose) => _guest is not null || !OtterPainter.IsEvening(Hour) ? pose
@@ -318,7 +335,7 @@ public sealed class OtterLife : IDisposable
         if (_day.Calling)
             return _guest is null ? "alert" : now % 1500 < 700 ? "laugh" : "happy"; // no room for four arms
         if (_guest is not null)
-            return now % 2600 < 1700 ? "happy" : "sit";
+            return _student ? now % 5000 < 4700 ? "sit" : "blink" : now % 2600 < 1700 ? "happy" : "sit"; // he keeps quiet while she reads
         if (Winning(now) is { } act)
             return act.Pose;
         if (_reaction is { } r)
@@ -385,7 +402,7 @@ public sealed class OtterLife : IDisposable
                 if (_day is { Off: DayOff.Sick, Rain: false } && !_moving && act is null)
                     Moves.Steam(sheet, now / SteamMs * SteamMs, x, size - 21);
                 if (_guest is { } guest)
-                    OtterPainter.Stand(sheet, Otter.Helpmut.Small, GuestPose(now), guest - KeyAt(key.Index % Deck().Columns), feet, _day.Rain ? Otter.RainHat : null, _guestMoves && !_guestLeaves);
+                    OtterPainter.Stand(sheet, GuestOtter, GuestPose(now), guest - KeyAt(key.Index % Deck().Columns), feet, _day.Rain ? Otter.RainHat : null, _guestMoves && !_guestLeaves);
             }
             OtterPainter.Draw(canvas.Canvas, sheet);
         }
@@ -403,7 +420,7 @@ public sealed class OtterLife : IDisposable
             var column = KeyAt(key.Index % Deck().Columns);
             OtterPainter.Stand(sheet, Host, Pose(now), _moving || _guest is not null ? _x - column : size / 2, _guest is not null ? size + 12 - Hop(now) : _moving ? size : size + 27 - Hop(now), Hat, _moving && _left);
             if (_guest is { } guest)
-                OtterPainter.Stand(sheet, Otter.Helpmut.Small, GuestPose(now), guest - column, size + 12 - Hop(now + 750), _day.Rain ? Otter.RainHat : null, _guestMoves && !_guestLeaves);
+                OtterPainter.Stand(sheet, GuestOtter, GuestPose(now), guest - column, size + 12 - Hop(now + 750), _day.Rain ? Otter.RainHat : null, _guestMoves && !_guestLeaves);
             OtterPainter.Draw(canvas.Canvas, sheet);
         }
     }
@@ -420,7 +437,7 @@ public sealed class OtterLife : IDisposable
             if (_moving)
                 OtterPainter.Stand(sheet, Host, Steps, _x - KeyAt(key % Deck().Columns), Pixels, Hat, _left);
             if (_guestMoves)
-                OtterPainter.Stand(sheet, Otter.Helpmut.Small, Steps, _guest!.Value - KeyAt(key % Deck().Columns), Pixels, _day.Rain ? Otter.RainHat : null, !_guestLeaves);
+                OtterPainter.Stand(sheet, GuestOtter, Steps, _guest!.Value - KeyAt(key % Deck().Columns), Pixels, _day.Rain ? Otter.RainHat : null, !_guestLeaves);
         }
         return canvas => OtterPainter.Draw(canvas, sheet);
     }

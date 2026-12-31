@@ -16,7 +16,7 @@ namespace Dockhand.Core.Connect;
 /// request carrying an Origin header, or a Host that is not this PC's own address, is refused
 /// (a web page cannot talk to it, not even by DNS tricks).
 /// </summary>
-public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger<ConnectServer> log, Together? together = null, Remote.TakenPorts? taken = null) : BackgroundService
+public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger<ConnectServer> log, Together? together = null, Remote.TakenPorts? taken = null, FocusTogether? focus = null) : BackgroundService
 {
     public const string ApiVersion = "1.0";
     private const int MaxHeaderBytes = 16 * 1024;
@@ -385,6 +385,10 @@ public sealed class ConnectServer(ConnectHub hub, ProfileStore profiles, ILogger
                     return Ok();
                 case ("PUT", ["together"]) when app == Together.Partner && together is not null:
                     together.Update(JsonSerializer.Deserialize<WorkdayStatus>(request.Body, ConnectJson.Options)
+                        ?? throw new ConnectException(400, "invalid", "Expected a JSON object."));
+                    return Ok();
+                case ("PUT", ["focus"]) when app == FocusTogether.Partner && focus is not null:
+                    focus.Update(JsonSerializer.Deserialize<FocusState>(request.Body, ConnectJson.Options)
                         ?? throw new ConnectException(400, "invalid", "Expected a JSON object."));
                     return Ok();
                 case ("PUT", ["links"]) when app == Together.Partner && together is not null:

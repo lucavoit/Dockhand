@@ -259,6 +259,16 @@ The event `together` comes after `hello` and whenever something changed:
 
 `ride` is `null` without a ride to show. `heli` says who draws Helpmut: `deck`, `app`, or `both` while the deck has no key for him. `dockmar` says who draws Dockmar: `deck` or `app`. An otter walks out of one app before it comes into the other.
 
+### Together with Pensum
+
+One call is only for the app `pensum`. `PUT /v1/apps/pensum/focus` tells Dockhand about its focus mode:
+
+```json
+{ "on": true, "visits": true, "quiet": true }
+```
+
+With `visits`, Calmilla joins Dockmar on his key and reads while he keeps quiet. With `quiet`, the keys of everything else fade; they still work. Both end when focus mode does, or when Pensum stops listening.
+
 ## Live key content
 
 ```
